@@ -1,4 +1,5 @@
 import {trackWatchPlayers} from './watch-engagement.js';
+import {mountFeedEngagement} from './feed-engagement.js?v=1.62.0';
 
 const more = document.querySelector('[data-feed-more]');
 const posts = document.querySelector('.azh-feed-posts');
@@ -28,6 +29,7 @@ if (more && posts && status) {
         added++;
       }
       trackWatchPlayers(posts);
+      void mountFeedEngagement(posts);
       const next = page.querySelector('[data-feed-more]');
       if (next) more.href = new URL(next.getAttribute('href'), response.url).href;
       else more.hidden = true;

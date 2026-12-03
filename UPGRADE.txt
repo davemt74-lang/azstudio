@@ -1,3 +1,13 @@
+AZHottie Studio v1.62.0 — Member Feed & Shared Conversations
+Back up code, database, configuration and private media. Upload the complete application over the existing installation, preserving storage/config.php, database files and uploads. Do NOT rerun install.php.
+Automatic schema upgrades: 57→58 adds news posts and optional Creator Club photos; 58→59 adds likes, threaded comments, report/review records and retry receipts. Existing posts, follows, schedules, access records and private drafts are retained.
+Signed-out index.php opens Shop; signed-in index.php and account sign-in open feed.php. The former homepage is about.php. Shop remains available to members. Public Events, Classes and Appointments menu links are removed, as are signed-in Classes and Appointments shortcuts.
+Administrators open Content → News & posts to publish social-style text/photo/video/product posts, save drafts, preview and unpublish. Existing published interviews, model videos, Video Studio/AI edits and eligible Club posts appear with their source tags. Source publication/review/audience rules still apply.
+Likes and comments require sign-in. Every original post retains one shared discussion across the main feed, Watch/Club pages and feed-post.php. Members can edit/delete their comments and report others. Comments/replies use the existing notification bell, with permission-checked conversation links. Likes update counts without sending alerts.
+Administrators open Content → Community moderation to review reports, hide/restore comments and dismiss reports. A hidden comment stays hidden when its author edits it. Staff actions retain an audit trail.
+Posts, comments and moderation items use Load more. Test with more than one page of updates and with both authorized and unauthorized Creator Club accounts. Unfollowing or revoking a tier must block discussion reads and new interactions too.
+Refresh the browser after uploading all files. Verify posting, replying, the notification bell, moderation, mobile layout and your existing scheduled publishing task on the deployed host. See docs/RELEASE_1_62_0.txt.
+
 AZHottie Studio v1.60.0 — Creator Club Feed, Discovery & Publishing
 Back up code, database, config and private media. Upload the contents of azhottie-studio over the existing application, preserving storage/config.php, database files and uploaded media. Do NOT rerun install.php.
 Automatic schema upgrades: 55→56 adds actual publication times, requested schedules, publication feedback and runner health; 56→57 adds account-owned post read state. Existing approved posts retain their historical review/publication date. Existing tiers, posts, follows and access records remain.

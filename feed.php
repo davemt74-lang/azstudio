@@ -42,6 +42,7 @@ $olderUrl = $feed && $feed['nextCursor'] ? 'feed.php?' . http_build_query(['sour
   <link rel="stylesheet" href="assets/universal-header.css?v=1.18.1">
   <link rel="stylesheet" href="assets/member-layout.css?v=1.57.1">
   <link rel="stylesheet" href="assets/news-feed.css?v=1.61.0">
+  <link rel="stylesheet" href="assets/feed-engagement.css?v=1.62.0">
 </head>
 <body data-page="feed">
 <?php az_render_universal_header('feed', $user); az_render_member_layout_open('feed', $user); ?>
@@ -62,6 +63,7 @@ $olderUrl = $feed && $feed['nextCursor'] ? 'feed.php?' . http_build_query(['sour
         <?php if ($product): ?><div class="azh-feed-product"><strong><?= az_h($product['title']) ?></strong><span>$<?= number_format($product['priceCents'] / 100, 2) ?> USD</span><a href="shop-product.php?id=<?= az_h($product['id']) ?>">View product</a></div><?php endif; ?>
       <?php endif; ?>
       <?php if ($admin): ?><a class="azh-news-button azh-news-button-quiet" href="news-admin.php?edit=<?= az_h($article['id']) ?>">Edit post</a><?php endif; ?>
+      <?php if (!$preview): az_render_feed_engagement('news', $article['id'], $user); endif; ?>
     </article>
   <?php else: ?>
     <header class="azh-news-heading">
@@ -99,6 +101,7 @@ $olderUrl = $feed && $feed['nextCursor'] ? 'feed.php?' . http_build_query(['sour
               <?php endif; ?>
               <?php if ($post['product']): ?><div class="azh-feed-product"><strong><?= az_h($post['product']['title']) ?></strong><span>$<?= number_format($post['product']['priceCents'] / 100, 2) ?> USD</span></div><?php endif; ?>
               <div class="azh-feed-card-foot"><a href="<?= az_h($post['url']) ?>"><?= $post['product'] ? 'View product' : ($post['origin'] === 'club' ? 'Visit club' : ($post['origin'] === 'news' ? 'Open post' : 'Open video')) ?></a><?php if ($post['mediaUrl'] && $post['durationMs'] > 0): ?><span><?= az_h(az_watch_duration($post['durationMs'])) ?></span><?php endif; ?></div>
+              <?php az_render_feed_engagement($post['origin'], $post['id'], $user); ?>
             </article>
           <?php endforeach; ?>
         </div>
@@ -112,6 +115,6 @@ $olderUrl = $feed && $feed['nextCursor'] ? 'feed.php?' . http_build_query(['sour
   <?php endif; ?>
 </main>
 <?php az_render_member_layout_close(); ?>
-<script type="module" src="assets/news-feed.js?v=1.61.0"></script>
+<script type="module" src="assets/news-feed.js?v=1.62.0"></script>
 </body>
 </html>

@@ -5,14 +5,14 @@ function az_creator_club_page_start(string $title,string $route,array $viewer):v
 {
     header('Cache-Control: private, no-store');
     header('X-Robots-Tag: noindex,nofollow');
-    ?><!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title><?= az_h($title) ?> · AZHottie</title><link rel="stylesheet" href="assets/style.css"><link rel="stylesheet" href="assets/universal-header.css?v=1.18.1"><link rel="stylesheet" href="assets/member-layout.css?v=1.57.1"><link rel="stylesheet" href="assets/creator-club.css?v=1.61.0"></head><body data-page="<?= az_h($route) ?>"><?php
+    ?><!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title><?= az_h($title) ?> · AZHottie</title><link rel="stylesheet" href="assets/style.css"><link rel="stylesheet" href="assets/universal-header.css?v=1.18.1"><link rel="stylesheet" href="assets/member-layout.css?v=1.57.1"><link rel="stylesheet" href="assets/creator-club.css?v=1.61.0"><link rel="stylesheet" href="assets/feed-engagement.css?v=1.62.0"></head><body data-page="<?= az_h($route) ?>"><?php
     az_render_universal_header($route,$viewer);
     az_render_member_layout_open($route,$viewer);
     ?><main class="azh-club" id="azh-creator-club"><?php
 }
 function az_creator_club_page_end():void
 {
-    ?></main><?php az_render_member_layout_close(); ?><script defer src="assets/creator-club.js?v=1.61.0"></script></body></html><?php
+    ?></main><?php az_render_member_layout_close(); ?><script defer src="assets/creator-club.js?v=1.61.0"></script><script type="module" src="assets/feed-engagement.js?v=1.62.0"></script></body></html><?php
 }
 function az_creator_club_navigation(string $current,array $viewer):void
 {

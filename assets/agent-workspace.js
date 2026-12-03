@@ -5,7 +5,7 @@ export function badgeLabel(count) {
 }
 export function safeAgentHref(href) {
   // Keep all activity and suggestion destinations on known, same-site workspace pages.
-  return typeof href==='string' && /^(?:commerce|publishing|creator-club|creator-clubs|creator-club-workspace|creator-club-admin|my-videos|my-work|user-submissions|productions|admin-studio|agent-chat|casting|account|live-director|calendar|appointments|my-editor)\.php(?:\?[A-Za-z0-9_=%&.-]{1,120})?$/.test(href)?href:null;
+  return typeof href==='string' && /^(?:feed-post|feed-moderation|commerce|publishing|creator-club|creator-clubs|creator-club-workspace|creator-club-admin|my-videos|my-work|user-submissions|productions|admin-studio|agent-chat|casting|account|live-director|calendar|appointments|my-editor)\.php(?:\?[A-Za-z0-9_=%&.-]{1,120})?$/.test(href)?href:null;
 }
 export function validWorkAction(action) {
   if(!action || typeof action!=='object')return false;
@@ -56,14 +56,14 @@ function mountAgentWorkspace(root=document) {
   }
   function renderNotifications(){
     const rows=state?.notifications||[];
-    if(!rows.length){content.append(empty('All caught up',state?.role==='fan'?'Creator Club updates will appear here. Manage notifications for each club in My Clubs.':'Creator Club updates, new submissions, assignment changes and admin decisions will appear here.'));return;}
+    if(!rows.length){content.append(empty('All caught up',state?.role==='fan'?'Comments, replies, and Creator Club updates will appear here.':'Creator Club updates, new submissions, assignment changes and admin decisions will appear here.'));return;}
     const intro=text('p',`${state.unreadCount} unread update${state.unreadCount===1?'':'s'}`,'azh-aw-section-summary');content.append(intro);
     rows.forEach(row=>content.append(renderEvent(row)));
     if(state.unreadCount>rows.length)content.append(text('p','More unread activity is available in History.','azh-aw-section-summary'));
   }
   function renderHistory(){
     const rows=state?.history||[];
-    content.append(text('p',state?.role==='fan'?'Your recorded Creator Club activity. Your latest follows and access are shown in My Clubs.':'Verified activity since tracking was enabled. Earlier work remains in its original workspace.','azh-aw-section-summary'));
+    content.append(text('p',state?.role==='fan'?'Your comments, replies, and Creator Club activity.':'Verified activity since tracking was enabled. Earlier work remains in its original workspace.','azh-aw-section-summary'));
     if(!rows.length){content.append(empty('No activity recorded yet',state?.role==='fan'?'Follow a creator to start your club history.':'Club updates, submissions and assignment changes will appear here.'));return;}
     for(const row of rows)content.append(renderEvent(row,true));
   }

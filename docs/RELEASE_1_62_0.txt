@@ -1,0 +1,67 @@
+AZHottie Studio v1.62.0 — Member Feed & Shared Conversations
+
+Navigation and posting
+- Guests open Shop at the site root. Every signed-in role opens the news feed.
+- The former homepage is About. Public Events, Classes and Appointments links
+  and signed-in Classes/Appointments shortcuts are removed.
+- Content → News & posts has text, photo, video and product composers, with
+  private drafts, previews, explicit publication and optimistic revision checks.
+- Creator Club posts also accept photos through the existing review workflow.
+- Published interviews, model videos, Video Studio cuts, AI edits and eligible
+  Club posts reach the feed directly from their source, with source tags.
+- Load more preserves feed filters and appends without duplicate cards.
+
+Engagement
+- One like per member per original post, with unlike and current counts.
+- One conversation per source post across feed, Watch, Club and conversation
+  pages. Plain-text comments and replies are limited to 2,000 characters.
+- Authors edit/delete their comments. Deleting a parent removes its text and
+  retains the replies. Private-profile authors display as AZHottie member.
+- Comments notify the post author. Replies notify the post author and the
+  specific comment author, excluding duplicate/self alerts. Likes do not alert.
+- The existing notification bell is available to all active member roles.
+  Alerts omit comment text and private actor names. Opening a notification
+  resolves the current source audience and highlights the relevant comment.
+- Retrying a lost response reuses the mutation receipt, avoiding duplicated
+  comments, reports and notifications. Conflicting edits are rejected and the
+  composer retains entered text while the latest comment can be reloaded.
+- All discussion reads, counts and interactions require current source access.
+  Withdrawal, inactive accounts, stale media approval, unfollowing and revoked
+  tier access apply to the discussion as well as the original post.
+
+Moderation
+- Content → Community moderation has reported, hidden and reviewed views.
+- Members report a current comment version once with reason/optional details.
+- Admins hide/restore comments or dismiss reports. Hide resolves open reports.
+  Editing a hidden comment does not make it visible. Staff decisions and notes
+  remain in the moderation history. Stale review revisions are rejected.
+- Comments and moderation queues use Load more with bounded pages. Moderator
+  actions remain available for reports whose original post was withdrawn.
+
+Installation
+- PHP 8.3+ with the existing application extensions; no additional service,
+  worker, scheduled task or API key is needed for engagement notifications.
+- Preserve database, configuration and private uploaded media. Do not rerun
+  install.php. Automatic upgrades add schema 58 (feed/Club photos) and schema
+  59 (likes/comments/reports/receipts/audit), preserving existing records.
+- Existing scheduled Club publication still uses its configured host task.
+
+Validation
+- php tests/news-feed.php
+- php tests/feed-engagement.php
+- python tests/news-feed-browser.py
+- python tests/feed-engagement-browser.py
+- npm test and the existing PHP/SQLite regression suites in CI.
+- Browser acceptance covers real uploads, shared discussions, lost-response
+  retries, replies through the bell, editing/deletion, reporting, moderation,
+  audience revocation, Load more, subdirectory installs and responsive widths.
+
+Host acceptance
+1. Sign out and verify Shop, About and public navigation.
+2. Sign in as admin, model and fan/customer; verify the feed and module tags.
+3. Publish text/photo/video/product posts and an approved Club update.
+4. Like/comment on the feed, then open the original to verify shared counts.
+5. Reply from another account and follow its notification to the comment.
+6. Report, hide, edit while hidden and restore a comment using separate roles.
+7. Load more posts/comments/reports. Revoke Club access and verify that its
+   discussion becomes unavailable. Check phone layouts and real media playback.

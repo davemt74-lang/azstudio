@@ -54,6 +54,7 @@ if ($fixture === '') {
     foreach (['photo_storage_name', 'photo_mime_type', 'photo_alt'] as $column) $db->exec('ALTER TABLE creator_club_posts DROP COLUMN ' . $column);
     $db->exec('UPDATE studio_schema SET version=57 WHERE id=1');
     az_upgrade_news_schema($db);
+    az_upgrade_feed_engagement_schema($db);
     $q = $db->prepare('SELECT title FROM creator_club_posts WHERE id=?');
     $q->execute([$legacy['id']]);
     feed_test_ok($q->fetchColumn() === 'PRIVATE_LEGACY_DRAFT', 'An existing Club draft must survive the 57-to-58 migration.');
@@ -135,7 +136,7 @@ PHP);
     exit;
 }
 try {
-    feed_test_ok(az_schema_version($db) === 58, 'Fresh schema must include the main feed.');
+    feed_test_ok(az_schema_version($db) === 59, 'Fresh schema must include the main feed and engagement.');
     az_upgrade_news_schema($db);
     foreach ([$admin, $model, $fan, $other] as $actor) {
         feed_test_ok(az_account_home($actor) === 'feed.php', 'Every signed-in role lands on the feed.');

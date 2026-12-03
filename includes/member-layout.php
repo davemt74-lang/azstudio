@@ -6,7 +6,7 @@ declare(strict_types=1);
  */
 function az_is_admin_workspace_page(string $page, array $user): bool
 {
-    return in_array($page, ['news-admin','admin-studio','live-director','live-productions','productions','director','library','interview','editor','profiles','casting','questionnaires','videos','user-submissions','publishing','commerce','shop-homepage-editor','accounts','admin','creator-club-admin'], true)
+    return in_array($page, ['feed-moderation','news-admin','admin-studio','live-director','live-productions','productions','director','library','interview','editor','profiles','casting','questionnaires','videos','user-submissions','publishing','commerce','shop-homepage-editor','accounts','admin','creator-club-admin'], true)
         || (az_has_role($user, 'admin') && in_array($page, ['creator-analytics','agent-chat','account','user','settings'], true));
 }
 
@@ -46,6 +46,7 @@ function az_render_member_nav_links(string $page, array $user): void
         ]],
         'content' => ['Content', '▣', [
             ['news-admin.php', 'News & posts', 'news-admin', '▤'],
+            ['feed-moderation.php', 'Community moderation', 'feed-moderation', '◇'],
             ['live-director.php', 'Live Director', 'live-director', '●'],
             ['live-productions.php', 'Saved live productions', 'live-productions', '▣'],
             ['productions.php', 'Productions', 'productions', '▥'],
@@ -73,7 +74,7 @@ function az_render_member_nav_links(string $page, array $user): void
         ]],
     ];
     $label = [
-        'feed'=>'News feed','news-admin'=>'News & posts','dashboard'=>'Overview','live'=>'Live AZHottie','admin-studio'=>'Admin overview','live-director'=>'Live Director','live-productions'=>'Saved live productions','agent-chat'=>'Agent chat','account'=>'My profile','user'=>'My profile','settings'=>'Account settings','calendar'=>'Private calendar',
+        'feed'=>'News feed','feed-moderation'=>'Community moderation','news-admin'=>'News & posts','dashboard'=>'Overview','live'=>'Live AZHottie','admin-studio'=>'Admin overview','live-director'=>'Live Director','live-productions'=>'Saved live productions','agent-chat'=>'Agent chat','account'=>'My profile','user'=>'My profile','settings'=>'Account settings','calendar'=>'Private calendar',
         'classes'=>'Classes','appointments'=>'Spa & appointments','my-work'=>'My assignments','my-videos'=>'My Videos',
         'my-camera'=>'Phone camera','productions'=>'Productions','director'=>'Production Director','library'=>'Interviews','my-media'=>'My media gallery','my-editor'=>'Video editor',
         'interview'=>'Recording room','editor'=>'Video editor','profiles'=>'Models',

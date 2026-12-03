@@ -1,3 +1,15 @@
+# AZHottie Studio — v1.62.0
+
+**Member news feed and shared conversations.** Guests land on Shop, and signed-in accounts land on the news feed, including models and administrators. The former homepage is available under About. Public navigation removes Events, Classes and Appointments, and signed-in navigation removes the Classes and Appointments shortcuts.
+
+Administrators use **Content → News & posts** for social-style text, photo, video and product posts. The feed also includes eligible published interviews, Video Studio cuts, AI edits, model videos and Creator Club posts with source tags. **Load more** appends posts while preserving the selected filters. Club audiences, publication approvals and media permissions are checked against the original source.
+
+Members can like/unlike, comment, reply, and edit or delete their own comments. The feed, original video or Club page, and notification conversation page share one discussion. Comments and replies notify the post author and reply recipient through the existing bell. Private profile names remain private, and notification previews omit comment text. **Content → Community moderation** lets administrators review reports, hide/restore comments, dismiss reports and inspect staff history. Comments and moderation queues also use **Load more**.
+
+Schema **57 → 58 → 59** adds the feed, Club photos and engagement tables while retaining existing records. Preserve private storage and do not rerun the installer. See `docs/RELEASE_1_62_0.txt` and `UPGRADE.txt` for setup and testing.
+
+---
+
 # AZHottie Studio — v1.60.0
 
 **Creator Club feed, discovery and publishing.** **My Clubs** brings authorized updates together with All/Unread views, creator filters, explicit account-saved read status and older-update pagination. **Explore clubs** searches the displayed creator name or tagline, filters followed creators and continues beyond the first page. Individual Club pages expose older posts.

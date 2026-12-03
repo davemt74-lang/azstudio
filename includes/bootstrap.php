@@ -4,7 +4,7 @@ declare(strict_types=1);
 const AZ_ROOT = __DIR__ . '/..';
 const AZ_STORAGE = AZ_ROOT . '/storage';
 const AZ_CONFIG_FILE = AZ_STORAGE . '/config.php';
-const AZ_VERSION = '1.60.0';
+const AZ_VERSION = '1.62.0';
 
 require_once __DIR__ . '/database.php';
 require_once __DIR__ . '/production.php';
@@ -25,6 +25,8 @@ require_once __DIR__ . '/creator-memberships.php';
 require_once __DIR__ . '/creator-club-publishing.php';
 require_once __DIR__ . '/creator-club-feed.php';
 require_once __DIR__ . '/news-feed.php';
+require_once __DIR__ . '/feed-engagement.php';
+require_once __DIR__ . '/feed-engagement-view.php';
 require_once __DIR__ . '/member-dashboard.php';
 require_once __DIR__ . '/member-engagement.php';
 require_once __DIR__ . '/agent-chat.php';
