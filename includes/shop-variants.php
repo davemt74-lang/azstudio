@@ -37,12 +37,14 @@ function az_variant_settings(string $productId): array
 function az_variant_rows(string $productId,bool $activeOnly=false): array
 {
     if(az_schema_version(az_db())<63)return [];
-    $q=az_db()->prepare('SELECT * FROM shop_product_variants WHERE product_id=?'.($activeOnly?' AND active=1':'').' ORDER BY size_label,color_label,id LIMIT 100');$q->execute([$productId]);return $q->fetchAll();
+    $styled=az_schema_version(az_db())>=67;
+    $q=az_db()->prepare('SELECT v.*'.($styled?",COALESCE(p.color_hex,'') AS color_hex,p.image_id":'').' FROM shop_product_variants v'.($styled?' LEFT JOIN shop_variant_presentation p ON p.variant_id=v.id':'').' WHERE v.product_id=?'.($activeOnly?' AND v.active=1':'').' ORDER BY v.size_label,v.color_label,v.id LIMIT 100');$q->execute([$productId]);return $q->fetchAll();
 }
 function az_variant_row(string $id): array
 {
     if(!az_valid_id($id)||az_schema_version(az_db())<63)throw new AzHttpError(404,'Product option unavailable.','variant_unavailable');
-    $q=az_db()->prepare('SELECT * FROM shop_product_variants WHERE id=?');$q->execute([$id]);$r=$q->fetch();if(!$r)throw new AzHttpError(404,'Product option unavailable.','variant_unavailable');return $r;
+    $styled=az_schema_version(az_db())>=67;
+    $q=az_db()->prepare('SELECT v.*'.($styled?",COALESCE(p.color_hex,'') AS color_hex,p.image_id":'').' FROM shop_product_variants v'.($styled?' LEFT JOIN shop_variant_presentation p ON p.variant_id=v.id':'').' WHERE v.id=?');$q->execute([$id]);$r=$q->fetch();if(!$r)throw new AzHttpError(404,'Product option unavailable.','variant_unavailable');return $r;
 }
 function az_variant_label(array $v): string{return implode(' / ',array_filter([$v['size_label'],$v['color_label']],static fn($s)=>$s!==''));}
 function az_variant_available(array $v): ?int{return $v['stock_mode']==='tracked'?max(0,(int)$v['on_hand']-(int)$v['reserved']):null;}
@@ -72,6 +74,8 @@ function az_variant_cart_product(array $product,string $variantId): array
 {
     [$row,$v]=az_variant_product(az_commerce_row($product['id']),$variantId);$product['regularPriceCents']=$row['regular_unit_cents'];$product['priceCents']=$row['price_cents'];$product['sale']=$row['sale'];if(!$v)return $product;
     $available=az_variant_available($v);$product['title']=$row['title'];$product['priceCents']=$row['price_cents'];$product['variantRevision']=(int)$v['revision'];$product['variantSku']=$v['sku'];
+    $product['priceFrom']=false;$image=az_variant_image($v,$product['images']??[]);
+    if($image)$product['images']=array_merge([$image],array_values(array_filter($product['images'],static fn($candidate)=>$candidate['id']!==$image['id'])));
     $product['fulfillment']['stockMode']=$v['stock_mode'];$product['fulfillment']['available']=$available;$product['fulfillment']['inStock']=$available===null||$available>0;
     return $product;
 }
@@ -84,11 +88,14 @@ function az_variant_admin_save(array $user,string $action,array $body): array
         if($action==='settings'){
             $revision=az_integer($body['revision']??0,0,PHP_INT_MAX,'Options revision');if($revision!==(int)$cfg['revision'])throw new AzHttpError(409,'Options settings changed. Reload before saving.','revision_conflict');
             $enabled=az_bool($body['enabled']??false,'Product options');
+            if ($enabled !== (bool)$cfg['enabled']) {
             $q=az_db()->prepare("SELECT COUNT(*) FROM shop_variant_reservations r JOIN shop_product_variants v ON v.id=r.variant_id WHERE v.product_id=? AND r.status='held'");$q->execute([$productId]);if((int)$q->fetchColumn())throw new AzHttpError(409,'Finish open option checkouts or exchanges before switching inventory.','stock_reserved');
             $q=az_db()->prepare("SELECT COUNT(*) FROM commerce_checkout_attempts WHERE product_id=? AND state IN ('creating','open')");$q->execute([$productId]);if((int)$q->fetchColumn()||(int)az_fulfillment_row($productId)['reserved'])throw new AzHttpError(409,'Finish open product checkouts before switching inventory.','stock_reserved');
             if($enabled&&!az_variant_rows($productId,true))throw new AzHttpError(409,'Add at least one active size or color first.','variant_required');
+            }
             if((int)$cfg['revision'])az_db()->prepare('UPDATE shop_variant_settings SET enabled=?,revision=revision+1 WHERE product_id=?')->execute([$enabled?1:0,$productId]);
             else az_db()->prepare('INSERT INTO shop_variant_settings(product_id,enabled) VALUES(?,?)')->execute([$productId,$enabled?1:0]);
+            if (array_key_exists('sizeGuide', $body)) az_variant_size_guide_save($user, $productId, $body['sizeGuide']);
             return ['productId'=>$productId];
         }
         if($action!=='variant')throw new AzHttpError(400,'Unsupported options action.','invalid_action');
@@ -116,6 +123,7 @@ function az_variant_admin_save(array $user,string $action,array $body): array
         if($old)az_db()->prepare('UPDATE shop_product_variants SET option_key=?,size_label=?,color_label=?,sku=?,sku_key=?,price_cents=?,stock_mode=?,on_hand=?,active=?,revision=revision+1,updated_at=? WHERE id=?')->execute([$key,$size,$color,$sku,$skuKey,$price,$mode,$hand,$active,$now,$id]);
         else az_db()->prepare('INSERT INTO shop_product_variants(id,product_id,option_key,size_label,color_label,sku,sku_key,price_cents,stock_mode,on_hand,active,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)')->execute([$id,$productId,$key,$size,$color,$sku,$skuKey,$price,$mode,$hand,$active,$now,$now]);
         if($delta)az_db()->prepare('INSERT INTO shop_variant_events(id,variant_id,actor_id,kind,quantity_delta,detail,created_at) VALUES(?,?,?,\'stock_adjusted\',?,?,?)')->execute([az_id(),$id,$user['id'],$delta,$reason,$now]);
+        az_variant_presentation_save($user, $id, $productId, $body);
         return ['productId'=>$productId,'id'=>$id];
     });}finally{flock($lock,LOCK_UN);fclose($lock);}
 }

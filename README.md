@@ -1,3 +1,7 @@
+## v1.70.0 — Size and color selections and wishlists
+
+Product options can carry swatches, photos and a size guide. Shoppers see the selected SKU’s price and stock before checkout. Signed-in shoppers can save products, preferred options and private notes in **My wishlist**. Models can add a separate **Model wishlist** to their profile. It follows the profile’s visibility settings.
+
 ## v1.69.0 — Header shopping cart
 
 One right-aligned shopping cart icon opens a dropdown with real items, quantities and the current subtotal for guests and members. View cart keeps the full page for editing and checkout. The public text Cart link is removed. See `docs/RELEASE_1_69_0.txt`.

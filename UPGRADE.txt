@@ -1,3 +1,5 @@
+1.70.0 adds option presentation and wishlists with additive migrations from schema 66 to 68. Preserve configuration, data, storage and uploads when updating. Existing size/color inventory and orders keep their current data. Models manage the audience for their model wishlist in Account settings under Profile visibility.
+
 1.69.0: right-aligned header cart icon with a dropdown, live saved items and View cart. The full cart page remains. No new schema migration; preserve storage/config/uploads and upload all files, including the new header-cart assets and shop-cart-summary.php. See docs/RELEASE_1_69_0.txt.
 
 1.68.0: additive schema 66 adds scheduled shop sales, targets, audit history and purchased-item price snapshots. Preserve storage/config/uploads. See docs/RELEASE_1_68_0.txt. This full build includes notifications and coupons. Configure SMTP/cron if using email and validate configured Stripe test-mode checkout before live use.
