@@ -1,5 +1,8 @@
 AZHottie Studio 1.68.0 — Scheduled shop promotions
 
+Admin > Commerce now links directly to Shop email, Cart payments, Coupons and
+Promotions, with the current Commerce page highlighted.
+
 Admin > Shop > Promotions manages percentage or fixed dollars off each item,
 category/product/store targeting, Phoenix schedules, display priority, coupon
 stacking, storefront banners and opt-in member-feed posts. Product search spans

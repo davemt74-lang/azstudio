@@ -64,7 +64,7 @@ foreach ($hrefs[1] as $href) {
     nav_check(is_string($path) && is_file(__DIR__ . '/../' . $path), 'Navigation target does not exist: ' . $href);
 }
 
-$pages = ['accounts'=>'account','settings'=>'account','director'=>'content','interview'=>'content','editor'=>'content','publishing'=>'content','creator-analytics'=>'content','commerce'=>'commerce','creator-club-admin'=>'commerce','agent-chat'=>'agentic','admin'=>'platform','admin-studio'=>'platform'];
+$pages = ['shop-mail-admin'=>'commerce','shop-cart-admin'=>'commerce','shop-coupons'=>'commerce','shop-promotions'=>'commerce','accounts'=>'account','settings'=>'account','director'=>'content','interview'=>'content','editor'=>'content','publishing'=>'content','creator-analytics'=>'content','commerce'=>'commerce','creator-club-admin'=>'commerce','agent-chat'=>'agentic','admin'=>'platform','admin-studio'=>'platform'];
 foreach ($pages as $page => $group) {
     $pageHtml = navigation_fixture($page);
     $pageGroups = navigation_groups($pageHtml);
@@ -83,7 +83,7 @@ foreach (['shop-homepage-editor','creator-club-admin','creator-analytics','publi
 
 $editor = navigation_fixture('live-director', 'editor');
 nav_check(array_keys(navigation_groups($editor)) === ['content','platform'], 'Live editors only see their existing allowed navigation categories.');
-foreach (['accounts.php','admin.php','shop-homepage-editor.php','creator-club-admin.php'] as $href) nav_check(!str_contains($editor, 'href="' . $href . '"'), 'Admin destination leaked to live editor: ' . $href);
+foreach (['accounts.php','admin.php','shop-homepage-editor.php','creator-club-admin.php','shop-mail-admin.php','shop-cart-admin.php','shop-coupons.php','shop-promotions.php'] as $href) nav_check(!str_contains($editor, 'href="' . $href . '"'), 'Admin destination leaked to live editor: ' . $href);
 foreach (['fan','model','professional'] as $role) {
     $member = navigation_fixture('dashboard', $role);
     nav_check(!str_contains($member, 'data-side-group='), 'Member workspace navigation must not change into admin navigation.');

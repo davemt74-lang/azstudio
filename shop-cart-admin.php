@@ -10,7 +10,7 @@ try{
     }
 }catch(AzHttpError $e){http_response_code($e->status);$error=$e->getMessage();}
 $page=az_integer($_GET['page']??1,1,100000,'Page');$q=az_db()->query('SELECT c.*,u.name FROM shop_cart_checkouts c JOIN users u ON u.id=c.buyer_id ORDER BY c.created_at DESC,c.id DESC LIMIT 21 OFFSET '.(($page-1)*20));$rows=$q->fetchAll();$more=count($rows)>20;$rows=array_slice($rows,0,20);
-az_shop_page_start('Cart payments',$user,'shop-admin',true);az_shop_admin_navigation('shop-cart-admin.php');
+az_shop_page_start('Cart payments',$user,'shop-cart-admin',true);az_shop_admin_navigation('shop-cart-admin.php');
 ?><h1>Cart payments.</h1><p>Each item has its own order in <a href="commerce.php?tab=orders">Orders &amp; fulfillment</a>. Approve returns and initiate item refunds using the existing return controls.</p><?php if($error): ?><p class="azh-store-error" role="alert"><?=az_h($error)?></p><?php endif; ?><?php if(isset($_GET['saved'])): ?><p class="azh-store-success">Refund allocation saved. No payment was sent.</p><?php endif; ?>
 <div data-store-append-list><?php foreach($rows as $cart): ?><article class="azh-store-panel" data-store-item="<?=az_h($cart['id'])?>"><h2><?=az_h($cart['name'])?> · <?=az_h(substr($cart['id'],0,8))?></h2><p><?=az_h($cart['state'])?> · <?=az_h($cart['mode'])?> · Paid $<?=number_format((int)$cart['total_cents']/100,2)?> · Refunded $<?=number_format((int)$cart['refunded_cents']/100,2)?></p>
 <?php $items=az_cart_refund_balances($cart['id']);foreach($items as $item): ?><p><strong><?=az_h($item['title'])?></strong> · <?=(int)$item['quantity']?> · Order <?=az_h($item['id'])?> · <?=az_h($item['state'])?></p><?php endforeach; ?>
