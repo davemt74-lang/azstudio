@@ -19,6 +19,7 @@ def seed_options(app,product):
     script.write_text('''<?php
 require __DIR__.'/includes/bootstrap.php';
 $a=az_account_user(100);$p=$argv[1];$images=az_shop_image_rows($p);
+az_shop_payment_settings_write(['stripe_enabled'=>true,'stripe_secret_key'=>'sk_test_store_acceptance_secret_long','stripe_webhook_secret'=>'whsec_store_acceptance_signing_long','public_base_url'=>'https://store.example.invalid/studio','stripe_allow_live'=>false,'stripe_automatic_tax'=>false]);
 $image=az_id();copy(__DIR__.'/assets/shop-demo-lounge-v157.webp',az_shop_images_dir().'/'.$image.'.webp');
 az_db()->prepare('INSERT INTO commerce_product_images(id,product_id,storage_name,mime_type,alt_text,sort_order,created_at) VALUES(?,?,?,?,?,?,?)')->execute([$image,$p,$image.'.webp','image/webp','Black option photo',1,az_now()]);
 foreach([['Small','Rose','WISH-S-ROSE',5000,3,'#ac285e',$images[0]['id']],['Medium','Rose','WISH-M-ROSE',6000,0,'#ac285e',$images[0]['id']],['Large','Black','WISH-L-BLACK',7000,2,'#29212b',$image]] as [$size,$color,$sku,$price,$hand,$hex,$photo])
