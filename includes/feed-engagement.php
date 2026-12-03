@@ -75,7 +75,7 @@ function az_feed_engagement_actor(array $actor): array
 
 function az_feed_engagement_identity(array $body): array
 {
-    $origin = az_enum($body['origin'] ?? '', ['news', 'production', 'creator', 'club'], 'Post source');
+    $origin = az_enum($body['origin'] ?? '', ['news', 'production', 'creator', 'club','promotion'], 'Post source');
     $id = az_text($body['postId'] ?? '', 32, 'Post');
     if (!az_valid_id($id)) throw new AzHttpError(404, 'This post is unavailable.', 'not_found');
     return [$origin, $id];
@@ -85,6 +85,11 @@ function az_feed_engagement_identity(array $body): array
 function az_feed_engagement_source(array $viewer, string $origin, string $id): array
 {
     [$origin, $id] = az_feed_engagement_identity(['origin' => $origin, 'postId' => $id]);
+    if($origin==='promotion'){
+        $s=az_sale_public_row($id);if(!$s['show_feed'])throw new AzHttpError(404,'This post is unavailable.','not_found');
+        return ['origin'=>'promotion','id'=>$id,'ownerId'=>(int)$s['created_by'],'title'=>$s['title'],'body'=>$s['description'],'credit'=>'AZHottie Shop','publishedAt'=>$s['published_at'],
+            'moduleLabel'=>'Shop promotions','originalUrl'=>az_url('shop.php?sale='.$id.'#shop-browse'),'product'=>null,'coverUrl'=>null,'mediaUrl'=>null];
+    }
     if ($origin === 'news') {
         $row = az_news_read($id, $viewer);
         $product = $row['product_id'] ? az_news_product($row['product_id']) : null;

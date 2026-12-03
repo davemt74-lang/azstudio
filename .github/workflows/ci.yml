@@ -84,6 +84,7 @@ jobs:
           php tests/shop-variants.php
           php tests/shop-notifications.php
           php tests/shop-coupons.php
+          php tests/shop-promotions.php
 
   fixtures:
     name: SQLite permissions and migration fixtures
@@ -169,6 +170,7 @@ jobs:
           python tests/shop-mail-protocol.py
           python tests/shop-notifications-browser.py
           python tests/shop-coupons-browser.py
+          python tests/shop-promotions-browser.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -49,27 +49,28 @@ function az_variant_available(array $v): ?int{return $v['stock_mode']==='tracked
 function az_variant_product(array $product,string $variantId): array
 {
     $enabled=(bool)az_variant_settings($product['id'])['enabled'];
-    if(!$enabled){if($variantId!=='')throw new AzHttpError(409,'Product options changed. Review this product.','variant_changed');return [$product,null];}
+    if(!$enabled){if($variantId!=='')throw new AzHttpError(409,'Product options changed. Review this product.','variant_changed');return [az_sale_product_row($product),null];}
     if($variantId==='')throw new AzHttpError(409,'Choose a size or color on the product page.','variant_required');
     $variant=az_variant_row($variantId);
     if($variant['product_id']!==$product['id']||!(int)$variant['active'])throw new AzHttpError(409,'This product option is unavailable.','variant_unavailable');
     $product['price_cents']=$variant['price_cents']!==null?(int)$variant['price_cents']:(int)$product['price_cents'];
     $product['title']=mb_safe_trim($product['title'].' · '.az_variant_label($variant),200);
-    return [$product,$variant];
+    return [az_sale_product_row($product),$variant];
 }
 /** Public availability summarizes options; each actual order requires one. */
 function az_variant_public_product(array $product): array
 {
-    if(!az_variant_settings($product['id'])['enabled'])return $product;
-    $variants=az_variant_rows($product['id'],true);$available=0;$unlimited=false;$prices=[];
-    foreach($variants as $v){$stock=az_variant_available($v);$available+=$stock??0;$unlimited=$unlimited||$stock===null;$prices[]=$v['price_cents']!==null?(int)$v['price_cents']:$product['priceCents'];}
+    if(!az_variant_settings($product['id'])['enabled'])return az_sale_public_product($product);
+    $variants=az_variant_rows($product['id'],true);$available=0;$unlimited=false;$prices=[];$best=null;$context=az_schema_version(az_db())>=66?az_sale_context($product['id']):null;
+    foreach($variants as $v){$stock=az_variant_available($v);$available+=$stock??0;$unlimited=$unlimited||$stock===null;$quote=az_sale_price($product['id'],$v['price_cents']!==null?(int)$v['price_cents']:$product['priceCents'],$product['checkoutMode'],$context);$prices[]=$quote['unitCents'];if($best===null||$quote['unitCents']<$best['unitCents'])$best=$quote;}
     $product['hasVariants']=true;$product['localEnabled']=false;$product['priceCents']=$prices?min($prices):$product['priceCents'];$product['priceFrom']=count(array_unique($prices))>1;
     $product['fulfillment']['available']=$unlimited?null:$available;$product['fulfillment']['inStock']=$unlimited||$available>0;$product['fulfillment']['lowStock']=false;
+    $product['regularPriceCents']=$best['regularCents']??$product['priceCents'];$product['sale']=$best['sale']??null;
     return $product;
 }
 function az_variant_cart_product(array $product,string $variantId): array
 {
-    [$row,$v]=az_variant_product(az_commerce_row($product['id']),$variantId);if(!$v)return $product;
+    [$row,$v]=az_variant_product(az_commerce_row($product['id']),$variantId);$product['regularPriceCents']=$row['regular_unit_cents'];$product['priceCents']=$row['price_cents'];$product['sale']=$row['sale'];if(!$v)return $product;
     $available=az_variant_available($v);$product['title']=$row['title'];$product['priceCents']=$row['price_cents'];$product['variantRevision']=(int)$v['revision'];$product['variantSku']=$v['sku'];
     $product['fulfillment']['stockMode']=$v['stock_mode'];$product['fulfillment']['available']=$available;$product['fulfillment']['inStock']=$available===null||$available>0;
     return $product;

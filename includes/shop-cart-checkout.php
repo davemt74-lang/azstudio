@@ -71,11 +71,12 @@ function az_cart_prepare(array $cart,bool $withCoupon=true): array
         if(!$p['fulfillment']['inStock']||($p['fulfillment']['available']!==null&&$qty>$p['fulfillment']['available']))throw new AzHttpError(409,'Review stock for '.$p['title'].'.','insufficient_stock');
         if($stock['shipping_enabled']&&$stock['shipping_rate']==='carrier'&&$qty>10)throw new AzHttpError(409,'Use up to 10 of each item requiring live carrier rates.','quantity_limit');
         $amount=$p['priceCents']*$qty;$total+=$amount;
-        $fingerprint[]=[$line['id'],$line['revision'],$qty,$p['priceCents'],$product['revision'],$stock['revision'],$line['variant_key'],$p['variantRevision']??0];
+        $fingerprint[]=[$line['id'],$line['revision'],$qty,$p['priceCents'],$product['revision'],$stock['revision'],$line['variant_key'],$p['variantRevision']??0,$p['sale']??null];
         $items[]=['line'=>$line,'public'=>$p,'product'=>$product,'stock'=>$stock,'amount'=>$amount];
     }
     if($total>95000000)throw new AzHttpError(400,'This cart exceeds the payment limit.','amount_limit');
     $coupon=$withCoupon?az_coupon_quote(az_cart_coupon_code($cart['id']),$total,$cart['user_id']!==null?(int)$cart['user_id']:null,az_stripe_config()['mode']):['code'=>'','discountCents'=>0,'revision'=>0];
+    az_sale_assert_coupon($coupon['code'],array_column($items,'public'));
     return ['items'=>$items,'subtotal'=>$total,'coupon'=>$coupon,'discountCents'=>$coupon['discountCents'],'fingerprint'=>hash('sha256',json_encode([(int)$cart['revision'],$fingerprint,[$coupon['code'],$coupon['revision'],$coupon['discountCents']]],JSON_THROW_ON_ERROR))];
 }
 
@@ -103,6 +104,7 @@ function az_cart_checkout_start(array $body): array
             $fee=$ship&&$stock['shipping_rate']!=='carrier'?az_fulfillment_shipping_fee($p['id'],$item['amount']):0;
             az_db()->prepare("INSERT INTO commerce_checkout_attempts(id,attempt_key,product_id,channel,quantity,unit_cents,amount_cents,commission_bps,currency,mode,shipping_fee_cents,fulfillment_method,buyer_id,created_at,updated_at) VALUES(?,?,?,'shop',?,?,?,0,'USD',?,?,?,?,?,?)")
                 ->execute([$attempt,hash('sha256','cart|'.$id.'|'.$line['id']),$p['id'],$line['quantity'],$p['priceCents'],$item['amount'],$cfg['mode'],$fee,$ship?'shipping':'none',$buyer['id'],$now,$now]);
+            az_sale_snapshot($attempt,$p);
             if($ship&&$stock['shipping_rate']==='carrier'){
                 $selection=$body['quotes'][$line['id']]??null;if(!is_array($selection))throw new AzHttpError(409,'Choose a current shipping rate for '.$p['title'].'.','shipping_required');
                 $quoteProduct=$item['product'];$quoteProduct['price_cents']=$p['priceCents'];

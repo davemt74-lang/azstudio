@@ -170,7 +170,7 @@ function az_cart_view(?array $cart, int $page=1): array
         $items[]=['id'=>$line['id'],'productId'=>$line['product_id'],'variantId'=>$line['variant_key'],'quantity'=>(int)$line['quantity'],
             'title'=>$product['title']??$line['title_seen'],'unitCents'=>$unit,'previousUnitCents'=>(int)$line['unit_seen'],
             'priceChanged'=>$unit!==(int)$line['unit_seen'],'image'=>$product['images'][0]??null,'available'=>$product!==null,
-            'stock'=>$product['fulfillment']['available']??null,'problem'=>$problem,'shipping'=>$product['fulfillment']??null];
+            'stock'=>$product['fulfillment']['available']??null,'problem'=>$problem,'shipping'=>$product['fulfillment']??null,'sale'=>$product['sale']??null,'regularPriceCents'=>$product['regularPriceCents']??$unit];
     }
     return ['id'=>$cart['id'],'revision'=>(int)$cart['revision'],'items'=>$items,'count'=>$count,'totalCents'=>$total,'hasMore'=>$page*50<$count,'page'=>$page];
 }
