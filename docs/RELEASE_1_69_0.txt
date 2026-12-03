@@ -1,0 +1,25 @@
+AZHottie Studio 1.69.0 — Header shopping cart
+
+The public text Cart navigation link and the member cart shortcut are replaced
+by one traditional cart icon at the far right of the shared header. It opens a
+dropdown with up to three product previews, quantities, current item subtotal,
+View cart and the appropriate guest sign-in or signed-in checkout link.
+The full cart.php page remains available for quantity changes and payment.
+
+The badge counts units across the entire current cart. Preview reads use the
+existing HttpOnly guest token or authenticated account ownership, never a cart
+ID supplied by the browser. The endpoint is read-only and uses no-store. It
+does not create carts, reserve stock, start payments or send notifications.
+Current variants and sale prices come from the normal cart view. Unavailable
+items and carts exceeding one full page require total review in the cart page.
+Discounts, shipping and tax are reviewed in the full cart before payment.
+
+The dropdown supports keyboard activation, Escape, outside-click dismissal,
+retry, small phones and a JavaScript-disabled View cart fallback. It fetches on
+opening and refreshes an open dropdown when returning to the browser.
+
+Deployment: back up and upload the complete azhottie-studio directory contents
+over the existing installation. Preserve storage/config.php, database files,
+uploads and private media. Do not rerun install.php. This release adds no schema
+migration; the full build retains schema 66 from promotions. Refresh browser
+assets and check the cart icon as a guest and signed-in account on your host.

@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/header-cart.php';
 
 /**
  * Shared, role-aware navigation for ALL AZHottie pages.
@@ -26,6 +27,7 @@ function az_render_universal_header(string $current, ?array $user = null, bool $
         require_once __DIR__ . '/member-layout.php';
     }
     ?>
+<link rel="stylesheet" href="<?= az_h(az_url('assets/header-cart.css?v=1.69.0')) ?>">
 <header id="azh-global-header" class="azh-global-header" data-authenticated="<?= $signedIn ? 'true' : 'false' ?>">
   <div class="azh-global-header__inner">
     <?php if ($signedIn): ?>
@@ -36,8 +38,23 @@ function az_render_universal_header(string $current, ?array $user = null, bool $
       <button class="azh-global-header__menu-toggle" type="button" aria-label="Open navigation" aria-controls="azh-global-navigation" aria-expanded="false"><span aria-hidden="true">☰</span><span class="azh-menu-label">Menu</span></button>
     <?php endif; ?>
     <a class="azh-global-header__brand" href="<?= $signedIn ? 'feed.php' : 'index.php' ?>" aria-label="AZHottie <?= $signedIn ? 'news feed' : 'home' ?>">AZHOTTIE<span aria-hidden="true">.</span></a>
+    <?php if (!$signedIn): ?>
+      <nav id="azh-global-navigation" class="azh-global-header__nav" aria-label="AZHottie navigation">
+      <?= $item('index.php', 'Shop', $current === 'shop' || $current === 'index') ?>
+      <?= $item('about.php', 'About', $current === 'about') ?>
+      <?php if ($installed): ?>
+      <?= $item('watch.php', 'Watch', $current === 'watch') ?>
+      <?= $item('live-shows.php', 'Live shows', $current === 'live-shows') ?>
+      <?= $item('apply.php', 'Model casting', $current === 'apply') ?>
+      <?= $item('login.php', 'Sign in', $current === 'login') ?>
+      <?= $item('signup.php', 'Join AZHottie', $current === 'signup') ?>
+      <?php else: ?>
+      <?= $item('install.php', 'Set up studio', $current === 'install') ?>
+      <?php endif; ?>
+      </nav>
+    <?php endif; ?>
+    <div class="azh-header-actions">
     <?php if ($signedIn): ?>
-      <a class="azh-header-cart" href="<?=az_h(az_url('cart.php'))?>" aria-label="Shopping cart" title="Shopping cart"><svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 3h2l3 12h11l2-9H6"/><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></svg></a>
       <?php if (az_agent_activity_available($user)): ?>
       <button type="button" id="azh-aw-bell" class="azh-aw-bell" aria-label="Open agent notifications" aria-controls="azh-aw-drawer" aria-expanded="false" title="Agent notifications">
         <svg viewBox="0 0 24 24" aria-hidden="true" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>
@@ -60,22 +77,9 @@ function az_render_universal_header(string $current, ?array $user = null, bool $
           <form method="post" action="<?= az_h(az_url('logout.php')) ?>"><input type="hidden" name="csrf" value="<?= az_h(az_csrf_token()) ?>"><button type="submit">Sign out</button></form>
         </div>
       </details>
-    <?php else: ?>
-      <nav id="azh-global-navigation" class="azh-global-header__nav" aria-label="AZHottie navigation">
-      <?= $item('index.php', 'Shop', $current === 'shop' || $current === 'index') ?>
-      <?= $item('about.php', 'About', $current === 'about') ?>
-      <?= $item('cart.php', 'Cart') ?>
-      <?php if ($installed): ?>
-      <?= $item('watch.php', 'Watch', $current === 'watch') ?>
-      <?= $item('live-shows.php', 'Live shows', $current === 'live-shows') ?>
-      <?= $item('apply.php', 'Model casting', $current === 'apply') ?>
-      <?= $item('login.php', 'Sign in', $current === 'login') ?>
-      <?= $item('signup.php', 'Join AZHottie', $current === 'signup') ?>
-      <?php else: ?>
-      <?= $item('install.php', 'Set up studio', $current === 'install') ?>
-      <?php endif; ?>
-      </nav>
     <?php endif; ?>
+    <?php az_render_header_cart($signedIn, $installed); ?>
+    </div>
   </div>
 </header>
 <?php if ($signedIn && az_agent_activity_available($user)): ?>
@@ -94,13 +98,14 @@ function az_render_universal_header(string $current, ?array $user = null, bool $
   <div id="azh-aw-content" class="azh-aw-content" role="tabpanel" aria-labelledby="azh-aw-tab-notifications" tabindex="0"><p class="azh-aw-loading">Loading verified activity…</p></div>
   <div class="azh-aw-footer"><a href="agent-chat.php">Ask AZHottie Agent <span aria-hidden="true">↗</span></a><small>Assignments and approvals change only when you confirm an action.</small></div>
 </aside>
-<script type="module" src="assets/agent-workspace.js?v=1.68.0"></script>
+<script type="module" src="assets/agent-workspace.js?v=1.69.0"></script>
 <?php endif; ?>
 <?php if ($signedIn && !$hasWorkspace): ?>
   <link rel="stylesheet" href="assets/member-layout.css?v=1.57.1">
   <aside class="azh-floating-sidebar" id="azh-side-navigation" aria-label="Workspace sidebar" hidden><?php az_render_member_nav_links($current, $user); ?></aside>
 <?php endif; ?>
 <script defer src="assets/universal-header.js?v=1.57.1"></script>
+<script defer src="<?= az_h(az_url('assets/header-cart.js?v=1.69.0')) ?>"></script>
 
 <?php
 }

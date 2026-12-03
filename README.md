@@ -1,3 +1,7 @@
+## v1.69.0 — Header shopping cart
+
+One right-aligned shopping cart icon opens a dropdown with real items, quantities and the current subtotal for guests and members. View cart keeps the full page for editing and checkout. The public text Cart link is removed. See `docs/RELEASE_1_69_0.txt`.
+
 ## v1.68.0 — Scheduled shop promotions
 
 Shop admin now schedules category/product sales with real catalog selection, storefront banners, coupon-stacking controls and tagged member-feed posts. Effective prices match options, sorting, cart and Buy now; checkout/receipt snapshots survive offer changes. See `docs/RELEASE_1_68_0.txt` for scope and deployment checks.
