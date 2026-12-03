@@ -86,20 +86,30 @@ function az_creator_club_name_sql():string
 }
 
 /** Every member-facing page applies the full audience predicate before LIMIT. */
-function az_creator_club_feed_predicate(array $viewer,string $now):array
+function az_creator_club_feed_predicate(array $viewer,string $now,bool $includeManaged=false):array
 {
     $fan=(int)$viewer['id'];
+    $visibility="s.visibility IN ('public','members')";
+    $args=[];
+    if($includeManaged){
+        $visibility="($visibility OR p.creator_id=? OR ?=1)";
+        $args=[$fan,az_has_role($viewer,'admin')?1:0];
+    }
     $sql="u.status='active' AND EXISTS(SELECT 1 FROM user_roles ur WHERE ur.user_id=u.id AND ur.role='model')
-        AND s.visibility IN ('public','members') AND p.state='approved' AND p.rights_confirmed=1
+        AND $visibility AND p.state='approved' AND p.rights_confirmed=1
         AND p.published_at IS NOT NULL AND p.published_at<=?
         AND (p.media_id IS NULL OR EXISTS(SELECT 1 FROM personal_media pm WHERE pm.id=p.media_id AND pm.user_id=p.creator_id AND pm.revision=p.media_revision))
         AND ((p.audience='followers' AND EXISTS(SELECT 1 FROM creator_club_follows f WHERE f.creator_id=p.creator_id AND f.fan_id=?))";
-    $args=[$now,$fan];
+    array_push($args,$now,$fan);
     if(az_config()['features']['creator_club_test_grants']??false){
         $sql.=" OR (p.audience='tier' AND EXISTS(SELECT 1 FROM creator_club_tiers t WHERE t.id=p.tier_id AND t.creator_id=p.creator_id AND t.state='approved')
             AND EXISTS(SELECT 1 FROM creator_club_entitlements e WHERE e.fan_id=? AND e.creator_id=p.creator_id AND e.tier_id=p.tier_id
                 AND e.origin='admin_test' AND e.revoked_at IS NULL AND e.begins_at<=? AND e.ends_at>?))";
         array_push($args,$fan,$now,$now);
+    }
+    if($includeManaged){
+        $sql.=" OR p.creator_id=? OR ?=1";
+        array_push($args,$fan,az_has_role($viewer,'admin')?1:0);
     }
     return [$sql.')',$args];
 }

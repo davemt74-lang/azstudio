@@ -86,7 +86,7 @@ function az_creator_club_post_input(array $body,string $key,string $fallback='',
     return (string)$value;
 }
 /** Save and submit share one transaction; validation failures never partly save. */
-function az_creator_club_save_post(array $actor,array $body,bool $submit=false,?PDO $db=null):array
+function az_creator_club_save_post(array $actor,array $body,bool $submit=false,?PDO $db=null,?array $photo=null):array
 {
     $db??=az_db();
     if(!az_creator_club_publishing_enabled($db))throw new AzHttpError(409,'Creator Club publishing is awaiting a database upgrade.','publishing_unavailable');
@@ -99,7 +99,9 @@ function az_creator_club_save_post(array $actor,array $body,bool $submit=false,?
     [$publishAt,$timezone]=az_creator_club_parse_publish_time(az_creator_club_post_input($body,'publishLocal','publish_local'),az_creator_club_post_input($body,'publishTimezone','publish_timezone','America/Phoenix'));
     if(strlen($title)>160||strlen($text)>6000)throw new AzHttpError(400,'Use up to 160 characters for the title and 6,000 for the post.','invalid_post');
     if(!in_array($audience,['followers','tier'],true))throw new AzHttpError(400,'Choose a valid post audience.','invalid_audience');
-    return az_creator_club_write($db,function()use($db,$actor,$creator,$id,$revision,$title,$text,$audience,$tierId,$mediaId,$rights,$publishAt,$timezone,$submit){
+    $uploadedPhoto=null;$previousPhoto=null;$savedPhoto=null;
+    try{
+    $result=az_creator_club_write($db,function()use($db,$actor,$creator,$id,$revision,$title,$text,$audience,$tierId,$mediaId,$rights,$publishAt,$timezone,$submit,$body,$photo,&$uploadedPhoto,&$previousPhoto,&$savedPhoto){
         // This creator lock is shared by reviews, withdrawals, archival and cron.
         $db->prepare('UPDATE users SET status=status WHERE id=?')->execute([$creator]);
         az_creator_club_require_creator($actor,$creator,$db);$current=$db->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql'?' FOR UPDATE':'';$row=null;
@@ -109,8 +111,19 @@ function az_creator_club_save_post(array $actor,array $body,bool $submit=false,?
             if((int)$row['revision']!==$revision||!in_array($row['state'],['draft','pending','rejected','withdrawn'],true))throw new AzHttpError(409,'This post changed. Withdraw a published or scheduled post before editing, then reload its current version.','stale_post');
         }
         $mediaId=$mediaId===''?null:$mediaId;
+        $photoName=$row['photo_storage_name']??null;
+        $photoMime=$row['photo_mime_type']??null;
+        $photoAlt=az_text($body['photo_alt']??($row['photo_alt']??''),240,'Photo description');
+        $previousPhoto=$photoName;
+        if(az_bool($body['remove_photo']??false,'Remove photo')){$photoName=null;$photoMime=null;}
+        if($photo&&az_schema_version($db)>=58){
+            $uploadedPhoto=az_post_photo_upload($photo);
+            if($uploadedPhoto){$photoName=$uploadedPhoto['storage_name'];$photoMime=$uploadedPhoto['mime_type'];}
+        }
+        if($photoName&&$mediaId!==null)throw new AzHttpError(400,'Choose a photo or a video for this post.','one_media_required');
+        $savedPhoto=$photoName;
         if($submit){
-            [$tierId,$mediaId,$title,$text]=az_creator_club_validate_post($db,$actor,$tierId,$mediaId,$title,$text,$rights,$audience);
+            [$tierId,$mediaId,$title,$text]=az_creator_club_validate_post($db,$actor,$tierId,$mediaId,$title,$text,$rights,$audience,$photoName!==null);
         }else{
             // An incomplete draft may omit a tier, body, title or rights checkbox.
             // Any references it does contain must still belong to this creator.
@@ -132,15 +145,25 @@ function az_creator_club_save_post(array $actor,array $body,bool $submit=false,?
         }else{
             $db->prepare('INSERT INTO creator_club_posts(id,creator_id,tier_id,media_id,media_revision,title,body,audience,rights_confirmed,state,revision,created_at,updated_at,publish_at,publish_timezone) VALUES(?,?,?,?,?,?,?,?,?,?,1,?,?,?,?)')->execute([$newId,$creator,$tierId,$mediaId,$mediaRevision,$title,$text,$audience,$rights?1:0,$state,$now,$now,$publishAt,$timezone]);
         }
+        if(az_schema_version($db)>=58){
+            $db->prepare('UPDATE creator_club_posts SET photo_storage_name=?,photo_mime_type=?,photo_alt=? WHERE id=? AND creator_id=?')
+                ->execute([$photoName,$photoMime,$photoAlt,$newId,$creator]);
+        }
         az_creator_club_audit($db,'post',$newId,$creator,$submit?($row?'resubmitted':'submitted'):'draft_saved');
         if($submit)az_creator_club_notify_review($db,'post',$newId,$creator,$nextRevision);
         return ['id'=>$newId,'state'=>$state,'revision'=>$nextRevision,'publish_at'=>$publishAt,'published_at'=>null,'publish_timezone'=>$timezone];
     });
+    }catch(Throwable $error){
+        if($uploadedPhoto)@unlink(az_media_path($uploadedPhoto));
+        throw $error;
+    }
+    if($previousPhoto&&$previousPhoto!==$savedPhoto)@unlink(az_media_path(['storage_name'=>$previousPhoto]));
+    return $result;
 }
 /** Recheck the exact persisted content at approval and again at release. */
 function az_creator_club_validate_stored_post(PDO $db,array $post,bool $release=false):void
 {
-    az_creator_club_validate_post($db,['id'=>(int)$post['creator_id'],'roles'=>['model']],(string)($post['tier_id']??''),$post['media_id']===null?null:(string)$post['media_id'],(string)$post['title'],(string)$post['body'],(int)$post['rights_confirmed']===1,(string)($post['audience']??'tier'));
+    az_creator_club_validate_post($db,['id'=>(int)$post['creator_id'],'roles'=>['model']],(string)($post['tier_id']??''),$post['media_id']===null?null:(string)$post['media_id'],(string)$post['title'],(string)$post['body'],(int)$post['rights_confirmed']===1,(string)($post['audience']??'tier'),!empty($post['photo_storage_name']));
     az_creator_club_validate_media_revision($db,$post);
     if(!az_creator_club_publish_time_valid($post['publish_at']??null))throw new AzHttpError(409,'The saved publication time is invalid. Withdraw this schedule and choose the time again.','invalid_publish_time');
     if(!in_array((string)($post['publish_timezone']??''),DateTimeZone::listIdentifiers(DateTimeZone::ALL_WITH_BC),true))throw new AzHttpError(409,'The saved publication time zone is invalid. Withdraw this schedule and choose it again.','invalid_publish_timezone');
@@ -148,6 +171,9 @@ function az_creator_club_validate_stored_post(PDO $db,array $post,bool $release=
 }
 function az_creator_club_validate_media_revision(PDO $db,array $post):void
 {
+    if(!empty($post['photo_storage_name'])&&!is_file(az_media_path(['storage_name'=>$post['photo_storage_name']]))){
+        throw new AzHttpError(409,'The post photo is unavailable. Choose it again before submitting.','media_changed');
+    }
     if($post['media_id']===null)return;
     $media=az_creator_club_validate_media($db,(string)$post['media_id'],(int)$post['creator_id']);
     if((int)($post['media_revision']??0)<1||(int)$post['media_revision']!==(int)($media['revision']??1))throw new AzHttpError(409,'The selected video changed after this post was saved. Withdraw it if scheduled or published, then reselect the video and submit the post for review again.','media_changed');

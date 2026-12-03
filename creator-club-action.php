@@ -50,8 +50,9 @@ try{
             'title'=>$text('title'),'body'=>$text('body'),'audience'=>$text('audience','followers'),
             'tierId'=>$text('tierId',$text('tier_id')),'mediaId'=>$text('mediaId',$text('media_id')),
             'rightsConfirmed'=>$text('rightsConfirmed',$text('rights_confirmed'))==='1',
-            'publishLocal'=>$text('publishLocal'),'publishTimezone'=>$text('publishTimezone','America/Phoenix')];
-        $result=az_creator_club_save_post($user,$body,$intent==='submit');
+            'publishLocal'=>$text('publishLocal'),'publishTimezone'=>$text('publishTimezone','America/Phoenix'),
+            'photo_alt'=>$text('photo_alt'),'remove_photo'=>$text('remove_photo')==='1'];
+        $result=az_creator_club_save_post($user,$body,$intent==='submit',null,$_FILES['photo']??null);
     }elseif($action==='publishDue'){
         az_creator_club_require_admin($user);$destination='creator-club-admin.php';
         $result=az_creator_club_publish_due(az_db(),50,'manual');

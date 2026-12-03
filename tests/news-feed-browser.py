@@ -1,0 +1,242 @@
+#!/usr/bin/env python3
+"""Exercise the member feed and social composers against disposable PHP and SQLite."""
+import importlib.util
+import json
+import os
+from pathlib import Path
+import shutil
+import socket
+import sqlite3
+import subprocess
+import tempfile
+import time
+import urllib.request
+
+from playwright.sync_api import expect, sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = Path(os.environ.get('RUNNER_TEMP', '/tmp')) / 'azh_news_feed_browser'
+OUT.mkdir(parents=True, exist_ok=True)
+spec = importlib.util.spec_from_file_location('shop_fixture', ROOT / 'tests/shop-homepage-v158-browser.py')
+fixture = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(fixture)
+
+
+def login(browser, base, actor):
+    context = browser.new_context(base_url=base, viewport={'width': 1440, 'height': 1000})
+    assert context.request.post(base + '_feed-fixture-login.php?id=' + str(actor)).status == 204
+    return context
+
+
+def csrf(page):
+    return page.locator('input[name="csrf"]').first.get_attribute('value')
+
+
+def club_action(context, base, token, values):
+    response = context.request.post(base + 'creator-club-action.php', form={'csrf': token, **values}, headers={'Accept': 'application/json'})
+    assert response.status == 200, response.text()
+    return response.json()
+
+
+def post_text(page, base, text):
+    assert page.goto(base + 'news-admin.php').status == 200
+    page.locator('[name="body"]').fill(text)
+    page.get_by_role('button', name='Post', exact=True).click()
+    expect(page.get_by_role('status').filter(has_text='Your post is published')).to_be_visible()
+
+
+def check_feed(browser, base, app, seeded, clip):
+    contexts = {actor: login(browser, base, actor) for actor in [100, 101, 102, 103]}
+    pages = {actor: context.new_page() for actor, context in contexts.items()}
+    errors = []
+    for actor, page in pages.items():
+        page.on('pageerror', lambda error: errors.append(str(error)))
+        assert page.goto(base).status == 200
+        assert page.url == base + 'feed.php'
+        expect(page.locator('h1')).to_have_text('Your news feed.')
+        expect(page.locator('[data-module="interviews"]')).to_be_visible()
+        expect(page.locator('[data-module="ai-edits"]')).to_be_visible()
+        expect(page.locator('[data-module="model-videos"]')).to_be_visible()
+        assert 'PRIVATE_' not in page.content()
+        clubs = page.locator('[data-module="creator-club"]')
+        assert clubs.count() == (0 if actor == 103 else 2)
+        assert contexts[actor].request.get(base + 'feed.php?preview=' + seeded['draft']).status == (200 if actor == 100 else 403)
+    guest = browser.new_context()
+    assert guest.request.get(base).text().find('<title>Shop · AZHottie</title>') >= 0
+    assert guest.request.get(base + 'feed.php', max_redirects=0).status == 303
+    assert guest.request.get(base + 'news-media.php?id=' + seeded['news']).status == 401
+    guest.close()
+
+    fan = pages[102]
+    initial = fan.locator('[data-post-key]').evaluate_all('(nodes)=>nodes.map(node=>node.dataset.postKey)')
+    assert len(initial) == 12
+    post_text(pages[100], base, 'A new post between feed requests')
+    fan.route('**/feed.php?**cursor=**', lambda route: route.abort(), times=1)
+    fan.get_by_role('link', name='Load more', exact=True).click()
+    expect(fan.locator('#feed-load-status')).to_contain_text('fetch', ignore_case=True)
+    expect(fan.get_by_role('link', name='Load more', exact=True)).to_be_visible()
+    fan.get_by_role('link', name='Load more', exact=True).click()
+    expect(fan.locator('#feed-load-status')).to_have_text('All posts loaded.')
+    keys = fan.locator('[data-post-key]').evaluate_all('(nodes)=>nodes.map(node=>node.dataset.postKey)')
+    assert len(keys) > len(initial) and len(keys) == len(set(keys))
+    assert keys[:12] == initial
+    assert fan.url == base + 'feed.php'
+    print('All account roles, source tags, draft boundaries and Load more retry without duplicate posts: PASS', flush=True)
+
+    admin = pages[100]
+    post_text(admin, base, '<script>window.feedInjection=true</script> Social caption')
+    fan.goto(base + 'feed.php?search=Social+caption')
+    assert fan.locator('.azh-feed-card').count() == 1
+    assert fan.evaluate('window.feedInjection === undefined')
+    expect(fan.locator('.azh-feed-excerpt')).to_contain_text('<script>')
+
+    admin.goto(base + 'news-admin.php')
+    admin.get_by_label('Photo', exact=True).check()
+    admin.locator('[name="body"]').fill('Studio photo caption')
+    admin.locator('[name="cover"]').set_input_files(str(ROOT / 'assets/shop-editorial-hero-v157.webp'))
+    admin.locator('[name="cover_alt"]').fill('Studio photo')
+    admin.get_by_role('button', name='Post', exact=True).click()
+    expect(admin.locator('.azh-news-success')).to_be_visible()
+    fan.goto(base + 'feed.php?search=Studio+photo+caption')
+    image = fan.locator('.azh-feed-card img')
+    expect(image).to_be_visible()
+    image.evaluate('(image)=>image.decode()')
+    photo_url = image.get_attribute('src')
+    assert contexts[102].request.head(photo_url).status == 200
+    admin.get_by_role('button', name='Unpublish', exact=True).click()
+    fan.reload()
+    assert fan.locator('.azh-feed-card').count() == 0
+    assert contexts[102].request.get(photo_url).status == 404
+
+    admin.goto(base + 'news-admin.php')
+    admin.get_by_label('Video', exact=True).check()
+    admin.locator('[name="body"]').fill('A video from the studio')
+    admin.locator('#post-video-upload').set_input_files(str(clip))
+    expect(admin.locator('#post-upload-status')).to_have_text('Video ready to post.', timeout=30000)
+    admin.get_by_role('button', name='Post', exact=True).click()
+    expect(admin.locator('.azh-news-success')).to_be_visible()
+    fan.goto(base + 'feed.php?search=A+video+from+the+studio')
+    video = fan.locator('.azh-feed-card video')
+    expect(video).to_be_visible()
+    video.evaluate('(video)=>video.play()')
+    expect(video).to_have_js_property('paused', False)
+    video_url = video.get_attribute('src')
+    media_response = contexts[102].request.get(video_url, headers={'Range': 'bytes=0-9'})
+    assert media_response.status == 206 and len(media_response.body()) == 10
+    print('Admin text/photo/video posting, escaped captions, real playback, byte ranges and unpublish: PASS', flush=True)
+
+    model = pages[101]
+    model.goto(base + 'creator-club.php')
+    model.locator('#club-new-post').evaluate('(node)=>node.open=true')
+    composer = model.locator('#club-new-post form')
+    composer.locator('[name="title"]').fill('Model photo moment')
+    composer.locator('[name="photo"]').set_input_files(str(ROOT / 'assets/shop-editorial-hero-v157.webp'))
+    composer.locator('[name="photo_alt"]').fill('Model shared photo')
+    composer.locator('[name="rights_confirmed"]').check()
+    composer.get_by_role('button', name='Submit for review').click()
+    expect(model).to_have_url(base + 'creator-club.php?creator=101&done=1')
+    with sqlite3.connect(app / 'storage/interviews.sqlite') as db:
+        post_id, revision = db.execute("SELECT id,revision FROM creator_club_posts WHERE title='Model photo moment'").fetchone()
+    photo_private = base + 'creator-club-media.php?post=' + post_id + '&type=photo'
+    assert contexts[102].request.get(photo_private).status == 404
+    assert 'Model photo moment' not in contexts[100].request.get(base + 'feed.php').text()
+    club_action(contexts[100], base, csrf(admin), {'action': 'review', 'creator': '101', 'type': 'post', 'id': post_id, 'revision': str(revision), 'decision': 'approve'})
+    fan.goto(base + 'feed.php?source=club')
+    post = fan.locator('[data-post-id="' + post_id + '"]')
+    expect(post.locator('img')).to_be_visible()
+    post.locator('img').evaluate('(image)=>image.decode()')
+    for method in ['get', 'head']:
+        response = getattr(contexts[103].request, method)(photo_private, headers={'Range': 'bytes=0-9'})
+        assert response.status == 404
+    club_action(contexts[100], base, csrf(admin), {'action': 'revoke_access', 'id': seeded['grant'], 'confirmed': '1'})
+    fan.reload()
+    assert 'Exclusive tier update' not in fan.content()
+    club_action(contexts[102], base, csrf(fan), {'action': 'unfollow', 'creator': '101'})
+    fan.reload()
+    assert fan.locator('[data-module="creator-club"]').count() == 0
+    assert contexts[102].request.get(photo_private).status == 404
+    print('Model photo submission/review, fan visibility and revoked access for images, HEAD and ranges: PASS', flush=True)
+
+    admin.goto(base + 'news-admin.php')
+    admin.get_by_label('Product', exact=True).check()
+    admin.locator('[name="body"]').fill('Our featured product today')
+    admin.locator('[name="product_id"]').select_option('1' * 32)
+    admin.get_by_role('button', name='Post', exact=True).click()
+    expect(admin.locator('.azh-news-success')).to_be_visible()
+    fan.goto(base + 'feed.php?source=products')
+    expect(fan.locator('[data-module="products"]')).to_be_visible()
+    expect(fan.get_by_role('link', name='View product', exact=True)).to_be_visible()
+    with sqlite3.connect(app / 'storage/interviews.sqlite') as db:
+        db.execute("UPDATE commerce_products SET state='draft' WHERE id=?", ('1' * 32,))
+    fan.reload()
+    assert fan.locator('.azh-feed-card').count() == 0
+
+    for width in [1440, 768, 390, 320]:
+        for actor, route in [(100, 'news-admin.php'), (101, 'feed.php'), (102, 'feed.php')]:
+            page = pages[actor]
+            page.set_viewport_size({'width': width, 'height': 900})
+            page.goto(base + route)
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 2'), (route, width)
+            page.screenshot(path=str(OUT / f'{actor}-{width}.png'))
+    assert errors == [], errors
+    print('Current product eligibility and responsive feed/composer at 1440, 768, 390 and 320 pixels: PASS', flush=True)
+    for context in contexts.values():
+        context.close()
+
+
+def run():
+    with tempfile.TemporaryDirectory(prefix='azh-news-feed-') as temp:
+        root = Path(temp)
+        app = root / 'www'
+        fixture.seed(app)
+        result = subprocess.run(['php', str(ROOT / 'tests/news-feed.php'), str(app)], capture_output=True, text=True, check=True)
+        seeded = json.loads(result.stdout)
+        nested = app / 'studio'
+        fixture.seed(nested)
+        subprocess.run(['php', str(ROOT / 'tests/news-feed.php'), str(nested)], capture_output=True, text=True, check=True)
+        clip = root / 'clip.webm'
+        subprocess.run(['ffmpeg', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=c=pink:s=160x90:r=10',
+                        '-t', '1', '-c:v', 'libvpx', '-an', str(clip)], check=True)
+        sessions = root / 'sessions'
+        sessions.mkdir()
+        with socket.socket() as sock:
+            sock.bind(('127.0.0.1', 0))
+            port = sock.getsockname()[1]
+        base = f'http://127.0.0.1:{port}/'
+        with (OUT / 'php-server.log').open('w+') as log:
+            server = subprocess.Popen(['php', '-d', f'session.save_path={sessions}', '-S',
+                                       f'127.0.0.1:{port}', '-t', str(app)], stdout=log, stderr=log)
+            try:
+                for _ in range(100):
+                    try:
+                        urllib.request.urlopen(base + 'assets/favicon.svg', timeout=1).close()
+                        break
+                    except OSError:
+                        time.sleep(.05)
+                with sync_playwright() as pw:
+                    executable = next((shutil.which(name) for name in ['chromium', 'google-chrome', 'chromium-browser'] if shutil.which(name)), None)
+                    browser = pw.chromium.launch(executable_path=executable, headless=True, args=['--no-sandbox'])
+                    try:
+                        check_feed(browser, base, app, seeded, clip)
+                        context = login(browser, base + 'studio/', 101)
+                        page = context.new_page()
+                        page.goto(base + 'studio/')
+                        assert page.url == base + 'studio/feed.php'
+                        page.get_by_role('link', name='Load more', exact=True).click()
+                        expect(page.locator('#feed-load-status')).to_have_text('All posts loaded.')
+                        assert page.url == base + 'studio/feed.php'
+                        context.close()
+                        print('Signed-in landing and Load more under a subfolder installation: PASS', flush=True)
+                    finally:
+                        browser.close()
+            finally:
+                server.terminate()
+                try:
+                    server.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    server.kill()
+                    server.wait()
+
+
+if __name__ == '__main__':
+    run()

@@ -11,14 +11,14 @@ function az_render_universal_header(string $current, ?array $user = null, bool $
     $admin = $user !== null && az_has_role($user, 'admin');
     $liveEditor = $user !== null && az_has_role($user, 'editor');
     $team = $user !== null && ($admin || $liveEditor || az_has_role($user, 'model') || az_has_role($user, 'professional'));
-    $current = in_array($current, ['index','watch','dashboard','agent-chat','calendar','classes','appointments','account','user','settings','accounts','my-work','my-media','my-videos','my-editor','my-camera','productions','director','library','interview','editor','profiles','questionnaires','videos','user-submissions','admin','login','signup','install','phone','apply','casting','admin-studio','live-director','live-productions','live','live-shows','commerce','shop','shop-homepage-editor','creator-club-admin','creator-clubs','creator-club','creator-club-workspace','creator-analytics','publishing'], true) ? $current : 'index';
+    $current = in_array($current, ['index','about','feed','news-admin','watch','dashboard','agent-chat','calendar','classes','appointments','account','user','settings','accounts','my-work','my-media','my-videos','my-editor','my-camera','productions','director','library','interview','editor','profiles','questionnaires','videos','user-submissions','admin','login','signup','install','phone','apply','casting','admin-studio','live-director','live-productions','live','live-shows','commerce','shop','shop-homepage-editor','creator-club-admin','creator-clubs','creator-club','creator-club-workspace','creator-analytics','publishing'], true) ? $current : 'index';
     $studioCurrent = in_array($current, ['productions','director','library','interview','editor','profiles','questionnaires','videos','user-submissions','accounts','admin','casting','shop-homepage-editor','creator-club-admin','creator-analytics','publishing'], true);
     $item = static function (string $href, string $label, bool $active = false): string {
         return '<a class="azh-nav-link' . ($active ? ' is-active' : '') . '" href="' . az_h($href) . '"' . ($active ? ' aria-current="page"' : '') . '>' . az_h($label) . '</a>';
     };
     $signedIn = $user !== null;
     $hasWorkspace = in_array($current, [
-        'dashboard','admin-studio','live-director','live-productions','live','live-shows','agent-chat','commerce','account','user','settings','accounts','calendar','classes','appointments','my-work','my-media','my-videos','my-editor','my-camera',
+        'feed','news-admin','dashboard','admin-studio','live-director','live-productions','live','live-shows','agent-chat','commerce','account','user','settings','accounts','calendar','classes','appointments','my-work','my-media','my-videos','my-editor','my-camera',
         'productions','director','library','interview','editor','profiles','questionnaires','videos','user-submissions','admin','casting','shop-homepage-editor','creator-club-admin','creator-clubs','creator-club','creator-club-workspace','creator-analytics','publishing',
     ], true);
     if ($signedIn && !function_exists('az_render_member_nav_links')) {
@@ -34,7 +34,7 @@ function az_render_universal_header(string $current, ?array $user = null, bool $
     <?php else: ?>
       <button class="azh-global-header__menu-toggle" type="button" aria-label="Open navigation" aria-controls="azh-global-navigation" aria-expanded="false"><span aria-hidden="true">☰</span><span class="azh-menu-label">Menu</span></button>
     <?php endif; ?>
-    <a class="azh-global-header__brand" href="<?= $signedIn ? 'dashboard.php' : 'index.php' ?>" aria-label="AZHottie <?= $signedIn ? 'workspace' : 'home' ?>">AZHOTTIE<span aria-hidden="true">.</span></a>
+    <a class="azh-global-header__brand" href="<?= $signedIn ? 'feed.php' : 'index.php' ?>" aria-label="AZHottie <?= $signedIn ? 'news feed' : 'home' ?>">AZHOTTIE<span aria-hidden="true">.</span></a>
     <?php if ($signedIn): ?>
       <?php if (az_agent_activity_available($user)): ?>
       <button type="button" id="azh-aw-bell" class="azh-aw-bell" aria-label="Open agent notifications" aria-controls="azh-aw-drawer" aria-expanded="false" title="Agent notifications">
@@ -47,6 +47,7 @@ function az_render_universal_header(string $current, ?array $user = null, bool $
         <summary aria-label="Open account menu"><span class="azh-account-avatar"><?php if(!empty($social['avatar_storage_name'])):?><img src="<?= az_h(az_url('user-media.php?u='.(int)$user['id'].'&type=avatar')) ?>" alt=""><?php else: ?><?= az_h(strtoupper(substr((string)$user['name'],0,1))) ?><?php endif;?></span><span class="azh-account-menu__name"><?= az_h($memberName) ?></span><span aria-hidden="true" class="azh-account-menu__chevron">⌄</span></summary>
         <div class="azh-account-menu__panel" role="group" aria-label="Account actions">
           <strong><?= az_h($memberName) ?></strong><small>AZHottie member</small>
+          <a href="<?= az_h(az_url('feed.php')) ?>">News feed</a>
           <a href="<?= az_h(az_url('user.php')) ?>">My profile</a>
           <a href="<?= az_h(az_url('account-settings.php')) ?>">Account settings</a>
           <?php if ($admin || $liveEditor): ?><a href="<?= az_h(az_url('admin-studio.php')) ?>">Admin Studio</a><?php endif; ?>
@@ -58,15 +59,12 @@ function az_render_universal_header(string $current, ?array $user = null, bool $
       </details>
     <?php else: ?>
       <nav id="azh-global-navigation" class="azh-global-header__nav" aria-label="AZHottie navigation">
-      <?= $item('index.php', 'Home', $current === 'index') ?>
+      <?= $item('index.php', 'Shop', $current === 'shop' || $current === 'index') ?>
+      <?= $item('about.php', 'About', $current === 'about') ?>
       <?php if ($installed): ?>
       <?= $item('watch.php', 'Watch', $current === 'watch') ?>
-      <?= $item('shop.php', 'Shop', $current === 'shop') ?>
       <?= $item('live-shows.php', 'Live shows', $current === 'live-shows') ?>
       <?= $item('apply.php', 'Model casting', $current === 'apply') ?>
-      <?= $item('signup.php', 'Events', $current === 'calendar') ?>
-      <?= $item('signup.php', 'Classes', $current === 'classes') ?>
-      <?= $item('signup.php', 'Appointments', $current === 'appointments') ?>
       <?= $item('login.php', 'Sign in', $current === 'login') ?>
       <?= $item('signup.php', 'Join AZHottie', $current === 'signup') ?>
       <?php else: ?>

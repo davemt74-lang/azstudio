@@ -24,6 +24,7 @@ require_once __DIR__ . '/social-profiles.php';
 require_once __DIR__ . '/creator-memberships.php';
 require_once __DIR__ . '/creator-club-publishing.php';
 require_once __DIR__ . '/creator-club-feed.php';
+require_once __DIR__ . '/news-feed.php';
 require_once __DIR__ . '/member-dashboard.php';
 require_once __DIR__ . '/member-engagement.php';
 require_once __DIR__ . '/agent-chat.php';

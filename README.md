@@ -183,7 +183,9 @@ The schema stays at version 25. See docs/RELEASE_1_18.txt.
 
 A self-hosted PHP workspace for producing AZHottie content from the first brief through model assignments, filming, review, editing, and explicit publication. Existing interviews retain question cards, answer trims, and fades; production edits can omit cards or choose them per clip.
 
-The package includes a light public landing page, a public **Watch** feed, a signed-in member area, and a private production studio. Members can hold several roles, attend events and classes, and book professionals. Administrators manage the interview library, model profiles, questionnaire builder, recording room, editor, and finished-video library. Approved phones can upload footage and optionally supply a live camera view. Compatible local cameras and approved phone feeds can be selected during a continuous take while the host's microphone stays the same.
+The package includes a public **Shop** landing page, an **About** page, a public **Watch** feed, a signed-in **News feed**, and a private production studio. Members can hold several roles, attend events and classes, and book professionals. Administrators manage the interview library, model profiles, questionnaire builder, recording room, editor, and finished-video library. Approved phones can upload footage and optionally supply a live camera view. Compatible local cameras and approved phone feeds can be selected during a continuous take while the host's microphone stays the same.
+
+All account roles open the News feed after sign-in. Studio text, photo, video, and product posts join published interviews, model videos, and Creator Club posts with source tags. Club audience access is checked for each viewer. **Load more** appends older posts while preserving the selected source and search. Administrators publish studio posts from **Content → News & posts**. Models can share text, photos, and private videos through their existing Club review flow.
 
 Interviews, profiles, questionnaires, original recordings, review notes, edit settings, and explicitly saved finished videos are stored on your server. An administrator can publish a selected finished version to the public Watch feed, with its title, description, model credit, and cover. Saving or exporting a video does not publish it. Interviews, original takes, casting notes, member calendars, and appointment details remain private.
 
@@ -246,7 +248,11 @@ All paths below are relative to the folder where you installed the application.
 
 | Page | Purpose |
 |---|---|
-| `index.php` | Public AZHottie model-led membership landing page with the bright studio hero |
+| `index.php` | Public Shop landing page; signed-in accounts open the News feed |
+| `shop.php` | Storefront and product catalog for visitors and members |
+| `about.php` | AZHottie Studio stories, membership overview, and casting information |
+| `feed.php` | Signed-in News feed for members, models, and admins |
+| `news-admin.php` | Administrator social post composer, drafts, and publication controls |
 | `apply.php` | Public model casting form (editable questions/answers, no account required) |
 | `casting.php` | Admin-only casting CRM, lead stages, private notes and editable questionnaire |
 | `model-invite.php?token=…` | One-time invitation for an administrator-approved model account |

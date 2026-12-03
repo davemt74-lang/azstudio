@@ -43,7 +43,7 @@ test('Questionnaire seeding is independent of starter JavaScript, persisted per 
  assert.match(prod,/az_seed_editable_questionnaires\(\$userId\)/);
 });
 test('All page shells call one universal header and load its common stylesheet',()=>{
- const pages=['index.php','phone.php','login.php','signup.php','install.php','director.php','admin.php','includes/app-shell.php','includes/work-shell.php','includes/schedule-shell.php','includes/account-views.php','includes/watch-views.php'];
+ const pages=['shop.php','about.php','phone.php','login.php','signup.php','install.php','director.php','admin.php','includes/app-shell.php','includes/work-shell.php','includes/schedule-shell.php','includes/account-views.php','includes/watch-views.php'];
  for(const name of pages){
   const source=read(name);
   assert.match(source,/az_render_universal_header\(/,name);
@@ -68,7 +68,39 @@ test('PHP validates all presets and renders header for public, model and admin c
  const hdr=JSON.stringify(join(base,'includes/universal-header.php'));
  const sidebar=JSON.stringify(join(base,'includes/member-layout.php'));
  const data=JSON.stringify(join(base,'includes/data/azhottie-questionnaires.json'));
- const php=`require ${quoted}; require ${hdr};require ${sidebar}; $_SESSION=[]; foreach(json_decode(file_get_contents(${data}),true) as $p){az_questions($p['questions']);} foreach([['index',null,false],['my-work',['id'=>2,'name'=>'Model','roles'=>['model']],true],['admin',['id'=>3,'name'=>'Admin','roles'=>['admin']],true]] as $a){ob_start();az_render_universal_header(...$a);$h=ob_get_clean();if(strpos($h,'id="azh-global-header"')===false)exit(21); if($a[0]==='my-work'&&strpos($h,'Studio <span')!==false)exit(22); if($a[0]==='admin'){ob_start();az_render_member_layout_open('admin',$a[1]);$nav=ob_get_clean();if(strpos($nav,'Questionnaires')===false || strpos($h,'Questionnaires')!==false)exit(23);}} echo 'OK';`;
+ const php=`
+ require ${quoted};
+ require ${hdr};
+ require ${sidebar};
+ $_SESSION = [];
+ foreach (json_decode(file_get_contents(${data}), true) as $preset) {
+     az_questions($preset['questions']);
+ }
+ $contexts = [
+     ['about', null, true],
+     ['my-work', ['id'=>2, 'name'=>'Model', 'roles'=>['model']], true],
+     ['admin', ['id'=>3, 'name'=>'Admin', 'roles'=>['admin']], true],
+ ];
+ foreach ($contexts as [$page, $user, $installed]) {
+     ob_start();
+     az_render_universal_header($page, $user, $installed);
+     $header = ob_get_clean();
+     if (!str_contains($header, 'id="azh-global-header"')) exit(21);
+     if ($page === 'my-work' && str_contains($header, 'Studio <span')) exit(22);
+     if ($page === 'admin') {
+         ob_start();
+         az_render_member_layout_open($page, $user);
+         $nav = ob_get_clean();
+         if (!str_contains($nav, 'Questionnaires') || str_contains($header, 'Questionnaires')) exit(23);
+     }
+     if ($page === 'about') {
+         foreach (['Events', 'Classes', 'Appointments'] as $label) {
+             if (str_contains($header, '>' . $label . '</a>')) exit(24);
+         }
+         if (!str_contains($header, 'href="about.php" aria-current="page">About</a>')) exit(25);
+     }
+ }
+ echo 'OK';`;
  const r=spawnSync('php',['-d','display_errors=1','-r',php],{encoding:'utf8'});
  assert.equal(r.status,0,`PHP failed: ${r.stderr} ${r.stdout}`);
  assert.equal(r.stdout.trim(),'OK');

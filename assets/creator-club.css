@@ -227,3 +227,5 @@
  .club-pagination .club-secondary{max-width:100%;font-size:12px}.club-page-context{gap:7px}.club-read-help{font-size:11px}
 }
 @media(max-width:360px){.club-feed-controls .club-filter-tabs{width:100%}.club-feed-controls .club-filter-tabs a{flex:1}.club-hero-feed .club-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.club-hero-feed .club-stat-grid>div:last-child{grid-column:1/-1;border-top:1px solid #ead6e0;padding-top:10px}.club-hero-feed .club-stat-link{font-size:12px}.club-hero-heading>.club-secondary{width:100%}}
+
+.club-post-photo { display:block; width:100%; height:auto; max-height:680px; object-fit:contain; border-radius:12px; margin:16px 0; }

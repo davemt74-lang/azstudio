@@ -109,7 +109,7 @@ function az_creator_club_validate_media(PDO $db,string $mediaId,int $creator):ar
     if(!$row)throw new AzHttpError(404,'This personal video was not found.','not_found');
     return $row;
 }
-function az_creator_club_validate_post(PDO $db,array $actor,string $tierId,?string $mediaId,string $title,string $body,bool $rights,string $audience):array
+function az_creator_club_validate_post(PDO $db,array $actor,string $tierId,?string $mediaId,string $title,string $body,bool $rights,string $audience,bool $hasPhoto=false):array
 {
     $creator=(int)$actor['id'];az_creator_club_require_creator($actor,$creator,$db);
     if(!in_array($audience,['followers','tier'],true)||($audience==='followers'&&!az_creator_club_workspace_enabled($db)))throw new AzHttpError(400,'Choose a valid post audience.','invalid_audience');
@@ -122,7 +122,7 @@ function az_creator_club_validate_post(PDO $db,array $actor,string $tierId,?stri
     if($mediaId==='')$mediaId=null;if($mediaId!==null)az_creator_club_validate_media($db,$mediaId,$creator);
     $title=trim(preg_replace('/[\x00-\x1F\x7F]/u',' ',$title)??'');$body=trim($body);
     if(!$rights)throw new AzHttpError(400,'Confirm rights and participant consent before submitting.','rights_required');
-    if($title===''||strlen($title)>160||strlen($body)>6000||($body===''&&$mediaId===null))throw new AzHttpError(400,'Provide a title and text or a private video.','invalid_post');
+    if($title===''||strlen($title)>160||strlen($body)>6000||($body===''&&$mediaId===null&&!$hasPhoto))throw new AzHttpError(400,'Provide a title and text, a photo, or a private video.','invalid_post');
     return [$tierId===''?null:$tierId,$mediaId,$title,$body];
 }
 function az_creator_club_tier_update(array $actor,string $id,int $revision,string $title,string $description,int $cents,?PDO $db=null):array

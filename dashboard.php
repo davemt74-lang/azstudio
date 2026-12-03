@@ -128,7 +128,7 @@ header('X-Content-Type-Options: nosniff');
       <div class="azh-dash-panel-foot"><a href="my-videos.php">Continue your videos ↗</a><a href="my-media.php">Media gallery ↗</a></div>
     </section><?php endif; ?>
   </div>
-  <section class="azh-dash-quick" aria-labelledby="azh-quick-title"><div><p class="azh-kicker">EXPLORE &amp; CREATE</p><h2 id="azh-quick-title">Quick access</h2></div><nav aria-label="More AZHottie tools"><a href="calendar.php">Events calendar ↗</a><a href="appointments.php">Book an appointment ↗</a><a href="classes.php">Classes ↗</a><a href="watch.php">Watch AZHottie ↗</a><?php if($creator): ?><a href="my-media.php">Media &amp; editor ↗</a><?php endif; ?></nav></section>
+  <section class="azh-dash-quick" aria-labelledby="azh-quick-title"><div><p class="azh-kicker">EXPLORE &amp; CREATE</p><h2 id="azh-quick-title">Quick access</h2></div><nav aria-label="More AZHottie tools"><a href="calendar.php">Events calendar ↗</a><a href="watch.php">Watch AZHottie ↗</a><?php if($creator): ?><a href="my-media.php">Media &amp; editor ↗</a><?php endif; ?></nav></section>
 </main>
 <?php az_render_member_layout_close(); ?>
 <footer class="studio-footer"><span>AZHOTTIE · MEMBER SPACE</span><span>Arizona · Your space</span></footer>

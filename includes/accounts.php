@@ -44,7 +44,7 @@ function az_has_role(array $user, string $role): bool
 
 function az_account_home(array $user): string
 {
-    return 'dashboard.php';
+    return 'feed.php';
 }
 
 function az_require_roles(array $roles, bool $json = false): array

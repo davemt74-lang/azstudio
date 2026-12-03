@@ -101,7 +101,7 @@ class CastingIntegration(harness.BackendIntegration):
         invite=harness.Client(self.base)
         csrf,_=self.csrf(invite,'model-invite.php?token='+token)
         status,headers,body=invite.form('model-invite.php?token='+token,{'csrf':csrf,'password':'ModelInvitePass123!'})
-        self.assertEqual(status,303,body[:500]);self.assertEqual(headers['Location'],'/dashboard.php')
+        self.assertEqual(status,303,body[:500]);self.assertEqual(headers['Location'],'/feed.php')
         boot=invite.bootstrap();self.assertIn('model',boot['user']['roles'])
         with sqlite3.connect(self.root/'storage/interviews.sqlite') as db:
             self.assertEqual(db.execute('SELECT status FROM casting_leads WHERE id=?',[lead[0]]).fetchone()[0],'converted')

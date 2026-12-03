@@ -1,7 +1,9 @@
 /* Public Watch player analytics: opt-in by playback, aggregate-only, best effort.
  * Never interferes with video controls or transmits user/device identifiers. */
-const video=document.querySelector('.watch-player video[data-engagement-kind]');
-if(video){
+export function trackWatchPlayers(root = document) {
+for(const video of root.querySelectorAll('.watch-player video[data-engagement-kind]')){
+  if(video.dataset.engagementTracked==='true')continue;
+  video.dataset.engagementTracked='true';
   const kind=video.dataset.engagementKind,id=video.dataset.engagementId,csrf=video.dataset.engagementCsrf;
   let started=false,active=false,lastTick=0,seconds=0,queue=Promise.resolve();
   const send=(event,amount=0)=>{
@@ -35,3 +37,5 @@ if(video){
   document.addEventListener('visibilitychange',()=>{if(document.hidden){tick();lastTick=0;flush();}else if(active)lastTick=performance.now();});
   window.addEventListener('pagehide',flush);
 }
+}
+trackWatchPlayers();

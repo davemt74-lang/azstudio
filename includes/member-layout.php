@@ -6,7 +6,7 @@ declare(strict_types=1);
  */
 function az_is_admin_workspace_page(string $page, array $user): bool
 {
-    return in_array($page, ['admin-studio','live-director','live-productions','productions','director','library','interview','editor','profiles','casting','questionnaires','videos','user-submissions','publishing','commerce','shop-homepage-editor','accounts','admin','creator-club-admin'], true)
+    return in_array($page, ['news-admin','admin-studio','live-director','live-productions','productions','director','library','interview','editor','profiles','casting','questionnaires','videos','user-submissions','publishing','commerce','shop-homepage-editor','accounts','admin','creator-club-admin'], true)
         || (az_has_role($user, 'admin') && in_array($page, ['creator-analytics','agent-chat','account','user','settings'], true));
 }
 
@@ -17,16 +17,14 @@ function az_render_member_nav_links(string $page, array $user): void
     $adminPage = az_is_admin_workspace_page($page, $user);
     $contributor = $admin || az_has_role($user, 'editor') || az_has_role($user, 'model') || az_has_role($user, 'professional');
     $links = [
+        ['feed.php', 'News feed', 'feed', '▤'],
         ['dashboard.php', 'Overview', 'dashboard', '⌂'],
         ['agent-chat.php', 'Agent chat', 'agent-chat', '✧'],
         ['user.php', 'My profile', 'user', '◌'],
         ['account-settings.php', 'Account settings', 'settings', '⚙'],
         ['calendar.php', 'Private calendar', 'calendar', '▦'],
-        ['classes.php', 'Classes', 'classes', '◇'],
-        ['appointments.php', 'Spa & appointments', 'appointments', '✧'],
         ['live.php', 'Live AZHottie', 'live', '◉'],
         ['live-shows.php', 'Published live shows', 'live-shows', '▶'],
-        ['shop.php', 'Shop', 'shop', '◇'],
         ['creator-clubs.php', 'Explore Creator Clubs', 'creator-clubs', '♧'],
         ['creator-club-workspace.php', 'My Clubs', 'creator-club-workspace', '♡'],
     ];
@@ -47,6 +45,7 @@ function az_render_member_nav_links(string $page, array $user): void
             ['accounts.php', 'Manage accounts', 'accounts', '◈'],
         ]],
         'content' => ['Content', '▣', [
+            ['news-admin.php', 'News & posts', 'news-admin', '▤'],
             ['live-director.php', 'Live Director', 'live-director', '●'],
             ['live-productions.php', 'Saved live productions', 'live-productions', '▣'],
             ['productions.php', 'Productions', 'productions', '▥'],
@@ -74,7 +73,7 @@ function az_render_member_nav_links(string $page, array $user): void
         ]],
     ];
     $label = [
-        'dashboard'=>'Overview','live'=>'Live AZHottie','admin-studio'=>'Admin overview','live-director'=>'Live Director','live-productions'=>'Saved live productions','agent-chat'=>'Agent chat','account'=>'My profile','user'=>'My profile','settings'=>'Account settings','calendar'=>'Private calendar',
+        'feed'=>'News feed','news-admin'=>'News & posts','dashboard'=>'Overview','live'=>'Live AZHottie','admin-studio'=>'Admin overview','live-director'=>'Live Director','live-productions'=>'Saved live productions','agent-chat'=>'Agent chat','account'=>'My profile','user'=>'My profile','settings'=>'Account settings','calendar'=>'Private calendar',
         'classes'=>'Classes','appointments'=>'Spa & appointments','my-work'=>'My assignments','my-videos'=>'My Videos',
         'my-camera'=>'Phone camera','productions'=>'Productions','director'=>'Production Director','library'=>'Interviews','my-media'=>'My media gallery','my-editor'=>'Video editor',
         'interview'=>'Recording room','editor'=>'Video editor','profiles'=>'Models',
@@ -114,15 +113,19 @@ function az_render_member_nav_links(string $page, array $user): void
         </details>
         <?php endforeach; ?>
         <p class="azh-side-label">RETURN</p>
-        <?php $render([['dashboard.php','Member workspace','dashboard','←']]); ?>
+        <?php $render([['feed.php','News feed','feed','▤'], ['dashboard.php','Member workspace','dashboard','←']]); ?>
       <?php else: ?>
         <p class="azh-side-label">MEMBERSHIP</p><?php $render($links); ?>
         <?php if ($contributor): ?><p class="azh-side-label">CREATOR WORK</p><?php $render($admin || az_has_role($user, 'model') ? $teamLinks : array_values(array_filter($teamLinks, static fn(array $entry): bool => !in_array($entry[2], ['my-videos','creator-analytics'], true)))); ?><?php endif; ?>
         <?php if ($liveEditor): ?><p class="azh-side-label">STUDIO ACCESS</p><?php $render([['admin-studio.php','Admin Studio','admin-studio','▥']]); ?><?php endif; ?>
       <?php endif; ?>
       <p class="azh-side-label">DISCOVER</p>
-      <a class="azh-side-link" href="watch.php"><span class="azh-side-glyph" aria-hidden="true">▷</span><span>Watch AZHottie</span></a>
-      <a class="azh-side-link" href="index.php"><span class="azh-side-glyph" aria-hidden="true">↗</span><span>Public site</span></a></nav>
+      <?php $render([
+          ['shop.php', 'Shop', 'shop', '◇'],
+          ['about.php', 'About', 'about', '↗'],
+          ['watch.php', 'Watch AZHottie', 'watch', '▷'],
+      ]); ?>
+      </nav>
       <p class="azh-side-foot">AZHOTTIE · ARIZONA<br>Membership &amp; studio</p>
       <form class="azh-side-signout" method="post" action="logout.php"><input type="hidden" name="csrf" value="<?= az_h(az_csrf_token()) ?>"><button type="submit" class="azh-side-link"><span class="azh-side-glyph" aria-hidden="true">↪</span><span>Sign out</span></button></form>
     </div>
