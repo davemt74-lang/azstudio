@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Edit photos, save layered projects, and design printable greeting cards in your browser.">
+  <meta name="theme-color" content="#faf9f7">
+  <title>Photo Editor &amp; Card Builder · AZHottie</title>
+  <link rel="stylesheet" href="assets/stillroom/editor.css?v=1.71.0">
+
+</head>
+<body>
+  <header class="app-header">
+    <a class="brand" href="#editor" aria-label="Stillroom editor">
+      <span class="brand-mark" aria-hidden="true"><i></i><i></i></span>
+      <span>Stillroom<small>PHOTO EDITOR</small></span>
+    </a>
+    <nav class="main-nav" aria-label="Pages">
+      <a id="editor-link" href="#editor"><span data-icon="edit"></span> Editor</a>
+      <a id="saved-link" href="#saved" aria-label="Saved Photos"><span data-icon="albums"></span><span class="nav-full">Saved Photos</span><span class="nav-short" aria-hidden="true">Saved</span></a>
+      <a id="card-maker-link" href="#card-maker" aria-label="Card Builder"><span data-icon="card"></span><span class="nav-full">Card Builder</span><span class="nav-short" aria-hidden="true">Cards</span></a>
+      <a id="my-cards-link" href="#my-cards" aria-label="My Cards"><span data-icon="albums"></span><span>My Cards</span></a>
+    </nav>
+    <div class="top-actions">
+      <button id="open" class="button" aria-label="Upload image" title="Upload image" hidden><span data-icon="upload"></span><span>Upload image</span></button>
+      <button id="export" class="button header-export" aria-label="Export" title="Export image or project" disabled><span data-icon="download"></span><span>Export</span></button>
+      <button id="save" class="button primary" aria-label="Save image" title="Save image" disabled><span data-icon="save"></span><span>Save image</span></button>
+      <div id="card-maker-actions" class="card-maker-actions" hidden>
+        <label class="card-maker-size-label">
+          <span>Folded size</span>
+          <select id="card-maker-size" aria-label="Folded size" disabled>
+            <option value="5x7">5 × 7 in</option>
+            <option value="4x6">4 × 6 in</option>
+          </select>
+        </label>
+        <button id="save-card" class="button" aria-label="Save card" title="Save card" disabled><span data-icon="save"></span><span>Save card</span></button>
+        <button id="card-maker-download" class="button primary" aria-label="Download print PDF" title="Download print PDF" disabled>
+          <span data-icon="download"></span><span>Download print PDF</span>
+        </button>
+      </div>
+    </div>
+    <input id="file-input" type="file" accept="image/*" multiple hidden>
+    <input id="project-input" type="file" accept=".stillroom,application/json" hidden>
+    <input id="card-photo-file" type="file" accept="image/*" hidden>
+  </header>
+
+  <main id="editor" class="editor" aria-label="Photo editor" hidden>
+    <div class="workspace">
+      <aside class="tools" aria-label="Canvas tools">
+        <div class="tool-list" role="group" aria-label="Tools">
+          <button class="tool active" data-tool="move" aria-pressed="true" title="Move layer (V)"><span data-icon="move"></span>Move</button>
+          <button class="tool" data-tool="select" aria-pressed="false" title="Select a region to copy (M)"><span data-icon="select"></span>Select</button>
+          <button class="tool" data-tool="crop" aria-pressed="false" title="Crop image (C)"><span data-icon="crop"></span>Crop</button>
+          <button class="tool" data-tool="transform" aria-pressed="false" title="Resize and rotate layer (R)"><span data-icon="resize"></span>Resize</button>
+          <button id="text-tool" class="tool" type="button" title="Add or edit text (T)" disabled><span data-icon="text"></span>Text</button>
+          <button class="tool" data-tool="erase" aria-pressed="false" title="Erase active layer (E)"><span data-icon="eraser"></span>Eraser</button>
+          <hr>
+          <button class="tool" data-tool="pan" aria-pressed="false" title="Pan workspace (H)"><span data-icon="hand"></span>Hand</button>
+        </div>
+        <button id="help" class="icon-button help" aria-label="Keyboard shortcuts" title="Keyboard shortcuts"><span data-icon="help"></span></button>
+      </aside>
+
+      <section class="work-area" aria-label="Canvas workspace">
+        <div class="tool-options" id="tool-options" hidden>
+          <div id="crop-options" hidden>
+            <span id="crop-detail">Drag to choose a crop</span>
+            <button class="button ghost compact" id="crop-cancel">Cancel</button>
+            <button class="button primary compact" id="crop-apply" disabled>Apply crop</button>
+          </div>
+          <label id="erase-options" hidden>Eraser size <input id="brush-size" type="range" min="4" max="240" value="36"> <output id="brush-value">36 px</output></label>
+          <div id="transform-options" hidden>
+            <label>W <input id="layer-width" type="number" min="1" max="8192" step="1" aria-label="Layer width in pixels"></label>
+            <label>H <input id="layer-height" type="number" min="1" max="8192" step="1" aria-label="Layer height in pixels"></label>
+            <label>° <input id="layer-angle" type="number" min="-180" max="180" step="1" aria-label="Layer rotation in degrees"></label>
+            <button id="fit-layer" class="button ghost compact" aria-label="Fit canvas to layer" title="Resize the canvas to the selected layer">Fit canvas</button>
+          </div>
+        </div>
+        <div class="work-scroll" id="work-scroll">
+          <div class="canvas-space" id="canvas-space">
+            <div class="canvas-frame" id="canvas-frame">
+              <canvas id="canvas" width="1" height="1" aria-label="Photo canvas"></canvas>
+              <div id="selection" class="selection" hidden></div>
+              <div id="brush-ring" class="brush-ring" hidden></div>
+              <div id="transform-box" class="transform-box" role="group" aria-label="Layer transform handles" hidden>
+                <button class="transform-handle handle-nw" data-handle="nw" aria-label="Resize from top left" title="Resize from top left"></button>
+                <button class="transform-handle handle-ne" data-handle="ne" aria-label="Resize from top right" title="Resize from top right"></button>
+                <button class="transform-handle handle-sw" data-handle="sw" aria-label="Resize from bottom left" title="Resize from bottom left"></button>
+                <button class="transform-handle handle-se" data-handle="se" aria-label="Resize from bottom right" title="Resize from bottom right"></button>
+                <button class="transform-handle handle-rotate" data-handle="rotate" aria-label="Rotate layer" title="Drag to rotate, or use the arrow keys"><span data-icon="rotate"></span></button>
+              </div>
+            </div>
+            <div id="empty-document" class="empty-document" hidden>
+              <span data-icon="image"></span>
+              <h2>Upload a photo</h2>
+              <p>Drag an image here or choose one from your device.</p>
+              <div class="file-actions">
+                <button id="empty-project" class="button"><span data-icon="project"></span> Open project</button>
+                <button id="empty-open" class="button primary"><span data-icon="upload"></span> Upload image</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div id="drop-overlay" class="drop-overlay" hidden><span data-icon="upload"></span><strong>Drop files here</strong><span id="drop-note">Open a project or add image layers</span></div>
+        <div class="canvas-controls" aria-label="Canvas controls">
+          <div class="editing-actions" role="group" aria-label="Editing actions">
+            <button id="undo" class="icon-button" title="Undo (Ctrl/⌘ Z)" aria-label="Undo" disabled><span data-icon="undo"></span></button>
+            <button id="redo" class="icon-button" title="Redo (Ctrl/⌘ Shift Z)" aria-label="Redo" disabled><span data-icon="redo"></span></button>
+            <span class="toolbar-divider"></span>
+            <button id="copy" class="button ghost compact" aria-label="Copy" title="Copy layer or selection (Ctrl/⌘ C)" disabled><span data-icon="copy"></span><span>Copy</span></button>
+            <button id="paste" class="button ghost compact" aria-label="Paste" title="Paste image (Ctrl/⌘ V)"><span data-icon="paste"></span><span>Paste</span></button>
+          </div>
+          <span class="toolbar-divider"></span>
+          <div class="zoom-bar" role="group" aria-label="Canvas zoom">
+            <button id="zoom-out" class="icon-button" aria-label="Zoom out" title="Zoom out"><span data-icon="minus"></span></button>
+            <output id="zoom-value">100%</output>
+            <button id="zoom-in" class="icon-button" aria-label="Zoom in" title="Zoom in"><span data-icon="plus"></span></button>
+            <button id="fit" class="button ghost compact" aria-label="Fit canvas to workspace" title="Fit canvas to workspace"><span data-icon="fit"></span><span>Fit</span></button>
+          </div>
+        </div>
+      </section>
+
+      <aside class="layers-panel" aria-label="Layers panel">
+        <div class="document-info">
+          <span class="document-icon" data-icon="image"></span>
+          <div class="document-text">
+            <label class="sr-only" for="photo-name">Photo name</label>
+            <input id="photo-name" placeholder="Photo name" maxlength="100" autocomplete="off" spellcheck="false" disabled>
+            <span id="document-detail">No photo open</span>
+          </div>
+        </div>
+        <div class="layer-header">
+          <div class="layer-title"><span data-icon="layers"></span><h2>Layers</h2></div>
+          <button id="add-layer" class="icon-button outline" title="Add layer" aria-label="Add layer" aria-expanded="false" aria-controls="add-menu"><span data-icon="plus"></span></button>
+          <div id="add-menu" class="popup" hidden>
+            <button id="add-image"><span data-icon="image"></span>Add image layer</button>
+            <button id="add-text" disabled><span data-icon="text"></span>Add text layer</button>
+            <button id="blank-layer"><span data-icon="layers"></span>Add blank layer</button>
+          </div>
+        </div>
+        <div id="layer-list" class="layer-list" aria-label="Layer stack"></div>
+        <div class="layer-footer">
+          <button id="merge" class="button ghost" title="Merge layer down" disabled><span data-icon="merge"></span>Merge down</button>
+          <button id="edit-text" class="button ghost" hidden><span data-icon="text"></span>Edit text</button>
+        </div>
+      </aside>
+    </div>
+    <footer class="status-bar">
+      <span id="status-message" role="status"><span class="status-dot"></span><span id="status-text">Ready</span></span>
+      <span id="status-detail"></span>
+    </footer>
+  </main>
+
+  <main id="saved" class="saved-page" aria-labelledby="saved-title">
+    <div class="gallery-heading">
+      <div><h1 id="saved-title">Saved Photos</h1><p>Editable photos saved to your AZHottie account.</p></div>
+      <div class="file-actions">
+        <button id="gallery-project" class="button"><span data-icon="project"></span> Open project</button>
+        <button id="gallery-upload" class="button primary"><span data-icon="upload"></span> Upload image</button>
+      </div>
+    </div>
+    <div class="gallery-toolbar"><span id="gallery-count"></span></div>
+    <div id="gallery" class="gallery"></div>
+    <button class="button studio-more" id="photos-more" hidden>Load more photos</button>
+  </main>
+
+  <main id="card-maker" aria-label="Card Builder" hidden>
+    <iframe id="card-maker-frame" class="card-maker-frame" title="Card Builder" sandbox="allow-scripts allow-forms"></iframe>
+  </main>
+  <main id="my-cards" class="saved-page" aria-labelledby="my-cards-title" hidden>
+    <div class="gallery-heading">
+      <div><h1 id="my-cards-title">My Cards</h1><p>Drafts and published cards in your AZHottie account.</p></div>
+      <button id="new-card" class="button primary"><span data-icon="plus"></span>New card</button>
+    </div>
+    <div class="gallery-toolbar"><span id="my-cards-count"></span></div>
+    <div id="my-cards-list" class="gallery"></div>
+    <button class="button studio-more" id="cards-more" hidden>Load more cards</button>
+  </main>
+  <main id="card-profile" class="profile-page" aria-label="Card profile" hidden>
+    <div class="profile-actions">
+      <a class="button" href="#my-cards">My Cards</a>
+      <button id="profile-edit" class="button">Edit card</button>
+      <button id="profile-download" class="button primary"><span data-icon="download"></span>Download public page</button>
+    </div>
+    <p id="profile-status" role="status" hidden></p>
+    <iframe id="card-profile-frame" title="Card profile viewer" sandbox="allow-scripts" hidden></iframe>
+  </main>
+
+  <div id="toast" class="toast" role="status" hidden><span data-icon="check"></span><span id="toast-text"></span></div>
+
+  <dialog id="studio-photo-dialog" aria-labelledby="studio-photo-title">
+    <div class="dialog-heading"><h2 id="studio-photo-title">Saved Photos</h2></div>
+    <p id="studio-photo-status" role="status"></p>
+    <div class="studio-picker-grid" id="studio-photo-list"></div>
+    <div class="dialog-actions">
+      <button class="button" id="studio-photo-more" hidden>Load more</button>
+      <button class="button" id="studio-photo-close">Cancel</button>
+    </div>
+  </dialog>
+  <dialog id="studio-publish-dialog" aria-labelledby="studio-publish-title">
+    <form id="studio-publish-form">
+      <div class="dialog-heading"><h2 id="studio-publish-title">Publish card</h2></div>
+      <label class="form-field" for="studio-publish-post">Audience</label>
+      <select id="studio-publish-post"><option value="">Public card link</option></select>
+      <p class="studio-publish-note" id="studio-club-drafts" hidden><a target="_blank" rel="noopener noreferrer">Manage Creator Club drafts</a></p>
+      <p id="studio-publish-audience" class="studio-publish-note" hidden>Submit the selected Club post for review. Followers or tier members can see its card when the post goes live.</p>
+      <label class="studio-publish-check" for="studio-publish-protect">
+        <input id="studio-publish-protect" type="checkbox"> Protect videos with a password
+      </label>
+      <label class="form-field" id="studio-publish-secret" hidden>Video password
+        <input id="studio-publish-password" type="password" autocomplete="new-password" minlength="8" maxlength="72">
+      </label>
+      <p id="studio-publish-error" class="form-error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" class="button" id="studio-publish-cancel">Cancel</button>
+        <button type="submit" class="button primary" id="studio-publish-confirm">Publish</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="save-card-dialog" aria-labelledby="save-card-title">
+    <form id="save-card-form">
+      <div class="dialog-heading"><h2 id="save-card-title">Save card</h2></div>
+      <label class="form-field" for="card-name">Card name</label>
+      <input id="card-name" type="text" maxlength="100" autocomplete="off" required>
+      <p id="save-card-error" class="form-error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button id="cancel-save-card" class="button" type="button">Cancel</button>
+        <button id="confirm-save-card" class="button primary" type="submit">Save</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="card-link-dialog" aria-labelledby="card-link-title">
+    <h2 id="card-link-title">Public card link</h2>
+    <label class="form-field">Copy this link<input id="card-link-value" type="url" readonly></label>
+    <form method="dialog" class="dialog-actions"><button class="button">Done</button></form>
+  </dialog>
+
+  <dialog id="text-dialog" aria-labelledby="text-title">
+    <form id="text-form">
+      <div class="dialog-heading"><h2 id="text-title">Add text</h2><button type="button" class="icon-button" data-close aria-label="Close"><span data-icon="close"></span></button></div>
+      <label class="text-field">Text
+        <textarea id="text-content" rows="3" maxlength="2000" placeholder="Type your overlay" required autofocus></textarea>
+      </label>
+      <div class="text-settings">
+        <label class="format-label">Font
+          <select id="text-font"><option value="sans">Sans serif</option><option value="serif">Serif</option><option value="mono">Monospace</option></select>
+        </label>
+        <label>Size (px)
+          <input id="text-size" type="number" min="8" max="512" step="1" required>
+        </label>
+        <label>Color
+          <input id="text-color" type="color">
+        </label>
+      </div>
+      <div class="text-style">
+        <label><input id="text-bold" type="checkbox"> Bold</label>
+        <label><input id="text-italic" type="checkbox"> Italic</label>
+      </div>
+      <p id="text-error" class="text-error" role="alert" hidden></p>
+      <div class="dialog-actions"><button type="button" class="button" data-close>Cancel</button><button id="apply-text" class="button primary" type="submit">Add text</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="export-dialog">
+    <form id="export-form">
+      <div class="dialog-heading"><h2>Export</h2><button type="button" class="icon-button" data-close aria-label="Close"><span data-icon="close"></span></button></div>
+      <label class="format-label">File format
+        <select id="export-format">
+          <option value="image/png">PNG — supports transparency</option>
+          <option value="image/jpeg">JPEG — white background</option>
+          <option value="project">Editable project (.stillroom)</option>
+        </select>
+      </label>
+      <div class="dialog-actions"><button type="button" class="button" data-close>Cancel</button><button class="button primary" type="submit"><span data-icon="download"></span>Download</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="help-dialog">
+    <div class="dialog-heading"><h2>Keyboard shortcuts</h2><button class="icon-button" data-close aria-label="Close"><span data-icon="close"></span></button></div>
+    <dl class="shortcuts">
+      <dt>Move / Select / Crop</dt><dd>V / M / C</dd>
+      <dt>Resize / Eraser / Hand</dt><dd>R / E / H</dd>
+      <dt>Add or edit text</dt><dd>T</dd>
+      <dt>Copy / Paste</dt><dd>Ctrl or ⌘ + C / V</dd>
+      <dt>Undo / Redo</dt><dd>Ctrl or ⌘ + Z / Shift + Z</dd>
+      <dt>Save image</dt><dd>Ctrl or ⌘ + S</dd>
+      <dt>Apply crop / Clear selection</dt><dd>Enter / Esc</dd>
+    </dl>
+  </dialog>
+<script src="assets/stillroom/studio-api.js?v=1.71.0"></script>
+<script src="assets/stillroom/workspace.js?v=1.71.0"></script>
+</body>
+</html>

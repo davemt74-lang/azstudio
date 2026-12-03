@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/includes/bootstrap.php';
+require_once __DIR__ . '/includes/creative-card-links.php';
 require_once __DIR__ . '/includes/universal-header.php';
 require_once __DIR__ . '/includes/member-layout.php';
 require_once __DIR__ . '/includes/watch-views.php';
@@ -101,6 +102,7 @@ $olderUrl = $feed && $feed['nextCursor'] ? 'feed.php?' . http_build_query(['sour
               <?php endif; ?>
               <?php if ($post['product']): ?><div class="azh-feed-product"><strong><?= az_h($post['product']['title']) ?></strong><span>$<?= number_format($post['product']['priceCents'] / 100, 2) ?> USD</span></div><?php endif; ?>
               <div class="azh-feed-card-foot"><a href="<?= az_h($post['url']) ?>"><?= $post['product'] ? 'View product' : ($post['origin'] === 'club' ? 'Visit club' : ($post['origin'] === 'news' ? 'Open post' : ($post['origin']==='promotion'?'Shop offer':'Open video'))) ?></a><?php if ($post['mediaUrl'] && $post['durationMs'] > 0): ?><span><?= az_h(az_watch_duration($post['durationMs'])) ?></span><?php endif; ?></div>
+              <?php if ($post['origin'] === 'club') az_render_creative_club_card($post['id'], $user); ?>
               <?php az_render_feed_engagement($post['origin'], $post['id'], $user); ?>
             </article>
           <?php endforeach; ?>

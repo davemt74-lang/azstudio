@@ -1,0 +1,4411 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Design a folded photo greeting card, preview it in 3D, and download a print-ready PDF.">
+  <meta name="theme-color" content="#fcfaf6">
+  <title>Folded — Greeting Card Maker</title>
+  <style>
+:root {
+  color-scheme: light;
+  font: 15px/1.48 "Segoe UI", system-ui, sans-serif;
+  --paper: #fcfaf6;
+  --wash: #f4eee8;
+  --white: #fffdf9;
+  --line: #e7ddd4;
+  --ink: #302526;
+  --muted: #705f61;
+  --accent: #78364a;
+  --accent-hover: #60263a;
+  --tint: #f3e5e9;
+  --serif: Georgia, "Times New Roman", serif;
+  color: var(--ink);
+  background: var(--paper);
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+[hidden] { display: none !important; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button, select, input[type="checkbox"] { cursor: pointer; }
+button:disabled { opacity: .52; cursor: default; }
+button, a { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+[data-icon] { display: inline-grid; flex: none; place-items: center; }
+[data-icon] svg { width: 18px; height: 18px; display: block; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.header {
+  display: flex; justify-content: space-between; align-items: center; gap: 16px;
+  padding: 14px clamp(15px, 3vw, 42px); min-height: 75px; border-bottom: 1px solid var(--line);
+  background: var(--white);
+}
+.brand { display: flex; align-items: center; gap: 11px; min-width: 0; }
+.brand-icon {
+  width: 43px; height: 43px; background: var(--accent); color: #fff6ef; border-radius: 12px;
+  box-shadow: inset 0 0 0 1px #ffffff35;
+}
+.brand-icon svg { width: 24px; height: 24px; }
+.wordmark { display: block; font: 700 27px/1 var(--serif); letter-spacing: -.05em; }
+.brand-label { display: block; margin-top: 3px; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.header-actions { display: flex; gap: 13px; align-items: center; }
+.size-select { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); white-space: nowrap; }
+select, input[type="text"], input[type="url"], textarea, input[type="color"] {
+  width: 100%; min-width: 0; border: 1px solid var(--line); border-radius: 8px; background-color: #fff;
+}
+select { padding: 8px 28px 8px 9px; min-height: 37px; appearance: none; background-image: linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%); background-position: calc(100% - 14px) center,calc(100% - 10px) center; background-size: 4px 4px; background-repeat: no-repeat; }
+.size-select select { min-width: 88px; color: var(--ink); font-weight: 650; }
+.button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 38px; padding: 7px 10px;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--white); white-space: nowrap;
+  font-size: 14px; font-weight: 650;
+}
+.button:hover:not(:disabled) { border-color: #cbb9ad; background: #f6eee7; }
+.button.primary { color: #fff; background: var(--accent); border-color: var(--accent); }
+.button.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+.button.subtle { background: transparent; border-color: transparent; color: var(--muted); }
+.button.icon-button { width: 39px; flex: none; padding: 0; }
+
+.studio {
+  display: grid; grid-template-columns: minmax(285px, 338px) minmax(0, 1fr);
+  max-width: 1480px; margin: 0 auto; min-height: calc(100vh - 75px);
+}
+.editor { padding: 23px 19px; border-right: 1px solid var(--line); background: var(--white); }
+.editor-top h1 { margin: 0 0 15px; font: 700 28px/1.15 var(--serif); letter-spacing: -.045em; }
+.panel-tabs { display: grid; grid-template-columns: minmax(45px, .75fr) 1.2fr 1.2fr minmax(45px, .75fr); gap: 3px; }
+.panel-tabs button {
+  border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--muted);
+  min-height: 36px; padding: 4px 2px; font-size: 13px; font-weight: 660; white-space: nowrap;
+}
+.panel-tabs button:hover:not([aria-selected="true"]) { background: var(--wash); }
+.panel-tabs button[aria-selected="true"] { color: var(--accent-hover); background: var(--tint); border-color: #ebd3dd; }
+.field-section { border-top: 1px solid var(--line); margin-top: 17px; padding-top: 16px; display: grid; gap: 10px; }
+.section-title { display: flex; align-items: center; gap: 7px; }
+.section-title h2 { margin: 0; font-size: 16px; font-weight: 730; }
+.section-title svg { color: var(--accent); width: 17px; height: 17px; }
+.photo-upload { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px; }
+.upload-button { border-style: dashed; color: var(--accent-hover); justify-content: start; }
+.file-name { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.editor-image-button { grid-column: 1 / -1; justify-self: start; color: var(--accent-hover); }
+.collage-settings { display: grid; gap: 8px; }
+.collage-source-actions, .tile-order { display: flex; flex-wrap: wrap; gap: 6px; }
+.collage-source-actions .button, .tile-order .button { font-size: 13px; }
+.photo-options { display: grid; gap: 8px; }
+.photo-tools { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
+.range-field { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px; font-size: 14px; }
+.range-field output { color: var(--muted); font-variant-numeric: tabular-nums; }
+.range-field input { grid-column: 1/-1; }
+input[type="range"] { display: block; width: 100%; min-width: 0; margin: 0; accent-color: var(--accent); }
+input[type="range"]:disabled { opacity: .48; }
+.position-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; color: var(--muted); font-size: 12px; }
+.position-fields input { margin-top: 5px; }
+.field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; font-size: 14px; font-weight: 580; }
+input[type="text"], input[type="url"], textarea { padding: 8px 9px; min-height: 38px; font-weight: 400; }
+textarea { display: block; resize: vertical; }
+input[type="color"] { height: 38px; cursor: pointer; padding: 4px; }
+.text-fields { display: grid; grid-template-columns: .85fr 1.4fr .8fr; gap: 8px; }
+.position-select { grid-template-columns: 1fr minmax(105px, 42%); align-items: center; gap: 6px; }
+.check-field { display: flex; align-items: center; gap: 5px; font-size: 14px; }
+.check-field input { accent-color: var(--accent); }
+.field-note { margin: -3px 0 0; font-size: 13px; color: var(--muted); }
+.error, .field-note.error { color: #a52646; }
+
+.preview { min-width: 0; align-self: start; padding: 19px clamp(13px, 3vw, 38px) 19px; }
+.preview-bar, .preview-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.preview-bar h2 { margin: 0; font-size: 18px; font-weight: 740; }
+.preview-bar div > span { color: var(--muted); font-size: 13px; }
+.segmented {
+  display: inline-flex; flex: none; align-items: center; gap: 3px; padding: 3px; border: 1px solid var(--line);
+  border-radius: 9px; background: #f3ece5;
+}
+.segmented button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap;
+  min-height: 32px; padding: 4px 8px; border: 0; border-radius: 6px; background: transparent;
+  color: var(--muted); font-size: 13px; font-weight: 670;
+}
+.segmented button[aria-pressed="true"] { background: var(--white); color: var(--accent-hover); box-shadow: 0 1px 3px #5f3d341f; }
+.segmented button:hover { color: var(--accent-hover); }
+.segmented svg { width: 16px; height: 16px; }
+.stage {
+  position: relative; isolation: isolate; margin-block: 12px; min-width: 0; overflow: hidden;
+  height: clamp(365px, 65vh, 690px); border: 1px solid var(--line); border-radius: 14px;
+  background-color: #ece1d7;
+  background-image: radial-gradient(ellipse at 50% 42%, #f6f0e8b0, transparent 72%), radial-gradient(#a38b8148 .7px, transparent .8px);
+  background-size: 100% 100%, 17px 17px;
+}
+.scene { position: absolute; inset: 0; perspective: 1350px; cursor: grab; touch-action: none; overflow: hidden; }
+.scene:focus-visible { outline-offset: -3px; }
+.scene.dragging { cursor: grabbing; }
+.shadow {
+  position: absolute; left: 27%; right: 27%; bottom: 10%; height: 9%; border-radius: 50%;
+  background: #47313935; filter: blur(18px); pointer-events: none;
+}
+.orbit {
+  position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform-style: preserve-3d;
+  transform: rotateX(var(--pitch, 9deg)) rotateY(var(--yaw, -14deg));
+  transition: transform 620ms cubic-bezier(.2,.7,.22,1);
+}
+.scene.dragging .orbit { transition: none; }
+.book {
+  position: absolute; width: var(--card-width, 242px); height: var(--card-height, 338.8px);
+  top: calc(var(--card-height, 338.8px) / -2); left: calc(var(--card-width, 242px) / -2);
+  transform-style: preserve-3d; transition: left 650ms cubic-bezier(.2,.7,.22,1);
+}
+.book.open { left: 0; }
+.leaf { position: absolute; inset: 0; transform-style: preserve-3d; }
+.leaf.cover {
+  transform: translateZ(.8px) rotateY(0deg); transform-origin: left center;
+  transition: transform 650ms cubic-bezier(.2,.7,.22,1);
+}
+.book.open .cover { transform: translateZ(.8px) rotateY(-180deg); }
+.face {
+  display: block; position: absolute; inset: 0; width: 100%; height: 100%;
+  backface-visibility: hidden; -webkit-backface-visibility: hidden; background: var(--white);
+  box-shadow: 0 19px 39px #34202829, 0 0 0 1px #59403828; pointer-events: none;
+}
+.face.near { transform: translateZ(.25px); }
+.face.far { transform: rotateY(180deg) translateZ(.25px); }
+.base .near { box-shadow: 8px 18px 37px #34202828, 0 0 0 1px #59403824; }
+.cover .far { box-shadow: -9px 18px 37px #34202828, 0 0 0 1px #59403824; }
+.flat-view { position: absolute; inset: 0; display: grid; align-items: center; justify-items: center; padding: 14px; }
+#flat-preview { display: block; max-width: 100%; max-height: 100%; min-width: 0; min-height: 0; background: white; box-shadow: 0 14px 35px #34202824, 0 0 0 1px #38302728; touch-action: none; }
+#flat-preview.reposition { cursor: move; }
+.collage-canvas-heading { position: absolute; top: 12px; right: 12px; z-index: 2; display: flex; gap: 6px; }
+.stage.collage-editing { min-height: calc(285px + var(--canvas-tools-height, 80px)); }
+.collage-editing .flat-view { padding: 54px 12px calc(var(--canvas-tools-height, 80px) + 23px); }
+.canvas-tools {
+  position: absolute; z-index: 2; bottom: 10px; left: 10px; right: 10px; display: flex; flex-wrap: wrap;
+  justify-content: center; align-items: end; gap: 7px; padding: 7px;
+  background: var(--white); border: 1px solid var(--line); border-radius: 10px;
+  box-shadow: 0 5px 20px #34202822;
+}
+.canvas-tool-fields { display: flex; flex-wrap: wrap; justify-content: center; align-items: end; gap: 7px; min-width: 0; }
+.canvas-field { display: grid; min-width: 0; gap: 2px; font-size: 12px; font-weight: 650; color: var(--muted); }
+.canvas-tile-field { max-width: 174px; }
+.canvas-field input, .canvas-field select {
+  height: 34px; min-height: 34px; border: 1px solid var(--line); border-radius: 7px; background-color: white;
+  color: var(--ink); font-size: 13px; padding-block: 3px;
+}
+.canvas-field input { width: 53px; padding-inline: 4px; }
+.canvas-stepper { display: flex; align-items: center; gap: 2px; }
+.canvas-stepper output { min-width: 42px; text-align: center; font-variant-numeric: tabular-nums; }
+.canvas-stepper .icon-button { width: 34px; min-height: 34px; font-size: 16px; }
+.overlay-order { display: flex; gap: 3px; }
+.overlay-order .icon-button { width: 34px; min-height: 34px; }
+.inline-text-edit {
+  position: absolute; z-index: 1; width: min(250px, calc(100% - 16px)); padding: 6px; display: grid;
+  justify-items: end; gap: 5px; background: var(--white); border: 1px solid var(--accent); border-radius: 8px;
+  box-shadow: 0 5px 18px #3420283a;
+}
+.inline-text-edit textarea { min-height: 58px; resize: vertical; }
+.inline-text-edit .button { min-height: 32px; font-size: 13px; padding-block: 4px; }
+#tile-video-form { display: grid; gap: 8px; }
+#tile-video-form .dialog-actions { flex-wrap: wrap; margin-top: 5px; }
+#tile-video-form #pick-tile-video { justify-self: start; }
+[data-embedded] #tile-video-dialog { inset: clamp(24px, 14vh, 140px) 0 auto; margin: 0 auto; }
+.drop-zone { position: absolute; inset: 10px; display: flex; align-items: center; justify-content: center; gap: 7px; background: #f8ebf1e8; color: var(--accent); border: 2px dashed var(--accent); border-radius: 11px; font-weight: 700; pointer-events: none; }
+.preview-footer p { margin: 0; display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
+.preview-footer p svg { width: 15px; height: 15px; }
+.view-actions { display: flex; align-items: center; gap: 6px; }
+.preview-footer .button { font-size: 13px; min-height: 35px; padding: 5px 8px; }
+.preview-footer .icon-button { width: 35px; padding: 0; }
+dialog {
+  border: 1px solid var(--line); border-radius: 13px; width: min(455px, calc(100vw - 26px));
+  color: var(--ink); background: var(--white); padding: 19px; box-shadow: 0 14px 50px #38202b44;
+}
+dialog::backdrop { background: #34233365; }
+.dialog-heading, .dialog-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.dialog-heading h2 { margin: 0; font: 700 25px/1.15 var(--serif); }
+.dialog-actions { justify-content: flex-end; margin-top: 17px; }
+.collage-library { width: min(700px, calc(100vw - 24px)); }
+.collage-library-tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 12px 0; }
+.search-field { flex: 1; max-width: 320px; min-width: 0; }
+.search-field input { width: 100%; min-height: 38px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: white; }
+.collage-library-tools .field-note { white-space: nowrap; margin: 0; }
+.collage-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(105px, 1fr)); gap: 7px; max-height: min(47vh, 400px); overflow: auto; padding: 2px; }
+.collage-choice { display: grid; position: relative; gap: 4px; min-width: 0; cursor: pointer; border: 1px solid var(--line); background: white; padding: 5px; border-radius: 8px; }
+.collage-choice:has(input:checked) { border-color: var(--accent); background: var(--tint); }
+.collage-choice input { position: absolute; right: 8px; top: 8px; margin: 0; accent-color: var(--accent); background: white; }
+.collage-choice img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 4px; background: var(--wash); }
+.collage-choice span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-size: 12px; }
+#collage-more { margin-top: 6px; }
+dialog p { margin-block: 11px; }
+dialog ul { margin-block: 9px; padding-inline-start: 23px; }
+.toast { position: fixed; z-index: 5; bottom: 17px; right: 16px; max-width: calc(100% - 32px); background: #382631; color: #fff; border-radius: 9px; box-shadow: 0 4px 18px #190f2038; padding: 8px 12px; }
+
+[data-embedded] .header { display: none; }
+[data-embedded] .studio { min-height: 0; }
+[data-embedded] .stage { height: clamp(360px, 42vw, 610px); }
+[data-embedded] #print-dialog { inset: clamp(24px, 14vh, 140px) 0 auto; margin: 0 auto; }
+
+@media (max-width: 850px) {
+  .editor { padding-inline: 13px; }
+  .panel-tabs button { font-size: 12px; }
+  .preview { padding-inline: 13px; }
+}
+@media (max-width: 675px) {
+  .header { min-height: 64px; padding-block: 8px; gap: 6px; }
+  .brand { gap: 6px; }
+  .brand-icon { width: 34px; height: 34px; border-radius: 9px; }
+  .brand-icon svg { width: 20px; height: 20px; }
+  .wordmark { font-size: 22px; }
+  .brand-label { font-size: 10px; }
+  .header-actions { gap: 5px; }
+  .size-select > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .size-select select { min-width: 67px; padding-left: 5px; padding-right: 18px; font-size: 12px; background-position: calc(100% - 10px) center, calc(100% - 6px) center; }
+  #download { padding-inline: 6px; font-size: 12px; gap: 4px; }
+  #download svg { width: 15px; height: 15px; }
+  .studio { display: flex; flex-direction: column; }
+  .editor { order: 2; border-right: 0; border-top: 1px solid var(--line); padding-top: 15px; }
+  .preview { width: 100%; padding-block: 10px 12px; }
+  .stage { min-height: 270px; height: clamp(270px, 42vh, 435px); margin-block: 8px; }
+  [data-embedded] .stage { height: clamp(270px, 68vw, 435px); }
+  [data-embedded] #print-dialog { inset-block-start: 15px; }
+  .preview-footer { justify-content: space-between; }
+  .preview-bar h2 { font-size: 16px; }
+  .preview-modes button { padding-inline: 5px; font-size: 12px; }
+  .flat-view { padding: 9px; }
+}
+@media (max-width: 370px) {
+  #download > span:nth-child(2) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #download { width: 38px; }
+  .preview-footer { gap: 5px; }
+  .preview-footer .button { padding-inline: 5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .orbit, .book, .leaf.cover { transition: none; }
+}
+
+.public-profile { max-width: 1120px; margin-inline: auto; }
+.profile-title { min-width: 0; }
+.profile-title h1 { margin: 0; font: 700 clamp(23px, 4vw, 37px)/1.12 var(--serif); overflow-wrap: anywhere; }
+.public-profile .stage { height: clamp(280px, 66vh, 670px); }
+.profile-flat-images { display: flex; box-shadow: 0 14px 35px #34202824, 0 0 0 1px #38302728; }
+.profile-flat-images .profile-face { flex: 1; position: relative; min-width: 0; }
+.profile-face img { display: block; width: 100%; height: auto; object-fit: contain; }
+.profile-face.face img { height: 100%; }
+.profile-hotspot { position: absolute; z-index: 1; color: white; background: transparent; border: 0; padding: 0; display: grid; place-items: center; pointer-events: auto; }
+.profile-hotspot span { display: grid; place-items: center; background: #241a21bf; border: 1px solid #ffffffbd; border-radius: 50%; width: clamp(18px, 4vw, 42px); aspect-ratio: 1; font-size: clamp(9px, 1.4vw, 15px); }
+.profile-hotspot:hover span, .profile-hotspot:focus-visible span { background: #241a21; }
+#profile-video-dialog { width: min(720px, calc(100vw - 24px)); }
+#profile-video-password-form { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+#profile-video-password { border: 1px solid var(--line); border-radius: 8px; min-height: 38px; padding: 6px 8px; }
+#profile-video-player :is(video, iframe) { display: block; width: 100%; max-height: 68vh; background: #211a20; border: 0; }
+#profile-video-player iframe { aspect-ratio: 16 / 9; }
+
+</style>
+</head>
+<body data-embedded="stillroom">
+  <header class="header">
+    <div class="brand">
+      <span class="brand-icon" data-icon="brand" aria-hidden="true"></span>
+      <div><span class="wordmark">Folded</span><span class="brand-label">Greeting card maker</span></div>
+    </div>
+    <div class="header-actions">
+      <label class="size-select">
+        <span>Folded size</span>
+        <select id="card-size">
+          <option value="5x7">5 × 7 in</option>
+          <option value="4x6">4 × 6 in</option>
+        </select>
+      </label>
+      <button id="download" class="button primary"><span data-icon="download"></span><span>Download print PDF</span></button>
+    </div>
+  </header>
+
+  <main class="studio">
+    <aside class="editor" aria-labelledby="edit-title">
+      <div class="editor-top">
+        <h1 id="edit-title">Design your card</h1>
+        <div class="panel-tabs" role="tablist" aria-label="Card panels">
+          <button id="tab-front" role="tab" aria-selected="true" aria-controls="photo-editor" data-panel="front">Front</button>
+          <button id="tab-left" role="tab" aria-selected="false" aria-controls="photo-editor" data-panel="left" tabindex="-1">Inside left</button>
+          <button id="tab-right" role="tab" aria-selected="false" aria-controls="photo-editor" data-panel="right" tabindex="-1">Inside right</button>
+          <button id="tab-back" role="tab" aria-selected="false" aria-controls="back-editor" data-panel="back" tabindex="-1">Back</button>
+        </div>
+      </div>
+      <section id="photo-editor" class="editor-fields" role="tabpanel" aria-labelledby="tab-front">
+        <div class="field-section">
+          <div class="section-title"><span data-icon="plugins"></span><h2>Plugins</h2></div>
+          <label class="field">Panel layout
+            <select id="panel-plugin">
+              <option value="single">Single photo</option>
+              <option value="collage">Multi-photo collage</option>
+              <option id="centerfold-option" value="centerfold" hidden disabled>Centerfold</option>
+              <option id="centerfold-multi-option" value="centerfold-multi" hidden disabled>Multi-image centerfold</option>
+            </select>
+          </label>
+          <label class="field"><span id="panel-filter-label">Panel photo filter</span><select id="panel-filter"></select></label>
+          <div id="centerfold-plugin" class="collage-settings" hidden>
+            <label class="field">Photo edges
+              <select id="centerfold-edges"><option value="bleed">Full bleed</option><option value="border">White border</option></select>
+            </label>
+            <label id="centerfold-width-field" class="range-field" hidden>
+              <span>Border width</span><output id="centerfold-width-value">0.25 in</output>
+              <input id="centerfold-width" type="range" min="5" max="50" step="1" value="25">
+            </label>
+          </div>
+          <div id="collage-plugin" class="collage-settings" hidden>
+            <label class="field">Collage layout
+              <select id="collage-layout"><option value="grid">Auto grid</option><option value="feature">Featured photo</option></select>
+            </label>
+            <label class="range-field"><span>Photo spacing</span><output id="collage-gap-value"></output><input id="collage-gap" type="range" min="0" max="24" step="1"></label>
+            <label class="field">Selected photo filter<select id="photo-filter" disabled></select></label>
+          </div>
+        </div>
+        <div class="field-section">
+          <div class="section-title"><span data-icon="image"></span><h2 id="photo-title">Photo</h2></div>
+          <div id="single-upload" class="photo-upload">
+            <button id="add-photo" class="button upload-button"><span data-icon="upload"></span><span id="photo-button-label">Choose photo</span></button>
+            <button type="button" class="button" data-studio-photo>Saved Photos</button>
+            <span id="photo-file-name" class="file-name">JPG, PNG, WebP</span>
+            <button id="use-editor-image" class="button editor-image-button" hidden><span data-icon="image"></span> Use editor image</button>
+          </div>
+          <input id="photo-file" type="file" accept="image/*" hidden>
+          <div id="collage-photos" class="collage-settings" hidden>
+            <div class="collage-source-actions">
+              <button id="choose-folder" class="button upload-button"><span data-icon="folder"></span>Choose folder</button>
+              <button type="button" class="button" data-studio-photo>Saved Photos</button>
+              <button id="choose-photos" class="button"><span data-icon="upload"></span>Choose photos</button>
+            </div>
+            <button id="add-editor-to-collage" class="button editor-image-button" hidden><span data-icon="image"></span>Add editor image</button>
+            <label id="tile-field" class="field" hidden>Photo to adjust<select id="collage-tile"></select></label>
+            <div id="tile-order" class="tile-order" hidden>
+              <button id="tile-earlier" class="button" title="Move selected photo earlier">Move earlier</button>
+              <button id="tile-later" class="button" title="Move selected photo later">Move later</button>
+            </div>
+          </div>
+          <div id="photo-options" class="photo-options" hidden>
+            <div class="photo-tools">
+              <div id="photo-fit" class="segmented" role="group" aria-label="Photo fit">
+                <button id="fit-fill" aria-pressed="true">Fill</button>
+                <button id="fit-fit" aria-pressed="false">Fit</button>
+              </div>
+              <button id="remove-photo" class="button subtle" title="Remove this photo"><span data-icon="trash"></span> Remove</button>
+            </div>
+            <label class="range-field"><span>Zoom</span><output id="photo-zoom-value">100%</output><input id="photo-zoom" type="range" min="100" max="300" step="1"></label>
+            <div class="position-fields">
+              <label>Horizontal position<input id="photo-x" type="range" min="-100" max="100" step="1"></label>
+              <label>Vertical position<input id="photo-y" type="range" min="-100" max="100" step="1"></label>
+            </div>
+          </div>
+        </div>
+        <div class="field-section">
+          <div class="section-title"><span data-icon="text"></span><h2>Text overlay</h2></div>
+          <label class="field message-field"><span class="sr-only">Card text</span>
+            <textarea id="panel-text" rows="4" maxlength="650" placeholder="Write your message"></textarea>
+          </label>
+          <div class="text-fields">
+            <label class="field">Size <select id="text-size"><option>14</option><option>18</option><option selected>24</option><option>30</option><option>38</option><option>48</option></select></label>
+            <label class="field">Alignment <select id="text-align"><option value="left">Left</option><option value="center" selected>Center</option><option value="right">Right</option></select></label>
+            <label class="field">Color <input id="text-color" type="color" value="#4b2933"></label>
+          </div>
+          <label class="field position-select">Text position <select id="text-position"><option value="top">Top</option><option value="middle" selected>Middle</option><option value="bottom">Bottom</option></select></label>
+          <label id="backdrop-field" class="check-field" hidden><input id="text-backdrop" type="checkbox" checked> Text backdrop</label>
+        </div>
+      </section>
+      <section id="back-editor" class="editor-fields" role="tabpanel" aria-labelledby="tab-back" hidden>
+        <div class="field-section">
+          <div class="section-title"><span data-icon="stamp"></span><h2>Back cover template</h2></div>
+          <label class="field">Business name<input id="business" type="text" maxlength="75" placeholder="Your studio or business"></label>
+          <label class="field">Website<input id="website" type="text" maxlength="100" inputmode="url" placeholder="yourwebsite.com"></label>
+          <label class="field">About the card<textarea id="about" rows="4" maxlength="500" placeholder="Tell the story behind the card"></textarea></label>
+        </div>
+        <div class="field-section">
+          <div class="section-title"><span data-icon="qr"></span><h2>Gallery QR code</h2></div>
+          <label class="field">Video gallery or shoot URL<input id="gallery-url" type="url" maxlength="500" placeholder="https://yourwebsite.com/gallery" aria-describedby="qr-message"></label>
+          <p id="qr-message" class="field-note" aria-live="polite">Paste the link you want the QR code to open.</p>
+        </div>
+      </section>
+    </aside>
+
+    <section class="preview" aria-labelledby="preview-title">
+      <div class="preview-bar">
+        <div><h2 id="preview-title">Card preview</h2><span id="preview-dimensions">5 × 7 in folded</span></div>
+        <div class="segmented preview-modes" role="group" aria-label="Preview mode">
+          <button id="mode-3d" aria-pressed="true"><span data-icon="cube"></span>3D view</button>
+          <button id="mode-flat" aria-pressed="false"><span data-icon="sheets"></span>Flat view</button>
+        </div>
+      </div>
+      <div id="stage" class="stage">
+        <div id="scene" class="scene" tabindex="0" role="group" aria-label="3D card. Drag or use arrow keys to rotate. Press Enter to open or close.">
+          <div class="shadow" aria-hidden="true"></div>
+          <div id="orbit" class="orbit">
+            <div id="book" class="book">
+              <div class="leaf base">
+                <canvas id="face-right" class="face near" aria-label="Inside right panel"></canvas>
+                <canvas id="face-back" class="face far" aria-label="Back cover"></canvas>
+              </div>
+              <div id="cover" class="leaf cover">
+                <canvas id="face-front" class="face near" aria-label="Front cover"></canvas>
+                <canvas id="face-left" class="face far" aria-label="Inside left panel"></canvas>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div id="flat-view" class="flat-view" hidden>
+          <canvas id="flat-preview" aria-label="Front cover preview" tabindex="-1"></canvas>
+          <div id="inline-text-edit" class="inline-text-edit" hidden>
+            <textarea id="inline-card-text" aria-label="Text on the card" maxlength="650" rows="3" placeholder="Type your message"></textarea>
+            <button id="apply-inline-text" class="button primary">Apply text</button>
+          </div>
+        </div>
+        <div class="collage-canvas-heading">
+          <button id="edit-collage" class="button primary" hidden><span data-icon="edit"></span><span id="edit-collage-label">Edit collage</span></button>
+          <button id="edit-overlays" class="button primary" aria-expanded="false" hidden><span data-icon="image"></span><span id="edit-overlays-label">Photo overlays</span></button>
+        </div>
+        <div id="overlay-tools" class="canvas-tools" role="group" aria-label="Centerfold overlay tools" hidden>
+          <button id="add-overlays" class="button"><span data-icon="upload"></span>Add overlay photos</button>
+          <div id="overlay-fields" class="canvas-tool-fields" hidden>
+            <label class="canvas-field canvas-tile-field">Overlay <select id="overlay-layer"></select></label>
+            <label class="canvas-field">Size (%) <input id="overlay-size" type="number" min="8" max="120" step="1"></label>
+            <label class="canvas-field">Rotation (°) <input id="overlay-angle" type="number" min="-180" max="180" step="1"></label>
+            <label class="canvas-field">Frame <select id="overlay-frame">
+              <option value="none">No border</option><option value="solid">Solid</option><option value="dashed">Dashed</option>
+              <option value="circle">Circle</option><option value="polaroid">Vintage Polaroid</option>
+            </select></label>
+            <label id="overlay-border-field" class="canvas-field">Border (in) <input id="overlay-border" type="number" min="0" max="0.35" step="0.01"></label>
+            <label id="overlay-color-field" class="canvas-field">Color <input id="overlay-color" type="color"></label>
+            <div class="overlay-order">
+              <button id="overlay-backward" class="button icon-button" aria-label="Move overlay backward" title="Move overlay backward">↓</button>
+              <button id="overlay-forward" class="button icon-button" aria-label="Move overlay forward" title="Move overlay forward">↑</button>
+              <button id="overlay-remove" class="button icon-button" aria-label="Remove overlay" title="Remove overlay"><span data-icon="trash"></span></button>
+            </div>
+          </div>
+        </div>
+        <div id="canvas-tools" class="canvas-tools" role="group" aria-label="Collage canvas tools" hidden>
+          <div class="segmented" role="group" aria-label="Edit target">
+            <button id="canvas-edit-photo" aria-pressed="true">Photo</button>
+            <button id="canvas-edit-text" aria-pressed="false">Text</button>
+          </div>
+          <div id="canvas-photo-tools" class="canvas-tool-fields">
+            <label class="canvas-field canvas-tile-field">Photo <select id="canvas-tile" aria-label="Collage photo"></select></label>
+            <div class="canvas-field">
+              <span>Zoom</span>
+              <div class="canvas-stepper">
+                <button id="canvas-zoom-out" class="button icon-button" aria-label="Zoom photo out">−</button>
+                <output id="canvas-zoom" aria-live="polite">100%</output>
+                <button id="canvas-zoom-in" class="button icon-button" aria-label="Zoom photo in">+</button>
+              </div>
+            </div>
+            <div class="canvas-field">
+              <span>Rotate</span>
+              <div class="canvas-stepper">
+                <button id="canvas-rotate-left" class="button icon-button" aria-label="Rotate photo left 90 degrees">↶</button>
+                <input id="canvas-angle" type="number" min="-180" max="180" step="1" aria-label="Photo rotation in degrees">
+                <button id="canvas-rotate-right" class="button icon-button" aria-label="Rotate photo right 90 degrees">↷</button>
+              </div>
+            </div>
+            <label class="canvas-field">Filter <select id="canvas-photo-filter" aria-label="Canvas photo filter"></select></label>
+            <label class="canvas-field">Opacity <input id="canvas-opacity" type="number" min="0" max="100" step="1" aria-label="Photo opacity percent"></label>
+            <button id="canvas-video" class="button">Video</button>
+          </div>
+          <div id="canvas-text-tools" class="canvas-tool-fields" hidden>
+            <label class="canvas-field">Text size (pt) <input id="canvas-text-size" type="number" min="8" max="96" step="1"></label>
+            <button id="canvas-type-text" class="button">Edit text</button>
+          </div>
+        </div>
+        <div id="drop-zone" class="drop-zone" hidden><span data-icon="upload"></span> Drop photo on card</div>
+      </div>
+      <div class="preview-footer">
+        <p id="preview-hint"><span data-icon="orbit"></span> Drag to rotate</p>
+        <div class="view-actions">
+          <div class="segmented" role="group" aria-label="Card display">
+            <button id="view-front" aria-pressed="true" title="Close and show the front cover">Front</button>
+            <button id="view-open" aria-pressed="false" title="Open and show both inside panels">Open</button>
+            <button id="view-back" aria-pressed="false" title="Close and flip to the back cover">Back</button>
+          </div>
+          <button id="view-reset" class="button icon-button" aria-label="Reset view" title="Reset view"><span data-icon="reset"></span></button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <dialog id="tile-video-dialog" aria-labelledby="tile-video-title">
+    <form id="tile-video-form">
+      <div class="dialog-heading"><h2 id="tile-video-title">Collage photo video</h2></div>
+      <label class="field">Video URL<input id="tile-video-url" type="url" placeholder="https://…" maxlength="2000"></label>
+      <p class="field-note">Use a direct HTTPS video link, YouTube, or Vimeo.</p>
+      <button id="pick-tile-video" class="button" type="button">Upload video</button>
+      <span id="tile-video-file" class="file-name"></span>
+      <p id="tile-video-error" class="field-note error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button id="remove-tile-video" class="button" type="button">Remove video</button>
+        <button id="cancel-tile-video" class="button" type="button">Cancel</button>
+        <button class="button primary" type="submit">Apply</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="collage-library" class="collage-library" aria-labelledby="collage-library-title">
+    <div class="dialog-heading"><h2 id="collage-library-title">Choose collage photos</h2><button id="collage-close" class="button icon-button" aria-label="Close photo selection"><span data-icon="close"></span></button></div>
+    <div class="collage-library-tools">
+      <label class="search-field"><span class="sr-only">Search photo filenames</span><input id="collage-search" type="search" placeholder="Search filenames"></label>
+      <span id="collage-count" class="field-note" aria-live="polite"></span>
+    </div>
+    <div id="collage-grid" class="collage-grid" aria-label="Photos in selection"></div>
+    <button id="collage-more" class="button subtle" hidden>Show more photos</button>
+    <div class="dialog-actions"><button id="collage-cancel" class="button">Cancel</button><button id="collage-add" class="button primary" disabled>Add selected</button></div>
+  </dialog>
+  <dialog id="print-dialog" aria-labelledby="print-title">
+    <div class="dialog-heading"><h2 id="print-title">Print your card</h2><button id="print-close" class="button icon-button" aria-label="Close print dialog"><span data-icon="close"></span></button></div>
+    <p>The PDF has two landscape US Letter pages. Page 1 is the outside, and page 2 is the inside.</p>
+    <ul><li>Print at actual size (100%).</li><li>For double-sided printing, flip on the short edge.</li><li>Trim at the corner marks and fold at the center marks.</li></ul>
+    <p id="print-error" class="error" role="alert" hidden></p>
+    <div class="dialog-actions"><button id="print-cancel" class="button">Cancel</button><button id="print-confirm" class="button primary"><span data-icon="download"></span>Save PDF</button></div>
+  </dialog>
+  <div id="status" class="toast" role="status" hidden></div>
+<script>
+/* QR module license
+
+                                 Apache License
+                           Version 2.0, January 2004
+                        http://www.apache.org/licenses/
+
+   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+   1. Definitions.
+
+      "License" shall mean the terms and conditions for use, reproduction,
+      and distribution as defined by Sections 1 through 9 of this document.
+
+      "Licensor" shall mean the copyright owner or entity authorized by
+      the copyright owner that is granting the License.
+
+      "Legal Entity" shall mean the union of the acting entity and all
+      other entities that control, are controlled by, or are under common
+      control with that entity. For the purposes of this definition,
+      "control" means (i) the power, direct or indirect, to cause the
+      direction or management of such entity, whether by contract or
+      otherwise, or (ii) ownership of fifty percent (50%) or more of the
+      outstanding shares, or (iii) beneficial ownership of such entity.
+
+      "You" (or "Your") shall mean an individual or Legal Entity
+      exercising permissions granted by this License.
+
+      "Source" form shall mean the preferred form for making modifications,
+      including but not limited to software source code, documentation
+      source, and configuration files.
+
+      "Object" form shall mean any form resulting from mechanical
+      transformation or translation of a Source form, including but
+      not limited to compiled object code, generated documentation,
+      and conversions to other media types.
+
+      "Work" shall mean the work of authorship, whether in Source or
+      Object form, made available under the License, as indicated by a
+      copyright notice that is included in or attached to the work
+      (an example is provided in the Appendix below).
+
+      "Derivative Works" shall mean any work, whether in Source or Object
+      form, that is based on (or derived from) the Work and for which the
+      editorial revisions, annotations, elaborations, or other modifications
+      represent, as a whole, an original work of authorship. For the purposes
+      of this License, Derivative Works shall not include works that remain
+      separable from, or merely link (or bind by name) to the interfaces of,
+      the Work and Derivative Works thereof.
+
+      "Contribution" shall mean any work of authorship, including
+      the original version of the Work and any modifications or additions
+      to that Work or Derivative Works thereof, that is intentionally
+      submitted to Licensor for inclusion in the Work by the copyright owner
+      or by an individual or Legal Entity authorized to submit on behalf of
+      the copyright owner. For the purposes of this definition, "submitted"
+      means any form of electronic, verbal, or written communication sent
+      to the Licensor or its representatives, including but not limited to
+      communication on electronic mailing lists, source code control systems,
+      and issue tracking systems that are managed by, or on behalf of, the
+      Licensor for the purpose of discussing and improving the Work, but
+      excluding communication that is conspicuously marked or otherwise
+      designated in writing by the copyright owner as "Not a Contribution."
+
+      "Contributor" shall mean Licensor and any individual or Legal Entity
+      on behalf of whom a Contribution has been received by Licensor and
+      subsequently incorporated within the Work.
+
+   2. Grant of Copyright License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      copyright license to reproduce, prepare Derivative Works of,
+      publicly display, publicly perform, sublicense, and distribute the
+      Work and such Derivative Works in Source or Object form.
+
+   3. Grant of Patent License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      (except as stated in this section) patent license to make, have made,
+      use, offer to sell, sell, import, and otherwise transfer the Work,
+      where such license applies only to those patent claims licensable
+      by such Contributor that are necessarily infringed by their
+      Contribution(s) alone or by combination of their Contribution(s)
+      with the Work to which such Contribution(s) was submitted. If You
+      institute patent litigation against any entity (including a
+      cross-claim or counterclaim in a lawsuit) alleging that the Work
+      or a Contribution incorporated within the Work constitutes direct
+      or contributory patent infringement, then any patent licenses
+      granted to You under this License for that Work shall terminate
+      as of the date such litigation is filed.
+
+   4. Redistribution. You may reproduce and distribute copies of the
+      Work or Derivative Works thereof in any medium, with or without
+      modifications, and in Source or Object form, provided that You
+      meet the following conditions:
+
+      (a) You must give any other recipients of the Work or
+          Derivative Works a copy of this License; and
+
+      (b) You must cause any modified files to carry prominent notices
+          stating that You changed the files; and
+
+      (c) You must retain, in the Source form of any Derivative Works
+          that You distribute, all copyright, patent, trademark, and
+          attribution notices from the Source form of the Work,
+          excluding those notices that do not pertain to any part of
+          the Derivative Works; and
+
+      (d) If the Work includes a "NOTICE" text file as part of its
+          distribution, then any Derivative Works that You distribute must
+          include a readable copy of the attribution notices contained
+          within such NOTICE file, excluding those notices that do not
+          pertain to any part of the Derivative Works, in at least one
+          of the following places: within a NOTICE text file distributed
+          as part of the Derivative Works; within the Source form or
+          documentation, if provided along with the Derivative Works; or,
+          within a display generated by the Derivative Works, if and
+          wherever such third-party notices normally appear. The contents
+          of the NOTICE file are for informational purposes only and
+          do not modify the License. You may add Your own attribution
+          notices within Derivative Works that You distribute, alongside
+          or as an addendum to the NOTICE text from the Work, provided
+          that such additional attribution notices cannot be construed
+          as modifying the License.
+
+      You may add Your own copyright statement to Your modifications and
+      may provide additional or different license terms and conditions
+      for use, reproduction, or distribution of Your modifications, or
+      for any such Derivative Works as a whole, provided Your use,
+      reproduction, and distribution of the Work otherwise complies with
+      the conditions stated in this License.
+
+   5. Submission of Contributions. Unless You explicitly state otherwise,
+      any Contribution intentionally submitted for inclusion in the Work
+      by You to the Licensor shall be under the terms and conditions of
+      this License, without any additional terms or conditions.
+      Notwithstanding the above, nothing herein shall supersede or modify
+      the terms of any separate license agreement you may have executed
+      with Licensor regarding such Contributions.
+
+   6. Trademarks. This License does not grant permission to use the trade
+      names, trademarks, service marks, or product names of the Licensor,
+      except as required for reasonable and customary use in describing the
+      origin of the Work and reproducing the content of the NOTICE file.
+
+   7. Disclaimer of Warranty. Unless required by applicable law or
+      agreed to in writing, Licensor provides the Work (and each
+      Contributor provides its Contributions) on an "AS IS" BASIS,
+      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+      implied, including, without limitation, any warranties or conditions
+      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
+      PARTICULAR PURPOSE. You are solely responsible for determining the
+      appropriateness of using or redistributing the Work and assume any
+      risks associated with Your exercise of permissions under this License.
+
+   8. Limitation of Liability. In no event and under no legal theory,
+      whether in tort (including negligence), contract, or otherwise,
+      unless required by applicable law (such as deliberate and grossly
+      negligent acts) or agreed to in writing, shall any Contributor be
+      liable to You for damages, including any direct, indirect, special,
+      incidental, or consequential damages of any character arising as a
+      result of this License or out of the use or inability to use the
+      Work (including but not limited to damages for loss of goodwill,
+      work stoppage, computer failure or malfunction, or any and all
+      other commercial damages or losses), even if such Contributor
+      has been advised of the possibility of such damages.
+
+   9. Accepting Warranty or Additional Liability. While redistributing
+      the Work or Derivative Works thereof, You may choose to offer,
+      and charge a fee for, acceptance of support, warranty, indemnity,
+      or other liability obligations and/or rights consistent with this
+      License. However, in accepting such obligations, You may act only
+      on Your own behalf and on Your sole responsibility, not on behalf
+      of any other Contributor, and only if You agree to indemnify,
+      defend, and hold each Contributor harmless for any liability
+      incurred by, or claims asserted against, such Contributor by reason
+      of your accepting any such warranty or additional liability.
+
+   END OF TERMS AND CONDITIONS
+
+   APPENDIX: How to apply the Apache License to your work.
+
+      To apply the Apache License to your work, attach the following
+      boilerplate notice, with the fields enclosed by brackets "[]"
+      replaced with your own identifying information. (Don't include
+      the brackets!)  The text should be enclosed in the appropriate
+      comment syntax for the file format. We also recommend that a
+      file or class name and description of purpose be included on the
+      same "printed page" as the copyright notice for easier
+      identification within third-party archives.
+
+   Copyright [yyyy] [name of copyright owner]
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+
+==============================================================
+This product also include the following software:
+==============================================================
+
+ QRCode for JavaScript
+
+ Copyright (c) 2009 Kazuhiko Arase
+
+ URL: http://www.d-project.com/
+
+ Licensed under the MIT license:
+   http://www.opensource.org/licenses/mit-license.php
+
+ The word "QR Code" is registered trademark of
+ DENSO WAVE INCORPORATED
+   http://www.denso-wave.com/qrcode/faqpatent-e.html
+
+Located in ./vendor/QRCode
+- project has been modified to work in Node and some refactoring was done for code cleanup
+
+*/
+const QR = (() => {
+  const modules = {
+    "QR8bitByte": function(require, module) {
+var QRMode = require('./QRMode');
+
+function QR8bitByte(data) {
+	this.mode = QRMode.MODE_8BIT_BYTE;
+	this.data = data;
+}
+
+QR8bitByte.prototype = {
+
+	getLength : function() {
+		return this.data.length;
+	},
+
+	write : function(buffer) {
+		for (var i = 0; i < this.data.length; i++) {
+			// not JIS ...
+			buffer.put(this.data.charCodeAt(i), 8);
+		}
+	}
+};
+
+module.exports = QR8bitByte;
+
+    },
+    "QRBitBuffer": function(require, module) {
+function QRBitBuffer() {
+	this.buffer = [];
+	this.length = 0;
+}
+
+QRBitBuffer.prototype = {
+
+	get : function(index) {
+		var bufIndex = Math.floor(index / 8);
+		return ( (this.buffer[bufIndex] >>> (7 - index % 8) ) & 1) == 1;
+	},
+
+	put : function(num, length) {
+		for (var i = 0; i < length; i++) {
+			this.putBit( ( (num >>> (length - i - 1) ) & 1) == 1);
+		}
+	},
+
+	getLengthInBits : function() {
+		return this.length;
+	},
+
+	putBit : function(bit) {
+
+		var bufIndex = Math.floor(this.length / 8);
+		if (this.buffer.length <= bufIndex) {
+			this.buffer.push(0);
+		}
+
+		if (bit) {
+			this.buffer[bufIndex] |= (0x80 >>> (this.length % 8) );
+		}
+
+		this.length++;
+	}
+};
+
+module.exports = QRBitBuffer;
+
+    },
+    "QRErrorCorrectLevel": function(require, module) {
+module.exports = {
+	L : 1,
+	M : 0,
+	Q : 3,
+	H : 2
+};
+
+
+    },
+    "QRMaskPattern": function(require, module) {
+module.exports = {
+	PATTERN000 : 0,
+	PATTERN001 : 1,
+	PATTERN010 : 2,
+	PATTERN011 : 3,
+	PATTERN100 : 4,
+	PATTERN101 : 5,
+	PATTERN110 : 6,
+	PATTERN111 : 7
+};
+
+    },
+    "QRMath": function(require, module) {
+var QRMath = {
+
+	glog : function(n) {
+
+		if (n < 1) {
+			throw new Error("glog(" + n + ")");
+		}
+
+		return QRMath.LOG_TABLE[n];
+	},
+
+	gexp : function(n) {
+
+		while (n < 0) {
+			n += 255;
+		}
+
+		while (n >= 256) {
+			n -= 255;
+		}
+
+		return QRMath.EXP_TABLE[n];
+	},
+
+	EXP_TABLE : new Array(256),
+
+	LOG_TABLE : new Array(256)
+
+};
+
+for (var i = 0; i < 8; i++) {
+	QRMath.EXP_TABLE[i] = 1 << i;
+}
+for (var i = 8; i < 256; i++) {
+	QRMath.EXP_TABLE[i] = QRMath.EXP_TABLE[i - 4]
+		^ QRMath.EXP_TABLE[i - 5]
+		^ QRMath.EXP_TABLE[i - 6]
+		^ QRMath.EXP_TABLE[i - 8];
+}
+for (var i = 0; i < 255; i++) {
+	QRMath.LOG_TABLE[QRMath.EXP_TABLE[i] ] = i;
+}
+
+module.exports = QRMath;
+
+    },
+    "QRMode": function(require, module) {
+module.exports = {
+    MODE_NUMBER :       1 << 0,
+    MODE_ALPHA_NUM :    1 << 1,
+    MODE_8BIT_BYTE :    1 << 2,
+    MODE_KANJI :        1 << 3
+};
+
+    },
+    "QRPolynomial": function(require, module) {
+var QRMath = require('./QRMath');
+
+function QRPolynomial(num, shift) {
+	if (num.length === undefined) {
+		throw new Error(num.length + "/" + shift);
+	}
+
+	var offset = 0;
+
+	while (offset < num.length && num[offset] === 0) {
+		offset++;
+	}
+
+	this.num = new Array(num.length - offset + shift);
+	for (var i = 0; i < num.length - offset; i++) {
+		this.num[i] = num[i + offset];
+	}
+}
+
+QRPolynomial.prototype = {
+
+	get : function(index) {
+		return this.num[index];
+	},
+
+	getLength : function() {
+		return this.num.length;
+	},
+
+	multiply : function(e) {
+
+		var num = new Array(this.getLength() + e.getLength() - 1);
+
+		for (var i = 0; i < this.getLength(); i++) {
+			for (var j = 0; j < e.getLength(); j++) {
+				num[i + j] ^= QRMath.gexp(QRMath.glog(this.get(i) ) + QRMath.glog(e.get(j) ) );
+			}
+		}
+
+		return new QRPolynomial(num, 0);
+	},
+
+	mod : function(e) {
+
+		if (this.getLength() - e.getLength() < 0) {
+			return this;
+		}
+
+		var ratio = QRMath.glog(this.get(0) ) - QRMath.glog(e.get(0) );
+
+		var num = new Array(this.getLength() );
+
+		for (var i = 0; i < this.getLength(); i++) {
+			num[i] = this.get(i);
+		}
+
+		for (var x = 0; x < e.getLength(); x++) {
+			num[x] ^= QRMath.gexp(QRMath.glog(e.get(x) ) + ratio);
+		}
+
+		// recursive call
+		return new QRPolynomial(num, 0).mod(e);
+	}
+};
+
+module.exports = QRPolynomial;
+
+    },
+    "QRRSBlock": function(require, module) {
+var QRErrorCorrectLevel = require('./QRErrorCorrectLevel');
+
+function QRRSBlock(totalCount, dataCount) {
+	this.totalCount = totalCount;
+	this.dataCount  = dataCount;
+}
+
+QRRSBlock.RS_BLOCK_TABLE = [
+
+	// L
+	// M
+	// Q
+	// H
+
+	// 1
+	[1, 26, 19],
+	[1, 26, 16],
+	[1, 26, 13],
+	[1, 26, 9],
+
+	// 2
+	[1, 44, 34],
+	[1, 44, 28],
+	[1, 44, 22],
+	[1, 44, 16],
+
+	// 3
+	[1, 70, 55],
+	[1, 70, 44],
+	[2, 35, 17],
+	[2, 35, 13],
+
+	// 4
+	[1, 100, 80],
+	[2, 50, 32],
+	[2, 50, 24],
+	[4, 25, 9],
+
+	// 5
+	[1, 134, 108],
+	[2, 67, 43],
+	[2, 33, 15, 2, 34, 16],
+	[2, 33, 11, 2, 34, 12],
+
+	// 6
+	[2, 86, 68],
+	[4, 43, 27],
+	[4, 43, 19],
+	[4, 43, 15],
+
+	// 7
+	[2, 98, 78],
+	[4, 49, 31],
+	[2, 32, 14, 4, 33, 15],
+	[4, 39, 13, 1, 40, 14],
+
+	// 8
+	[2, 121, 97],
+	[2, 60, 38, 2, 61, 39],
+	[4, 40, 18, 2, 41, 19],
+	[4, 40, 14, 2, 41, 15],
+
+	// 9
+	[2, 146, 116],
+	[3, 58, 36, 2, 59, 37],
+	[4, 36, 16, 4, 37, 17],
+	[4, 36, 12, 4, 37, 13],
+
+	// 10
+	[2, 86, 68, 2, 87, 69],
+	[4, 69, 43, 1, 70, 44],
+	[6, 43, 19, 2, 44, 20],
+	[6, 43, 15, 2, 44, 16],
+
+	// 11
+	[4, 101, 81],
+	[1, 80, 50, 4, 81, 51],
+	[4, 50, 22, 4, 51, 23],
+	[3, 36, 12, 8, 37, 13],
+
+	// 12
+	[2, 116, 92, 2, 117, 93],
+	[6, 58, 36, 2, 59, 37],
+	[4, 46, 20, 6, 47, 21],
+	[7, 42, 14, 4, 43, 15],
+
+	// 13
+	[4, 133, 107],
+	[8, 59, 37, 1, 60, 38],
+	[8, 44, 20, 4, 45, 21],
+	[12, 33, 11, 4, 34, 12],
+
+	// 14
+	[3, 145, 115, 1, 146, 116],
+	[4, 64, 40, 5, 65, 41],
+	[11, 36, 16, 5, 37, 17],
+	[11, 36, 12, 5, 37, 13],
+
+	// 15
+	[5, 109, 87, 1, 110, 88],
+	[5, 65, 41, 5, 66, 42],
+	[5, 54, 24, 7, 55, 25],
+	[11, 36, 12],
+
+	// 16
+	[5, 122, 98, 1, 123, 99],
+	[7, 73, 45, 3, 74, 46],
+	[15, 43, 19, 2, 44, 20],
+	[3, 45, 15, 13, 46, 16],
+
+	// 17
+	[1, 135, 107, 5, 136, 108],
+	[10, 74, 46, 1, 75, 47],
+	[1, 50, 22, 15, 51, 23],
+	[2, 42, 14, 17, 43, 15],
+
+	// 18
+	[5, 150, 120, 1, 151, 121],
+	[9, 69, 43, 4, 70, 44],
+	[17, 50, 22, 1, 51, 23],
+	[2, 42, 14, 19, 43, 15],
+
+	// 19
+	[3, 141, 113, 4, 142, 114],
+	[3, 70, 44, 11, 71, 45],
+	[17, 47, 21, 4, 48, 22],
+	[9, 39, 13, 16, 40, 14],
+
+	// 20
+	[3, 135, 107, 5, 136, 108],
+	[3, 67, 41, 13, 68, 42],
+	[15, 54, 24, 5, 55, 25],
+	[15, 43, 15, 10, 44, 16],
+
+	// 21
+	[4, 144, 116, 4, 145, 117],
+	[17, 68, 42],
+	[17, 50, 22, 6, 51, 23],
+	[19, 46, 16, 6, 47, 17],
+
+	// 22
+	[2, 139, 111, 7, 140, 112],
+	[17, 74, 46],
+	[7, 54, 24, 16, 55, 25],
+	[34, 37, 13],
+
+	// 23
+	[4, 151, 121, 5, 152, 122],
+	[4, 75, 47, 14, 76, 48],
+	[11, 54, 24, 14, 55, 25],
+	[16, 45, 15, 14, 46, 16],
+
+	// 24
+	[6, 147, 117, 4, 148, 118],
+	[6, 73, 45, 14, 74, 46],
+	[11, 54, 24, 16, 55, 25],
+	[30, 46, 16, 2, 47, 17],
+
+	// 25
+	[8, 132, 106, 4, 133, 107],
+	[8, 75, 47, 13, 76, 48],
+	[7, 54, 24, 22, 55, 25],
+	[22, 45, 15, 13, 46, 16],
+
+	// 26
+	[10, 142, 114, 2, 143, 115],
+	[19, 74, 46, 4, 75, 47],
+	[28, 50, 22, 6, 51, 23],
+	[33, 46, 16, 4, 47, 17],
+
+	// 27
+	[8, 152, 122, 4, 153, 123],
+	[22, 73, 45, 3, 74, 46],
+	[8, 53, 23, 26, 54, 24],
+	[12, 45, 15, 28, 46, 16],
+
+	// 28
+	[3, 147, 117, 10, 148, 118],
+	[3, 73, 45, 23, 74, 46],
+	[4, 54, 24, 31, 55, 25],
+	[11, 45, 15, 31, 46, 16],
+
+	// 29
+	[7, 146, 116, 7, 147, 117],
+	[21, 73, 45, 7, 74, 46],
+	[1, 53, 23, 37, 54, 24],
+	[19, 45, 15, 26, 46, 16],
+
+	// 30
+	[5, 145, 115, 10, 146, 116],
+	[19, 75, 47, 10, 76, 48],
+	[15, 54, 24, 25, 55, 25],
+	[23, 45, 15, 25, 46, 16],
+
+	// 31
+	[13, 145, 115, 3, 146, 116],
+	[2, 74, 46, 29, 75, 47],
+	[42, 54, 24, 1, 55, 25],
+	[23, 45, 15, 28, 46, 16],
+
+	// 32
+	[17, 145, 115],
+	[10, 74, 46, 23, 75, 47],
+	[10, 54, 24, 35, 55, 25],
+	[19, 45, 15, 35, 46, 16],
+
+	// 33
+	[17, 145, 115, 1, 146, 116],
+	[14, 74, 46, 21, 75, 47],
+	[29, 54, 24, 19, 55, 25],
+	[11, 45, 15, 46, 46, 16],
+
+	// 34
+	[13, 145, 115, 6, 146, 116],
+	[14, 74, 46, 23, 75, 47],
+	[44, 54, 24, 7, 55, 25],
+	[59, 46, 16, 1, 47, 17],
+
+	// 35
+	[12, 151, 121, 7, 152, 122],
+	[12, 75, 47, 26, 76, 48],
+	[39, 54, 24, 14, 55, 25],
+	[22, 45, 15, 41, 46, 16],
+
+	// 36
+	[6, 151, 121, 14, 152, 122],
+	[6, 75, 47, 34, 76, 48],
+	[46, 54, 24, 10, 55, 25],
+	[2, 45, 15, 64, 46, 16],
+
+	// 37
+	[17, 152, 122, 4, 153, 123],
+	[29, 74, 46, 14, 75, 47],
+	[49, 54, 24, 10, 55, 25],
+	[24, 45, 15, 46, 46, 16],
+
+	// 38
+	[4, 152, 122, 18, 153, 123],
+	[13, 74, 46, 32, 75, 47],
+	[48, 54, 24, 14, 55, 25],
+	[42, 45, 15, 32, 46, 16],
+
+	// 39
+	[20, 147, 117, 4, 148, 118],
+	[40, 75, 47, 7, 76, 48],
+	[43, 54, 24, 22, 55, 25],
+	[10, 45, 15, 67, 46, 16],
+
+	// 40
+	[19, 148, 118, 6, 149, 119],
+	[18, 75, 47, 31, 76, 48],
+	[34, 54, 24, 34, 55, 25],
+	[20, 45, 15, 61, 46, 16]
+];
+
+QRRSBlock.getRSBlocks = function(typeNumber, errorCorrectLevel) {
+
+	var rsBlock = QRRSBlock.getRsBlockTable(typeNumber, errorCorrectLevel);
+
+	if (rsBlock === undefined) {
+		throw new Error("bad rs block @ typeNumber:" + typeNumber + "/errorCorrectLevel:" + errorCorrectLevel);
+	}
+
+	var length = rsBlock.length / 3;
+
+	var list = [];
+
+	for (var i = 0; i < length; i++) {
+
+		var count = rsBlock[i * 3 + 0];
+		var totalCount = rsBlock[i * 3 + 1];
+		var dataCount  = rsBlock[i * 3 + 2];
+
+		for (var j = 0; j < count; j++) {
+			list.push(new QRRSBlock(totalCount, dataCount) );
+		}
+	}
+
+	return list;
+};
+
+QRRSBlock.getRsBlockTable = function(typeNumber, errorCorrectLevel) {
+
+	switch(errorCorrectLevel) {
+	case QRErrorCorrectLevel.L :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 0];
+	case QRErrorCorrectLevel.M :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 1];
+	case QRErrorCorrectLevel.Q :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 2];
+	case QRErrorCorrectLevel.H :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 3];
+	default :
+		return undefined;
+	}
+};
+
+module.exports = QRRSBlock;
+
+    },
+    "QRUtil": function(require, module) {
+var QRMode = require('./QRMode');
+var QRPolynomial = require('./QRPolynomial');
+var QRMath = require('./QRMath');
+var QRMaskPattern = require('./QRMaskPattern');
+
+var QRUtil = {
+
+    PATTERN_POSITION_TABLE : [
+        [],
+        [6, 18],
+        [6, 22],
+        [6, 26],
+        [6, 30],
+        [6, 34],
+        [6, 22, 38],
+        [6, 24, 42],
+        [6, 26, 46],
+        [6, 28, 50],
+        [6, 30, 54],
+        [6, 32, 58],
+        [6, 34, 62],
+        [6, 26, 46, 66],
+        [6, 26, 48, 70],
+        [6, 26, 50, 74],
+        [6, 30, 54, 78],
+        [6, 30, 56, 82],
+        [6, 30, 58, 86],
+        [6, 34, 62, 90],
+        [6, 28, 50, 72, 94],
+        [6, 26, 50, 74, 98],
+        [6, 30, 54, 78, 102],
+        [6, 28, 54, 80, 106],
+        [6, 32, 58, 84, 110],
+        [6, 30, 58, 86, 114],
+        [6, 34, 62, 90, 118],
+        [6, 26, 50, 74, 98, 122],
+        [6, 30, 54, 78, 102, 126],
+        [6, 26, 52, 78, 104, 130],
+        [6, 30, 56, 82, 108, 134],
+        [6, 34, 60, 86, 112, 138],
+        [6, 30, 58, 86, 114, 142],
+        [6, 34, 62, 90, 118, 146],
+        [6, 30, 54, 78, 102, 126, 150],
+        [6, 24, 50, 76, 102, 128, 154],
+        [6, 28, 54, 80, 106, 132, 158],
+        [6, 32, 58, 84, 110, 136, 162],
+        [6, 26, 54, 82, 110, 138, 166],
+        [6, 30, 58, 86, 114, 142, 170]
+    ],
+
+    G15 : (1 << 10) | (1 << 8) | (1 << 5) | (1 << 4) | (1 << 2) | (1 << 1) | (1 << 0),
+    G18 : (1 << 12) | (1 << 11) | (1 << 10) | (1 << 9) | (1 << 8) | (1 << 5) | (1 << 2) | (1 << 0),
+    G15_MASK : (1 << 14) | (1 << 12) | (1 << 10)    | (1 << 4) | (1 << 1),
+
+    getBCHTypeInfo : function(data) {
+        var d = data << 10;
+        while (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G15) >= 0) {
+            d ^= (QRUtil.G15 << (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G15) ) );
+        }
+        return ( (data << 10) | d) ^ QRUtil.G15_MASK;
+    },
+
+    getBCHTypeNumber : function(data) {
+        var d = data << 12;
+        while (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G18) >= 0) {
+            d ^= (QRUtil.G18 << (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G18) ) );
+        }
+        return (data << 12) | d;
+    },
+
+    getBCHDigit : function(data) {
+
+        var digit = 0;
+
+        while (data !== 0) {
+            digit++;
+            data >>>= 1;
+        }
+
+        return digit;
+    },
+
+    getPatternPosition : function(typeNumber) {
+        return QRUtil.PATTERN_POSITION_TABLE[typeNumber - 1];
+    },
+
+    getMask : function(maskPattern, i, j) {
+
+        switch (maskPattern) {
+
+        case QRMaskPattern.PATTERN000 : return (i + j) % 2 === 0;
+        case QRMaskPattern.PATTERN001 : return i % 2 === 0;
+        case QRMaskPattern.PATTERN010 : return j % 3 === 0;
+        case QRMaskPattern.PATTERN011 : return (i + j) % 3 === 0;
+        case QRMaskPattern.PATTERN100 : return (Math.floor(i / 2) + Math.floor(j / 3) ) % 2 === 0;
+        case QRMaskPattern.PATTERN101 : return (i * j) % 2 + (i * j) % 3 === 0;
+        case QRMaskPattern.PATTERN110 : return ( (i * j) % 2 + (i * j) % 3) % 2 === 0;
+        case QRMaskPattern.PATTERN111 : return ( (i * j) % 3 + (i + j) % 2) % 2 === 0;
+
+        default :
+            throw new Error("bad maskPattern:" + maskPattern);
+        }
+    },
+
+    getErrorCorrectPolynomial : function(errorCorrectLength) {
+
+        var a = new QRPolynomial([1], 0);
+
+        for (var i = 0; i < errorCorrectLength; i++) {
+            a = a.multiply(new QRPolynomial([1, QRMath.gexp(i)], 0) );
+        }
+
+        return a;
+    },
+
+    getLengthInBits : function(mode, type) {
+
+        if (1 <= type && type < 10) {
+
+            // 1 - 9
+
+            switch(mode) {
+            case QRMode.MODE_NUMBER     : return 10;
+            case QRMode.MODE_ALPHA_NUM  : return 9;
+            case QRMode.MODE_8BIT_BYTE  : return 8;
+            case QRMode.MODE_KANJI      : return 8;
+            default :
+                throw new Error("mode:" + mode);
+            }
+
+        } else if (type < 27) {
+
+            // 10 - 26
+
+            switch(mode) {
+            case QRMode.MODE_NUMBER     : return 12;
+            case QRMode.MODE_ALPHA_NUM  : return 11;
+            case QRMode.MODE_8BIT_BYTE  : return 16;
+            case QRMode.MODE_KANJI      : return 10;
+            default :
+                throw new Error("mode:" + mode);
+            }
+
+        } else if (type < 41) {
+
+            // 27 - 40
+
+            switch(mode) {
+            case QRMode.MODE_NUMBER     : return 14;
+            case QRMode.MODE_ALPHA_NUM  : return 13;
+            case QRMode.MODE_8BIT_BYTE  : return 16;
+            case QRMode.MODE_KANJI      : return 12;
+            default :
+                throw new Error("mode:" + mode);
+            }
+
+        } else {
+            throw new Error("type:" + type);
+        }
+    },
+
+    getLostPoint : function(qrCode) {
+
+        var moduleCount = qrCode.getModuleCount();
+        var lostPoint = 0;
+        var row = 0;
+        var col = 0;
+
+
+        // LEVEL1
+
+        for (row = 0; row < moduleCount; row++) {
+
+            for (col = 0; col < moduleCount; col++) {
+
+                var sameCount = 0;
+                var dark = qrCode.isDark(row, col);
+
+                for (var r = -1; r <= 1; r++) {
+
+                    if (row + r < 0 || moduleCount <= row + r) {
+                        continue;
+                    }
+
+                    for (var c = -1; c <= 1; c++) {
+
+                        if (col + c < 0 || moduleCount <= col + c) {
+                            continue;
+                        }
+
+                        if (r === 0 && c === 0) {
+                            continue;
+                        }
+
+                        if (dark === qrCode.isDark(row + r, col + c) ) {
+                            sameCount++;
+                        }
+                    }
+                }
+
+                if (sameCount > 5) {
+                    lostPoint += (3 + sameCount - 5);
+                }
+            }
+        }
+
+        // LEVEL2
+
+        for (row = 0; row < moduleCount - 1; row++) {
+            for (col = 0; col < moduleCount - 1; col++) {
+                var count = 0;
+                if (qrCode.isDark(row,     col    ) ) count++;
+                if (qrCode.isDark(row + 1, col    ) ) count++;
+                if (qrCode.isDark(row,     col + 1) ) count++;
+                if (qrCode.isDark(row + 1, col + 1) ) count++;
+                if (count === 0 || count === 4) {
+                    lostPoint += 3;
+                }
+            }
+        }
+
+        // LEVEL3
+
+        for (row = 0; row < moduleCount; row++) {
+            for (col = 0; col < moduleCount - 6; col++) {
+                if (qrCode.isDark(row, col) &&
+                        !qrCode.isDark(row, col + 1) &&
+                         qrCode.isDark(row, col + 2) &&
+                         qrCode.isDark(row, col + 3) &&
+                         qrCode.isDark(row, col + 4) &&
+                        !qrCode.isDark(row, col + 5) &&
+                         qrCode.isDark(row, col + 6) ) {
+                    lostPoint += 40;
+                }
+            }
+        }
+
+        for (col = 0; col < moduleCount; col++) {
+            for (row = 0; row < moduleCount - 6; row++) {
+                if (qrCode.isDark(row, col) &&
+                        !qrCode.isDark(row + 1, col) &&
+                         qrCode.isDark(row + 2, col) &&
+                         qrCode.isDark(row + 3, col) &&
+                         qrCode.isDark(row + 4, col) &&
+                        !qrCode.isDark(row + 5, col) &&
+                         qrCode.isDark(row + 6, col) ) {
+                    lostPoint += 40;
+                }
+            }
+        }
+
+        // LEVEL4
+
+        var darkCount = 0;
+
+        for (col = 0; col < moduleCount; col++) {
+            for (row = 0; row < moduleCount; row++) {
+                if (qrCode.isDark(row, col) ) {
+                    darkCount++;
+                }
+            }
+        }
+
+        var ratio = Math.abs(100 * darkCount / moduleCount / moduleCount - 50) / 5;
+        lostPoint += ratio * 10;
+
+        return lostPoint;
+    }
+
+};
+
+module.exports = QRUtil;
+
+    },
+    "index": function(require, module) {
+//---------------------------------------------------------------------
+// QRCode for JavaScript
+//
+// Copyright (c) 2009 Kazuhiko Arase
+//
+// URL: http://www.d-project.com/
+//
+// Licensed under the MIT license:
+//   http://www.opensource.org/licenses/mit-license.php
+//
+// The word "QR Code" is registered trademark of
+// DENSO WAVE INCORPORATED
+//   http://www.denso-wave.com/qrcode/faqpatent-e.html
+//
+//---------------------------------------------------------------------
+// Modified to work in node for this project (and some refactoring)
+//---------------------------------------------------------------------
+
+var QR8bitByte = require('./QR8bitByte');
+var QRUtil = require('./QRUtil');
+var QRPolynomial = require('./QRPolynomial');
+var QRRSBlock = require('./QRRSBlock');
+var QRBitBuffer = require('./QRBitBuffer');
+
+function QRCode(typeNumber, errorCorrectLevel) {
+	this.typeNumber = typeNumber;
+	this.errorCorrectLevel = errorCorrectLevel;
+	this.modules = null;
+	this.moduleCount = 0;
+	this.dataCache = null;
+	this.dataList = [];
+}
+
+QRCode.prototype = {
+
+	addData : function(data) {
+		var newData = new QR8bitByte(data);
+		this.dataList.push(newData);
+		this.dataCache = null;
+	},
+
+	isDark : function(row, col) {
+		if (row < 0 || this.moduleCount <= row || col < 0 || this.moduleCount <= col) {
+			throw new Error(row + "," + col);
+		}
+		return this.modules[row][col];
+	},
+
+	getModuleCount : function() {
+		return this.moduleCount;
+	},
+
+	make : function() {
+		// Calculate automatically typeNumber if provided is < 1
+		if (this.typeNumber < 1 ){
+			var typeNumber = 1;
+			for (typeNumber = 1; typeNumber < 40; typeNumber++) {
+				var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, this.errorCorrectLevel);
+
+				var buffer = new QRBitBuffer();
+				var totalDataCount = 0;
+				for (var i = 0; i < rsBlocks.length; i++) {
+					totalDataCount += rsBlocks[i].dataCount;
+				}
+
+				for (var x = 0; x < this.dataList.length; x++) {
+					var data = this.dataList[x];
+					buffer.put(data.mode, 4);
+					buffer.put(data.getLength(), QRUtil.getLengthInBits(data.mode, typeNumber) );
+					data.write(buffer);
+				}
+				if (buffer.getLengthInBits() <= totalDataCount * 8)
+					break;
+			}
+			this.typeNumber = typeNumber;
+		}
+		this.makeImpl(false, this.getBestMaskPattern() );
+	},
+
+	makeImpl : function(test, maskPattern) {
+
+		this.moduleCount = this.typeNumber * 4 + 17;
+		this.modules = new Array(this.moduleCount);
+
+		for (var row = 0; row < this.moduleCount; row++) {
+
+			this.modules[row] = new Array(this.moduleCount);
+
+			for (var col = 0; col < this.moduleCount; col++) {
+				this.modules[row][col] = null;//(col + row) % 3;
+			}
+		}
+
+		this.setupPositionProbePattern(0, 0);
+		this.setupPositionProbePattern(this.moduleCount - 7, 0);
+		this.setupPositionProbePattern(0, this.moduleCount - 7);
+		this.setupPositionAdjustPattern();
+		this.setupTimingPattern();
+		this.setupTypeInfo(test, maskPattern);
+
+		if (this.typeNumber >= 7) {
+			this.setupTypeNumber(test);
+		}
+
+		if (this.dataCache === null) {
+			this.dataCache = QRCode.createData(this.typeNumber, this.errorCorrectLevel, this.dataList);
+		}
+
+		this.mapData(this.dataCache, maskPattern);
+	},
+
+	setupPositionProbePattern : function(row, col)  {
+
+		for (var r = -1; r <= 7; r++) {
+
+			if (row + r <= -1 || this.moduleCount <= row + r) continue;
+
+			for (var c = -1; c <= 7; c++) {
+
+				if (col + c <= -1 || this.moduleCount <= col + c) continue;
+
+				if ( (0 <= r && r <= 6 && (c === 0 || c === 6) ) ||
+                     (0 <= c && c <= 6 && (r === 0 || r === 6) ) ||
+                     (2 <= r && r <= 4 && 2 <= c && c <= 4) ) {
+					this.modules[row + r][col + c] = true;
+				} else {
+					this.modules[row + r][col + c] = false;
+				}
+			}
+		}
+	},
+
+	getBestMaskPattern : function() {
+
+		var minLostPoint = 0;
+		var pattern = 0;
+
+		for (var i = 0; i < 8; i++) {
+
+			this.makeImpl(true, i);
+
+			var lostPoint = QRUtil.getLostPoint(this);
+
+			if (i === 0 || minLostPoint >  lostPoint) {
+				minLostPoint = lostPoint;
+				pattern = i;
+			}
+		}
+
+		return pattern;
+	},
+
+	createMovieClip : function(target_mc, instance_name, depth) {
+
+		var qr_mc = target_mc.createEmptyMovieClip(instance_name, depth);
+		var cs = 1;
+
+		this.make();
+
+		for (var row = 0; row < this.modules.length; row++) {
+
+			var y = row * cs;
+
+			for (var col = 0; col < this.modules[row].length; col++) {
+
+				var x = col * cs;
+				var dark = this.modules[row][col];
+
+				if (dark) {
+					qr_mc.beginFill(0, 100);
+					qr_mc.moveTo(x, y);
+					qr_mc.lineTo(x + cs, y);
+					qr_mc.lineTo(x + cs, y + cs);
+					qr_mc.lineTo(x, y + cs);
+					qr_mc.endFill();
+				}
+			}
+		}
+
+		return qr_mc;
+	},
+
+	setupTimingPattern : function() {
+
+		for (var r = 8; r < this.moduleCount - 8; r++) {
+			if (this.modules[r][6] !== null) {
+				continue;
+			}
+			this.modules[r][6] = (r % 2 === 0);
+		}
+
+		for (var c = 8; c < this.moduleCount - 8; c++) {
+			if (this.modules[6][c] !== null) {
+				continue;
+			}
+			this.modules[6][c] = (c % 2 === 0);
+		}
+	},
+
+	setupPositionAdjustPattern : function() {
+
+		var pos = QRUtil.getPatternPosition(this.typeNumber);
+
+		for (var i = 0; i < pos.length; i++) {
+
+			for (var j = 0; j < pos.length; j++) {
+
+				var row = pos[i];
+				var col = pos[j];
+
+				if (this.modules[row][col] !== null) {
+					continue;
+				}
+
+				for (var r = -2; r <= 2; r++) {
+
+					for (var c = -2; c <= 2; c++) {
+
+						if (Math.abs(r) === 2 ||
+                            Math.abs(c) === 2 ||
+                            (r === 0 && c === 0) ) {
+							this.modules[row + r][col + c] = true;
+						} else {
+							this.modules[row + r][col + c] = false;
+						}
+					}
+				}
+			}
+		}
+	},
+
+	setupTypeNumber : function(test) {
+
+		var bits = QRUtil.getBCHTypeNumber(this.typeNumber);
+        var mod;
+
+		for (var i = 0; i < 18; i++) {
+			mod = (!test && ( (bits >> i) & 1) === 1);
+			this.modules[Math.floor(i / 3)][i % 3 + this.moduleCount - 8 - 3] = mod;
+		}
+
+		for (var x = 0; x < 18; x++) {
+			mod = (!test && ( (bits >> x) & 1) === 1);
+			this.modules[x % 3 + this.moduleCount - 8 - 3][Math.floor(x / 3)] = mod;
+		}
+	},
+
+	setupTypeInfo : function(test, maskPattern) {
+
+		var data = (this.errorCorrectLevel << 3) | maskPattern;
+		var bits = QRUtil.getBCHTypeInfo(data);
+        var mod;
+
+		// vertical
+		for (var v = 0; v < 15; v++) {
+
+			mod = (!test && ( (bits >> v) & 1) === 1);
+
+			if (v < 6) {
+				this.modules[v][8] = mod;
+			} else if (v < 8) {
+				this.modules[v + 1][8] = mod;
+			} else {
+				this.modules[this.moduleCount - 15 + v][8] = mod;
+			}
+		}
+
+		// horizontal
+		for (var h = 0; h < 15; h++) {
+
+			mod = (!test && ( (bits >> h) & 1) === 1);
+
+			if (h < 8) {
+				this.modules[8][this.moduleCount - h - 1] = mod;
+			} else if (h < 9) {
+				this.modules[8][15 - h - 1 + 1] = mod;
+			} else {
+				this.modules[8][15 - h - 1] = mod;
+			}
+		}
+
+		// fixed module
+		this.modules[this.moduleCount - 8][8] = (!test);
+
+	},
+
+	mapData : function(data, maskPattern) {
+
+		var inc = -1;
+		var row = this.moduleCount - 1;
+		var bitIndex = 7;
+		var byteIndex = 0;
+
+		for (var col = this.moduleCount - 1; col > 0; col -= 2) {
+
+			if (col === 6) col--;
+
+			while (true) {
+
+				for (var c = 0; c < 2; c++) {
+
+					if (this.modules[row][col - c] === null) {
+
+						var dark = false;
+
+						if (byteIndex < data.length) {
+							dark = ( ( (data[byteIndex] >>> bitIndex) & 1) === 1);
+						}
+
+						var mask = QRUtil.getMask(maskPattern, row, col - c);
+
+						if (mask) {
+							dark = !dark;
+						}
+
+						this.modules[row][col - c] = dark;
+						bitIndex--;
+
+						if (bitIndex === -1) {
+							byteIndex++;
+							bitIndex = 7;
+						}
+					}
+				}
+
+				row += inc;
+
+				if (row < 0 || this.moduleCount <= row) {
+					row -= inc;
+					inc = -inc;
+					break;
+				}
+			}
+		}
+
+	}
+
+};
+
+QRCode.PAD0 = 0xEC;
+QRCode.PAD1 = 0x11;
+
+QRCode.createData = function(typeNumber, errorCorrectLevel, dataList) {
+
+	var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, errorCorrectLevel);
+
+	var buffer = new QRBitBuffer();
+
+	for (var i = 0; i < dataList.length; i++) {
+		var data = dataList[i];
+		buffer.put(data.mode, 4);
+		buffer.put(data.getLength(), QRUtil.getLengthInBits(data.mode, typeNumber) );
+		data.write(buffer);
+	}
+
+	// calc num max data.
+	var totalDataCount = 0;
+	for (var x = 0; x < rsBlocks.length; x++) {
+		totalDataCount += rsBlocks[x].dataCount;
+	}
+
+	if (buffer.getLengthInBits() > totalDataCount * 8) {
+		throw new Error("code length overflow. (" +
+            buffer.getLengthInBits() +
+            ">" +
+            totalDataCount * 8 +
+            ")");
+	}
+
+	// end code
+	if (buffer.getLengthInBits() + 4 <= totalDataCount * 8) {
+		buffer.put(0, 4);
+	}
+
+	// padding
+	while (buffer.getLengthInBits() % 8 !== 0) {
+		buffer.putBit(false);
+	}
+
+	// padding
+	while (true) {
+
+		if (buffer.getLengthInBits() >= totalDataCount * 8) {
+			break;
+		}
+		buffer.put(QRCode.PAD0, 8);
+
+		if (buffer.getLengthInBits() >= totalDataCount * 8) {
+			break;
+		}
+		buffer.put(QRCode.PAD1, 8);
+	}
+
+	return QRCode.createBytes(buffer, rsBlocks);
+};
+
+QRCode.createBytes = function(buffer, rsBlocks) {
+
+	var offset = 0;
+
+	var maxDcCount = 0;
+	var maxEcCount = 0;
+
+	var dcdata = new Array(rsBlocks.length);
+	var ecdata = new Array(rsBlocks.length);
+
+	for (var r = 0; r < rsBlocks.length; r++) {
+
+		var dcCount = rsBlocks[r].dataCount;
+		var ecCount = rsBlocks[r].totalCount - dcCount;
+
+		maxDcCount = Math.max(maxDcCount, dcCount);
+		maxEcCount = Math.max(maxEcCount, ecCount);
+
+		dcdata[r] = new Array(dcCount);
+
+		for (var i = 0; i < dcdata[r].length; i++) {
+			dcdata[r][i] = 0xff & buffer.buffer[i + offset];
+		}
+		offset += dcCount;
+
+		var rsPoly = QRUtil.getErrorCorrectPolynomial(ecCount);
+		var rawPoly = new QRPolynomial(dcdata[r], rsPoly.getLength() - 1);
+
+		var modPoly = rawPoly.mod(rsPoly);
+		ecdata[r] = new Array(rsPoly.getLength() - 1);
+		for (var x = 0; x < ecdata[r].length; x++) {
+            var modIndex = x + modPoly.getLength() - ecdata[r].length;
+			ecdata[r][x] = (modIndex >= 0)? modPoly.get(modIndex) : 0;
+		}
+
+	}
+
+	var totalCodeCount = 0;
+	for (var y = 0; y < rsBlocks.length; y++) {
+		totalCodeCount += rsBlocks[y].totalCount;
+	}
+
+	var data = new Array(totalCodeCount);
+	var index = 0;
+
+	for (var z = 0; z < maxDcCount; z++) {
+		for (var s = 0; s < rsBlocks.length; s++) {
+			if (z < dcdata[s].length) {
+				data[index++] = dcdata[s][z];
+			}
+		}
+	}
+
+	for (var xx = 0; xx < maxEcCount; xx++) {
+		for (var t = 0; t < rsBlocks.length; t++) {
+			if (xx < ecdata[t].length) {
+				data[index++] = ecdata[t][xx];
+			}
+		}
+	}
+
+	return data;
+
+};
+
+module.exports = QRCode;
+
+    }
+  };
+  const cache = new Map();
+  function load(path) {
+    const name = path.replace(/^\.\//, '');
+    if (!cache.has(name)) {
+      const module = {exports: {}};
+      cache.set(name, module);
+      modules[name](load, module);
+    }
+    return cache.get(name).exports;
+  }
+  return {Encoder: load('index'), correction: load('QRErrorCorrectLevel')};
+})();
+
+"use strict";
+
+function overlayGeometry(overlay, width, height) {
+  const frame = overlay.frame;
+  const border = frame === "none" ? 0 : overlay.border;
+  const aspect = frame === "circle" ? 1 : overlay.image.width / overlay.image.height;
+  const edge = Math.min(width, height) * overlay.scale;
+  const photoWidth = edge * Math.min(1, aspect);
+  const photoHeight = edge * Math.min(1, 1 / aspect);
+  const bottom = frame === "polaroid" ? border * 3.5 : border;
+  const box = { width: photoWidth + 2 * border, height: photoHeight + border + bottom };
+  box.x = -box.width / 2;
+  box.y = -box.height / 2;
+  return {
+    box, border, x: overlay.x * width, y: overlay.y * height, radians: overlay.angle * Math.PI / 180,
+    photo: { x: box.x + border, y: box.y + border, width: photoWidth, height: photoHeight }
+  };
+}
+
+function overlayColor(overlay) {
+  return overlay.color || (overlay.frame === "polaroid" ? "#f6ecd8" : "#ffffff");
+}
+
+function drawOverlay(context, overlay, width, height) {
+  const { box, border, x, y, radians, photo } = overlayGeometry(overlay, width, height);
+  const color = overlayColor(overlay);
+  context.save();
+  context.translate(x, y);
+  context.rotate(radians);
+  if (overlay.frame === "solid" || overlay.frame === "polaroid") {
+    fillRect(context, box.x, box.y, box.width, box.height, color);
+  }
+  if (overlay.frame === "circle") {
+    context.beginPath();
+    context.arc(0, 0, box.width / 2, 0, Math.PI * 2);
+    context.fillStyle = color;
+    context.fill();
+    context.beginPath();
+    context.arc(0, 0, photo.width / 2, 0, Math.PI * 2);
+    context.clip();
+  }
+  drawFramedPhoto(context, { image: overlay.image, fit: "fill", zoom: 100, x: 0, y: 0 }, photo, "original");
+  if (overlay.frame === "dashed" && border > 0) {
+    context.strokeStyle = color;
+    context.lineWidth = border;
+    context.setLineDash([border * 2.5, border * 1.5]);
+    context.strokeRect(box.x + border / 2, box.y + border / 2, box.width - border, box.height - border);
+  }
+  context.restore();
+}
+
+function rotationHandle(box, unit) {
+  return { x: 0, y: box.y - 23 * unit };
+}
+
+function drawOverlaySelection(context, width, height) {
+  const overlay = centerfold.overlays[overlayIndex];
+  if (!overlay) return;
+  const { box, x, y, radians } = overlayGeometry(overlay, width, height);
+  const unit = canvasUnit();
+  const rotate = rotationHandle(box, unit);
+  context.save();
+  context.translate(x, y);
+  context.rotate(radians);
+  context.strokeStyle = "#78364a";
+  context.lineWidth = 2 * unit;
+  context.strokeRect(box.x, box.y, box.width, box.height);
+  context.beginPath();
+  context.moveTo(0, box.y);
+  context.lineTo(rotate.x, rotate.y);
+  context.stroke();
+  context.beginPath();
+  context.arc(rotate.x, rotate.y, 5 * unit, 0, Math.PI * 2);
+  context.fillStyle = "#fff";
+  context.fill();
+  context.stroke();
+  for (const corner of textCorners(box)) {
+    fillRect(context, corner.x - 4 * unit, corner.y - 4 * unit, 8 * unit, 8 * unit, "#fff");
+    context.strokeRect(corner.x - 4 * unit, corner.y - 4 * unit, 8 * unit, 8 * unit);
+  }
+  context.restore();
+}
+
+function rotatePoint(x, y, radians) {
+  const cosine = Math.cos(radians);
+  const sine = Math.sin(radians);
+  return { x: x * cosine - y * sine, y: x * sine + y * cosine };
+}
+
+function overlayHit(point, width, height) {
+  const layers = centerfold.overlays;
+  const selected = layers[overlayIndex];
+  if (selected) {
+    const { x, y, radians, box } = overlayGeometry(selected, width, height);
+    const local = rotatePoint(point.x - x, point.y - y, -radians);
+    const radius = 8 * canvasUnit();
+    const near = handle => Math.hypot(local.x - handle.x, local.y - handle.y) <= radius;
+    if (near(rotationHandle(box, canvasUnit()))) return { index: overlayIndex, kind: "overlay-rotate" };
+    const corner = textCorners(box).find(near);
+    if (corner) return { index: overlayIndex, kind: "overlay-resize", corner };
+  }
+  for (let index = layers.length - 1; index >= 0; index--) {
+    const { x, y, radians, box } = overlayGeometry(layers[index], width, height);
+    const local = rotatePoint(point.x - x, point.y - y, -radians);
+    const inside = layers[index].frame === "circle" ? Math.hypot(local.x, local.y) <= box.width / 2 :
+      Math.abs(local.x) <= box.width / 2 && Math.abs(local.y) <= box.height / 2;
+    if (inside) return { index, kind: "overlay-move" };
+  }
+  return null;
+}
+
+function startOverlayPointer(event, point) {
+  const { width, height } = dimension();
+  const hit = overlayHit(point, width * 2, height);
+  if (!hit) return;
+  overlayIndex = hit.index;
+  syncOverlayControls();
+  schedulePaint();
+  const overlay = centerfold.overlays[overlayIndex];
+  pointer = {
+    id: event.pointerId, kind: hit.kind, corner: hit.corner, overlay, start: point,
+    initial: { ...overlay }, geometry: overlayGeometry(overlay, width * 2, height)
+  };
+  event.preventDefault();
+  const canvas = $("flat-preview");
+  canvas.focus({ preventScroll: true });
+  canvas.setPointerCapture(event.pointerId);
+}
+
+function placeOverlay(overlay, x, y) {
+  overlay.x = clamp(x, .015, .985);
+  overlay.y = clamp(y, .015, .985);
+}
+
+function overlayAngle(degrees) {
+  return ((Math.round(degrees) + 180) % 360 + 360) % 360 - 180;
+}
+
+function moveOverlayPointer(point) {
+  const { width, height } = dimension();
+  const { kind, geometry, start, initial, overlay, corner } = pointer;
+  const dx = point.x - start.x;
+  const dy = point.y - start.y;
+  if (kind === "overlay-move") {
+    placeOverlay(overlay, initial.x + dx / (width * 2), initial.y + dy / height);
+  } else if (kind === "overlay-rotate") {
+    const startAngle = Math.atan2(start.y - geometry.y, start.x - geometry.x);
+    const endAngle = Math.atan2(point.y - geometry.y, point.x - geometry.x);
+    overlay.angle = overlayAngle(initial.angle + (endAngle - startAngle) * 180 / Math.PI);
+  } else {
+    const local = rotatePoint(dx, dy, -geometry.radians);
+    const spanX = corner.signX * geometry.photo.width;
+    const spanY = corner.signY * geometry.photo.height;
+    const factor = (local.x * spanX + local.y * spanY) / (spanX ** 2 + spanY ** 2);
+    overlay.scale = clamp(initial.scale * (1 + factor), .08, 1.2);
+    const change = overlay.scale / initial.scale - 1;
+    const shift = rotatePoint(spanX * change / 2, spanY * change / 2, geometry.radians);
+    placeOverlay(overlay, initial.x + shift.x / (width * 2), initial.y + shift.y / height);
+  }
+  syncOverlayValues();
+  schedulePaint();
+}
+
+function syncOverlayValues() {
+  const overlay = centerfold.overlays[overlayIndex];
+  if (!overlay) return;
+  $("overlay-size").value = Math.round(overlay.scale * 100);
+  $("overlay-angle").value = overlay.angle;
+  $("overlay-frame").value = overlay.frame;
+  $("overlay-border").value = (overlay.border / 100).toFixed(2);
+  $("overlay-color").value = overlayColor(overlay);
+  $("overlay-border-field").hidden = overlay.frame === "none";
+  $("overlay-color-field").hidden = overlay.frame === "none";
+}
+
+function syncOverlayControls() {
+  if (!isEditingOverlays()) return;
+  const layers = centerfold.overlays;
+  $("add-overlays").disabled = loadingOverlays || Boolean(photoRequest) || layers.length >= MAX_OVERLAYS;
+  $("overlay-fields").hidden = !layers[overlayIndex];
+  $("overlay-layer").replaceChildren(...layers.map((overlay, index) => new Option((index + 1) + ". " + overlay.fileName, index)));
+  $("overlay-layer").selectedIndex = overlayIndex;
+  $("overlay-backward").disabled = overlayIndex <= 0;
+  $("overlay-forward").disabled = overlayIndex < 0 || overlayIndex >= layers.length - 1;
+  syncOverlayValues();
+}
+
+function leaveOverlayEdit() {
+  previewMode = overlayReturnMode;
+  overlayReturnMode = null;
+}
+
+function toggleOverlayEdit() {
+  if (isEditingOverlays()) {
+    leaveOverlayEdit();
+  } else if (canEditOverlays()) {
+    overlayReturnMode = previewMode;
+    previewMode = "flat";
+    if (overlayIndex < 0) overlayIndex = centerfold.overlays.length - 1;
+  }
+  syncView();
+  schedulePaint();
+}
+
+function handleOverlayKeys(event) {
+  if (event.key === "Escape") {
+    event.preventDefault();
+    toggleOverlayEdit();
+    $("edit-overlays").focus();
+    return;
+  }
+  const overlay = centerfold.overlays[overlayIndex];
+  const delta = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
+  if (!overlay || !delta) return;
+  const { width, height } = dimension();
+  const step = event.shiftKey ? 24 : 8;
+  event.preventDefault();
+  placeOverlay(overlay, overlay.x + delta[0] * step / (width * 2), overlay.y + delta[1] * step / height);
+  markCardChanged();
+  schedulePaint();
+}
+
+async function addOverlayFiles(files, point) {
+  if (loadingOverlays) {
+    flash("Photos are still loading. Try again in a moment.");
+    return;
+  }
+  const layers = centerfold.overlays;
+  const room = MAX_OVERLAYS - layers.length;
+  loadingOverlays = true;
+  syncOverlayControls();
+  let added = 0;
+  for (const file of files.slice(0, room)) {
+    try {
+      const { image, fileName } = await readPhoto(file, 2400);
+      const slot = layers.length;
+      const x = point ? point.x + .04 * added : .25 + .24 * (slot % 3);
+      const y = point ? point.y + .05 * added : .34 + .10 * Math.floor(slot / 3);
+      const overlay = { image, fileName, scale: .34, angle: 0, frame: "none", border: 8, color: "" };
+      placeOverlay(overlay, x, y);
+      layers.push(overlay);
+      overlayIndex = layers.length - 1;
+      added++;
+    } catch {
+      // Count unreadable files and keep the rest of the selection.
+    }
+  }
+  loadingOverlays = false;
+  if (layers !== centerfold.overlays) return;
+  if (added) markCardChanged();
+  syncOverlayControls();
+  schedulePaint();
+  let message = added === 1 ? "1 overlay added." : added + " overlays added.";
+  const unreadable = Math.min(room, files.length) - added;
+  if (unreadable) message += " Could not open " + unreadable + ".";
+  if (files.length > room) message += " A centerfold can hold up to " + MAX_OVERLAYS + " overlays.";
+  flash(message);
+}
+
+function connectOverlayControls() {
+  $("edit-overlays").addEventListener("click", toggleOverlayEdit);
+  $("add-overlays").addEventListener("click", () => choosePhotos("overlays"));
+  $("overlay-layer").addEventListener("change", event => {
+    overlayIndex = Number(event.target.value);
+    syncOverlayControls();
+    schedulePaint();
+  });
+  const fields = {
+    "overlay-size": ["scale", value => clamp(Number(value) / 100, .08, 1.2)],
+    "overlay-angle": ["angle", value => clamp(Math.round(Number(value)), -180, 180)],
+    "overlay-frame": ["frame", value => value],
+    "overlay-border": ["border", value => clamp(Math.round(Number(value) * 100), 0, 35)],
+    "overlay-color": ["color", value => value]
+  };
+  for (const [id, [key, parse]] of Object.entries(fields)) {
+    $(id).addEventListener("change", event => {
+      const overlay = centerfold.overlays[overlayIndex];
+      if (!overlay) return;
+      if (event.target.value !== "") overlay[key] = parse(event.target.value);
+      syncOverlayValues();
+      schedulePaint();
+    });
+  }
+  for (const [id, step] of [["overlay-backward", -1], ["overlay-forward", 1]]) {
+    $(id).addEventListener("click", () => {
+      const layers = centerfold.overlays;
+      const next = overlayIndex + step;
+      if (!layers[next]) return;
+      [layers[overlayIndex], layers[next]] = [layers[next], layers[overlayIndex]];
+      overlayIndex = next;
+      syncOverlayControls();
+      schedulePaint();
+    });
+  }
+  $("overlay-remove").addEventListener("click", () => {
+    if (!centerfold.overlays[overlayIndex]) return;
+    centerfold.overlays.splice(overlayIndex, 1);
+    overlayIndex = Math.min(overlayIndex, centerfold.overlays.length - 1);
+    syncOverlayControls();
+    schedulePaint();
+  });
+}
+
+"use strict";
+
+const backFieldIds = ["business", "website", "about", "gallery-url"];
+const encodedCardImages = new WeakMap();
+let cardChanged = false;
+let cardDesignRevision = 0;
+let restoringCard = false;
+
+function markCardChanged() {
+  if (restoringCard) return;
+  cardDesignRevision++;
+  if (cardChanged) return;
+  cardChanged = true;
+  window.parent.postMessage({ type: "stillroom:card-dirty" }, "*");
+}
+
+function encodeCardImage(canvas, type = "image/png") {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("A card image could not be saved.")), type, .95);
+  });
+}
+
+async function encodeCardPhoto({ image, revision, ...properties }) {
+  if (!image) return { ...properties, image: null };
+  if (!encodedCardImages.has(image)) {
+    encodedCardImages.set(image, encodeCardImage(image).catch(error => {
+      encodedCardImages.delete(image);
+      throw error;
+    }));
+  }
+  return { ...properties, image: await encodedCardImages.get(image) };
+}
+
+async function encodeCardPanel({ tiles, ...panel }) {
+  const [photo, photos] = await Promise.all([encodeCardPhoto(panel), Promise.all(tiles.map(encodeCardPhoto))]);
+  return { ...photo, tiles: photos };
+}
+
+async function decodeCardPhoto({ image, ...properties }) {
+  if (!image) return { ...properties, image: null };
+  const url = URL.createObjectURL(image);
+  try {
+    const photo = new Image();
+    photo.src = url;
+    await photo.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = photo.naturalWidth;
+    canvas.height = photo.naturalHeight;
+    canvas.getContext("2d").drawImage(photo, 0, 0);
+    encodedCardImages.set(canvas, Promise.resolve(image));
+    return { ...properties, image: canvas };
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+async function decodeCardPanel({ tiles, ...panel }) {
+  const [photo, photos] = await Promise.all([decodeCardPhoto(panel), Promise.all(tiles.map(decodeCardPhoto))]);
+  return { ...photo, tiles: photos };
+}
+
+function cardFaceImages() {
+  const { width, height } = dimension();
+  const scale = 1.65;
+  return Promise.all(Object.keys(PANEL_NAMES).map(async id => {
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(width * scale);
+    canvas.height = Math.round(height * scale);
+    const context = canvas.getContext("2d");
+    context.scale(scale, scale);
+    drawPanel(context, id, 0, 0, width, height);
+    return [id, await encodeCardImage(canvas, "image/jpeg")];
+  })).then(Object.fromEntries);
+}
+
+function cardImportInProgress() {
+  return restoringCard || photoRequest || loadingOverlays || photoLibrary?.busy;
+}
+
+async function captureCardProject(requestId) {
+  try {
+    if (cardImportInProgress()) throw new Error("Wait for the photos to finish loading, then save again.");
+    const revision = cardDesignRevision;
+    const back = Object.fromEntries(backFieldIds.map(id => [id, $(id).value]));
+    const foldedSize = size;
+    const media = captureCardVideos();
+    const defaultView = !panelHasPhoto(PANELS.front) && !PANELS.front.text.trim() &&
+      (SHEETS.inside.some(id => panelHasPhoto(PANELS[id]) || PANELS[id].text.trim()) || (centerfold.mode && centerfold.overlays.length)) ?
+      "open" : "front";
+    const { overlays, collage, ...spread } = centerfold;
+    const [panels, background, tiles, layers, faces] = await Promise.all([
+      Promise.all(Object.entries(PANELS).map(async ([id, panel]) => [id, await encodeCardPanel(panel)])),
+      encodeCardPhoto(spread), encodeCardPanel(collage), Promise.all(overlays.map(encodeCardPhoto)), cardFaceImages()
+    ]);
+    const design = { version: 1, size: foldedSize, panels: Object.fromEntries(panels), back,
+      centerfold: { ...background, collage: tiles, overlays: layers } };
+    window.parent.postMessage({ type: "stillroom:card-snapshot", requestId, revision, design, faces, defaultView, media }, "*");
+  } catch (error) {
+    window.parent.postMessage({ type: "stillroom:card-snapshot", requestId, error: error.message }, "*");
+  }
+}
+
+async function restoreCardProject(requestId, design, defaultView) {
+  const send = message => window.parent.postMessage({ type: "stillroom:card-loaded", requestId, ...message }, "*");
+  if (cardImportInProgress()) {
+    send({ error: "Wait for the photos to finish loading and try again." });
+    return;
+  }
+  restoringCard = true;
+  document.querySelector(".studio").inert = true;
+  try {
+    if (design && design.version !== 1) throw new Error("This card uses a newer project format.");
+    const panels = await Promise.all(Object.keys(PANELS).map(async id => [id, design ? await decodeCardPanel(design.panels[id]) : {}]));
+    let spread = newCenterfold();
+    if (design) {
+      const { overlays, collage, ...base } = design.centerfold;
+      const [background, tiles, layers] = await Promise.all([
+        decodeCardPhoto(base), decodeCardPanel(collage), Promise.all(overlays.map(decodeCardPhoto))
+      ]);
+      spread = { ...spread, ...background, collage: { ...spread.collage, ...tiles }, overlays: layers };
+    }
+    if (isEditingCollage()) leaveCollageEdit();
+    if (isEditingOverlays()) leaveOverlayEdit();
+    overlayIndex = -1;
+    for (const [id, panel] of panels) Object.assign(PANELS[id], newPanel(), panel);
+    Object.assign(centerfold, spread);
+    for (const id of backFieldIds) $(id).value = design?.back[id] ?? "";
+    updateQr();
+    $("card-size").value = design?.size ?? "5x7";
+    setSize($("card-size").value);
+    previewMode = "3d";
+    selectPanel(defaultView === "open" ? "right" : "front");
+    resetView();
+    cardChanged = false;
+    cardDesignRevision++;
+    send({ size });
+  } catch (error) {
+    send({ error: error.message });
+  } finally {
+    document.querySelector(".studio").inert = false;
+    restoringCard = false;
+  }
+}
+
+function handleCardProjectMessage(message) {
+  if (message?.type === "stillroom:capture-card") {
+    captureCardProject(message.requestId);
+    return true;
+  }
+  if (message?.type === "stillroom:restore-card") {
+    restoreCardProject(message.requestId, message.design, message.defaultView);
+    return true;
+  }
+  if (message?.type === "stillroom:card-saved") {
+    cardChanged = message.revision !== cardDesignRevision;
+    if (cardChanged) window.parent.postMessage({ type: "stillroom:card-dirty" }, "*");
+    return true;
+  }
+  return false;
+}
+
+function trackCardChanges() {
+  for (const id of [...backFieldIds, "panel-text", "text-size", "text-align", "text-color", "text-position",
+    "text-backdrop", "panel-plugin", "panel-filter", "centerfold-edges", "centerfold-width", "photo-filter",
+    "collage-layout", "collage-gap", "photo-zoom", "photo-x", "photo-y", "canvas-angle", "canvas-opacity",
+    "canvas-photo-filter", "canvas-text-size", "overlay-size", "overlay-angle", "overlay-frame",
+    "overlay-border", "overlay-color", "inline-card-text"]) {
+    $(id).addEventListener("input", markCardChanged);
+  }
+  for (const id of ["remove-photo", "tile-earlier", "tile-later", "fit-fit", "fit-fill", "canvas-zoom-out",
+    "canvas-zoom-in", "canvas-rotate-left", "canvas-rotate-right", "overlay-forward", "overlay-backward", "overlay-remove"]) {
+    $(id).addEventListener("click", markCardChanged);
+  }
+}
+
+"use strict";
+
+const MAX_TILE_VIDEO_BYTES = 16 * 1024 * 1024;
+let videoEditingTile = null;
+let videoDraftFile = null;
+
+function videoMessage(text) {
+  const error = $("tile-video-error");
+  error.textContent = text;
+  error.hidden = !text;
+}
+
+function videoFileMime(file) {
+  if (/\.webm$/i.test(file.name)) return "video/webm";
+  if (/\.(mp4|m4v)$/i.test(file.name)) return "video/mp4";
+  return "";
+}
+
+function stageTileVideoFile(file) {
+  if (!videoEditingTile || !$("tile-video-dialog").open) return;
+  const mime = videoFileMime(file);
+  if (!mime || !file.size || file.size > MAX_TILE_VIDEO_BYTES) {
+    videoMessage("Choose an MP4 or WebM video up to 16 MB.");
+    return;
+  }
+  videoDraftFile = { file, mime };
+  $("tile-video-url").value = "";
+  $("tile-video-file").textContent = file.name;
+  videoMessage("");
+}
+
+function openTileVideoDialog() {
+  const panel = PANELS[active];
+  const tile = panel && photoToAdjust(panel);
+  if (!isEditingCollage() || !tile) return;
+  videoEditingTile = tile;
+  videoDraftFile = tile.video?.file ? { file: tile.video.file, mime: tile.video.mime } : null;
+  $("tile-video-url").value = tile.video?.url || "";
+  $("tile-video-file").textContent = videoDraftFile?.file.name || "";
+  $("remove-tile-video").hidden = !tile.video;
+  videoMessage("");
+  $("tile-video-dialog").showModal();
+}
+
+function updateTileVideo(video) {
+  if (!videoEditingTile) return;
+  videoEditingTile.video = video;
+  markCardChanged();
+  syncCanvasValues();
+  $("tile-video-dialog").close();
+}
+
+function connectTileVideos() {
+  $("canvas-video").addEventListener("click", openTileVideoDialog);
+  $("pick-tile-video").addEventListener("click", () => choosePhotos("video"));
+  $("cancel-tile-video").addEventListener("click", () => $("tile-video-dialog").close());
+  $("remove-tile-video").addEventListener("click", () => updateTileVideo(null));
+  $("tile-video-dialog").addEventListener("close", () => {
+    videoEditingTile = null;
+    videoDraftFile = null;
+  });
+  $("tile-video-url").addEventListener("input", () => {
+    if (!$("tile-video-url").value.trim()) return;
+    videoDraftFile = null;
+    $("tile-video-file").textContent = "";
+    videoMessage("");
+  });
+  $("tile-video-form").addEventListener("submit", event => {
+    event.preventDefault();
+    let url = $("tile-video-url").value.trim();
+    if (!url && !videoDraftFile) {
+      videoMessage("Enter a video URL or choose a video file.");
+      return;
+    }
+    if (url) {
+      try {
+        const parsed = new URL(url);
+        if (parsed.protocol !== "https:" || parsed.username || parsed.password) throw new Error();
+        url = parsed.href;
+      } catch {
+        videoMessage("Enter a full HTTPS video URL.");
+        return;
+      }
+    }
+    const id = videoEditingTile.video?.id ?? Array.from(crypto.getRandomValues(new Uint8Array(16)), byte =>
+      byte.toString(16).padStart(2, "0")).join("");
+    updateTileVideo({ id, ...(url ? { url } : videoDraftFile) });
+  });
+}
+
+function captureCardVideos() {
+  const { width, height } = dimension();
+  const hotspots = { front: [], left: [], right: [], back: [] };
+  const clips = new Map();
+  for (const [id, panel] of Object.entries(PANELS)) {
+    const settings = photoSettings(panel);
+    if (settings.plugin !== "collage") continue;
+    const shared = isCenterfoldPanel(panel);
+    const offset = shared && id === "right" ? width : 0;
+    const frames = shared ? centerfoldPhotoFrames(settings, width, height) : photoFrames(settings, width, height);
+    settings.tiles.forEach((tile, index) => {
+      if (!tile.video) return;
+      const frame = frames[index];
+      const x = Math.max(0, frame.x - offset);
+      const right = Math.min(width, frame.x + frame.width - offset);
+      if (right <= x) return;
+      clips.set(tile.video.id, tile.video);
+      hotspots[id].push({ clip: tile.video.id, x: x / width, y: frame.y / height,
+        w: (right - x) / width, h: frame.height / height });
+    });
+  }
+  return { hotspots, clips: [...clips.values()] };
+}
+
+"use strict";
+
+const $ = id => document.getElementById(id);
+const icons = {
+  brand: '<path d="M3 6h9a3 3 0 0 1 3 3v10H6a3 3 0 0 1-3-3V6Z"/><path d="M15 9a3 3 0 0 1 3-3h3v10a3 3 0 0 1-3 3h-3"/>',
+  edit: '<path d="m5 16-1 4 4-1L19 8a2.1 2.1 0 0 0-3-3Zm9-9 3 3"/>',
+  download: '<path d="M12 4v12m-4-4 4 4 4-4M4 16v4h16v-4"/>',
+  image: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 16 5-5 4 4 3-3 6 6"/><circle cx="16" cy="8.5" r="1"/>',
+  upload: '<path d="M12 16V4m-4 4 4-4 4 4M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/>',
+  folder: '<path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6Z"/>',
+  plugins: '<path d="M8 3v5m8-5v5M6 8h12v3a6 6 0 0 1-6 6m0 0a6 6 0 0 1-6-6V8m6 9v4"/>',
+  trash: '<path d="M4 6h16M9 6V4h6v2M6 6l1 14h10l1-14M10 10v6m4-6v6"/>',
+  text: '<path d="M4 8V5h16v3m-8-3v14m-4 0h8"/>',
+  stamp: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8m-8 4h8m-8 4h5"/>',
+  qr: '<path d="M4 4h6v6H4zm10 0h6v6h-6zM4 14h6v6H4zm10 0v3h3v3h3v-6m-6 6h.01"/>',
+  cube: '<path d="M12 3 21 8v8l-9 5-9-5V8l9-5Zm0 9 9-4m-9 4-9-4m9 4v9"/>',
+  sheets: '<rect x="6" y="5" width="15" height="15" rx="2"/><path d="M3 16V5a2 2 0 0 1 2-2h11m-2 2v15"/>',
+  orbit: '<ellipse cx="12" cy="12" rx="9" ry="5"/><path d="M8 5a8 8 0 0 1 4-1c4 0 6 3.5 6 8s-2 8-6 8a5 5 0 0 1-3-1"/>',
+  reset: '<path d="M4 10a8 8 0 1 1 2 8M4 4v6h6"/>',
+  close: '<path d="m6 6 12 12M18 6 6 18"/>'
+};
+for (const item of document.querySelectorAll("[data-icon]")) {
+  item.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + icons[item.dataset.icon] + '</svg>';
+}
+
+const PAGE_WIDTH = 1100;
+const PAGE_HEIGHT = 850;
+const PRINT_DPI = 300;
+const INK = "#492834";
+const MUTED = "#765762";
+const SERIF = 'Georgia, "Times New Roman", serif';
+const SANS = '"Segoe UI", Arial, sans-serif';
+const MAX_COLLAGE_PHOTOS = 9;
+const MAX_OVERLAYS = 12;
+const LIBRARY_PAGE_SIZE = 48;
+const FILTERS = {
+  original: { label: "Original" },
+  mono: { label: "Black & white", matrix: [.299,.587,.114, .299,.587,.114, .299,.587,.114] },
+  sepia: { label: "Sepia", matrix: [.393,.769,.189, .349,.686,.168, .272,.534,.131] },
+  warm: { label: "Warm", matrix: [1.07,.025,0, 0,1,.01, 0,.005,.85] },
+  cool: { label: "Cool", matrix: [.87,0,0, 0,1,.015, 0,.02,1.08] }
+};
+const processedPhotos = new WeakMap();
+const PANEL_NAMES = { front: "Front", left: "Inside left", right: "Inside right", back: "Back" };
+const SHEETS = { outside: ["back", "front"], inside: ["left", "right"] };
+const FACES = Object.fromEntries(Object.keys(PANEL_NAMES).map(panel => [panel, $("face-" + panel)]));
+const newPanel = () => ({
+  image: null, fileName: "", revision: 0, zoom: 100, fit: "fill", x: 0, y: 0,
+  text: "", size: "24", align: "center", color: "#4b2933", position: "middle", backdrop: true, textX: 0, textY: 0,
+  plugin: "single", filter: "original", tiles: [], tileIndex: 0, layout: "grid", gap: 6
+});
+const PANELS = Object.fromEntries(["front", "left", "right"].map(panel => [panel, newPanel()]));
+const newCenterfold = () => ({
+  mode: null, image: null, fileName: "", revision: 0, zoom: 100, fit: "fill", x: 0, y: 0,
+  plugin: "single", filter: "original", edges: "bleed", border: 25, overlays: [],
+  collage: { plugin: "collage", tiles: [], tileIndex: 0, layout: "grid", gap: 6, revision: 0 }
+});
+const centerfold = newCenterfold();
+
+let size = "5x7";
+let active = "front";
+let previewMode = "3d";
+let cardView = "front";
+let yaw = -14;
+let pitch = 9;
+let qr = null;
+let qrError = "";
+let pointer = null;
+let localPickerRequest;
+let editorImageAvailable = false;
+let nextImageRequest = 0;
+let photoRequest = null;
+let pendingFrame = 0;
+let noticeTimer = 0;
+let photoLibrary = null;
+let libraryThumbs = [];
+let collageReturnMode = null;
+let overlayReturnMode = null;
+let overlayIndex = -1;
+let loadingOverlays = false;
+let editTarget = "photo";
+let inlineTextPanel = null;
+
+const clamp = (number, min, max) => Math.min(max, Math.max(min, number));
+const dimension = () => size === "5x7" ? { width: 500, height: 700 } : { width: 400, height: 600 };
+const isBackFacing = () => Math.cos(yaw * Math.PI / 180) < 0;
+const shownPanels = () => cardView === "open" ? ["left", "right"] : [cardView];
+const isCenterfoldPanel = panel => Boolean(centerfold.mode) && (panel === PANELS.left || panel === PANELS.right);
+const photoLayout = panel => isCenterfoldPanel(panel) ? centerfold.mode : panel.plugin;
+const photoSettings = panel => isCenterfoldPanel(panel) ? (centerfold.mode === "centerfold-multi" ? centerfold.collage : centerfold) : panel;
+const isCollageLayout = layout => layout === "collage" || layout === "centerfold-multi";
+const photoToAdjust = panel => {
+  const settings = photoSettings(panel);
+  return settings.plugin === "collage" ? settings.tiles[settings.tileIndex] : settings;
+};
+const panelHasPhoto = panel => Boolean(photoToAdjust(panel)?.image);
+const canEditCollage = id => PANELS[id] && photoSettings(PANELS[id]).tiles?.length > 0 && isCollageLayout(photoLayout(PANELS[id]));
+const editableCollages = () => shownPanels().filter(canEditCollage);
+const isEditingCollage = () => collageReturnMode !== null;
+const isEditingOverlays = () => overlayReturnMode !== null;
+const canEditOverlays = () => cardView === "open" && Boolean(centerfold.mode);
+
+for (const [key, preset] of Object.entries(FILTERS)) {
+  $("panel-filter").add(new Option(preset.label, key));
+  $("photo-filter").add(new Option(preset.label, key));
+  $("canvas-photo-filter").add(new Option(preset.label, key));
+}
+$("photo-filter").add(new Option("Use panel filter", "inherit"), 0);
+$("canvas-photo-filter").add(new Option("Use panel filter", "inherit"), 0);
+
+function flash(message) {
+  const status = $("status");
+  clearTimeout(noticeTimer);
+  status.textContent = message;
+  status.hidden = false;
+  noticeTimer = setTimeout(() => { status.hidden = true; }, 4000);
+}
+
+function fitPhoto(panel, width, height) {
+  const { image, fit, zoom, x, y, angle = 0 } = panel;
+  const radians = angle * Math.PI / 180;
+  const cosine = Math.cos(radians);
+  const sine = Math.sin(radians);
+  const ac = Math.abs(cosine);
+  const as = Math.abs(sine);
+  const across = ac * width + as * height;
+  const down = as * width + ac * height;
+  const factor = (fit === "fill" ? Math.max(across / image.width, down / image.height) :
+    Math.min(width / (ac * image.width + as * image.height), height / (as * image.width + ac * image.height))) * zoom / 100;
+  const scaledWidth = image.width * factor;
+  const scaledHeight = image.height * factor;
+  let rangeX = Math.abs(width - (ac * scaledWidth + as * scaledHeight)) / 2;
+  let rangeY = Math.abs(height - (as * scaledWidth + ac * scaledHeight)) / 2;
+  let moveX = rangeX * x / 100;
+  let moveY = rangeY * y / 100;
+  if (fit === "fill") {
+    const spaceX = Math.max(0, (scaledWidth - across) / 2);
+    const spaceY = Math.max(0, (scaledHeight - down) / 2);
+    rangeX = ac * spaceX + as * spaceY;
+    rangeY = as * spaceX + ac * spaceY;
+    moveX = rangeX * x / 100;
+    moveY = rangeY * y / 100;
+    // Constrain the pan in the photo's rotated axes so Fill covers every tile corner.
+    const projectionX = clamp(cosine * moveX + sine * moveY, -spaceX, spaceX);
+    const projectionY = clamp(-sine * moveX + cosine * moveY, -spaceY, spaceY);
+    moveX = cosine * projectionX - sine * projectionY;
+    moveY = sine * projectionX + cosine * projectionY;
+  }
+  return {
+    centerX: width / 2 + moveX, centerY: height / 2 + moveY,
+    width: scaledWidth, height: scaledHeight, radians, rangeX, rangeY
+  };
+}
+
+function gridFrames(count, width, height, gap, top = 0) {
+  const columns = count <= 2 ? (count === 2 && width > height ? 2 : 1) : count <= 6 ? 2 : 3;
+  const rows = Math.ceil(count / columns);
+  const rowHeight = (height - gap * (rows - 1)) / rows;
+  return Array.from({ length: count }, (_, index) => {
+    const row = Math.floor(index / columns);
+    const cells = Math.min(columns, count - row * columns);
+    const cellWidth = (width - gap * (cells - 1)) / cells;
+    return { x: (index % columns) * (cellWidth + gap), y: top + row * (rowHeight + gap), width: cellWidth, height: rowHeight };
+  });
+}
+
+function photoFrames(panel, width, height) {
+  if (panel.plugin === "single") return [{ x: 0, y: 0, width, height }];
+  const count = panel.tiles.length;
+  if (!count) return [];
+  if (panel.layout === "grid" || count === 1) return gridFrames(count, width, height, panel.gap);
+  const featureHeight = Math.round(height * .46);
+  const remainingTop = featureHeight + panel.gap;
+  return [
+    { x: 0, y: 0, width, height: featureHeight },
+    ...gridFrames(count - 1, width, height - remainingTop, panel.gap, remainingTop)
+  ];
+}
+
+function centerfoldFrame(width, height) {
+  const inset = centerfold.edges === "border" ? centerfold.border : 0;
+  return { x: inset, y: inset, width: 2 * (width - inset), height: height - 2 * inset };
+}
+
+function centerfoldPhotoFrames(settings, width, height) {
+  const spread = centerfoldFrame(width, height);
+  return photoFrames(settings, spread.width, spread.height).map(frame => ({
+    ...frame, x: frame.x + spread.x, y: frame.y + spread.y
+  }));
+}
+
+function filteredPhoto(image, filter) {
+  const matrix = FILTERS[filter]?.matrix;
+  if (!matrix) return image;
+  const previous = processedPhotos.get(image);
+  if (previous?.filter === filter) return previous.bitmap;
+  const bitmap = document.createElement("canvas");
+  bitmap.width = image.width;
+  bitmap.height = image.height;
+  const context = bitmap.getContext("2d", { willReadFrequently: true });
+  context.drawImage(image, 0, 0);
+  const pixels = context.getImageData(0, 0, bitmap.width, bitmap.height);
+  const values = pixels.data;
+  for (let index = 0; index < values.length; index += 4) {
+    const r = values[index];
+    const g = values[index + 1];
+    const b = values[index + 2];
+    values[index] = matrix[0] * r + matrix[1] * g + matrix[2] * b;
+    values[index + 1] = matrix[3] * r + matrix[4] * g + matrix[5] * b;
+    values[index + 2] = matrix[6] * r + matrix[7] * g + matrix[8] * b;
+  }
+  context.putImageData(pixels, 0, 0);
+  processedPhotos.set(image, { filter, bitmap });
+  return bitmap;
+}
+
+function drawFramedPhoto(context, photo, frame, filter) {
+  const fitted = fitPhoto(photo, frame.width, frame.height);
+  context.save();
+  context.beginPath();
+  context.rect(frame.x, frame.y, frame.width, frame.height);
+  context.clip();
+  context.translate(frame.x + fitted.centerX, frame.y + fitted.centerY);
+  context.rotate(fitted.radians);
+  context.globalAlpha *= (photo.opacity ?? 100) / 100;
+  context.drawImage(filteredPhoto(photo.image, filter), -fitted.width / 2, -fitted.height / 2, fitted.width, fitted.height);
+  context.restore();
+}
+
+function fillRect(context, x, y, width, height, fill) {
+  context.fillStyle = fill;
+  context.fillRect(x, y, width, height);
+}
+
+function textLine(context, copy, x, y) {
+  context.fillText(copy, x, y);
+}
+
+function wrap(context, value, width) {
+  const result = [];
+  for (const paragraph of value.replace(/\r\n?/g, "\n").split("\n")) {
+    if (!paragraph.trim()) {
+      result.push("");
+      continue;
+    }
+    let line = "";
+    for (const word of paragraph.trim().split(/\s+/u)) {
+      const combined = line ? line + " " + word : word;
+      if (context.measureText(combined).width <= width) {
+        line = combined;
+        continue;
+      }
+      if (line) result.push(line);
+      line = "";
+      if (context.measureText(word).width <= width) {
+        line = word;
+        continue;
+      }
+      for (const char of word) {
+        if (line && context.measureText(line + char).width > width) {
+          result.push(line);
+          line = "";
+        }
+        line += char;
+      }
+    }
+    result.push(line);
+  }
+  return result;
+}
+
+function layoutBlock(context, text, width, height, font, start, minimum, weight = "") {
+  const copy = text.trim();
+  if (!copy) return { lines: [], size: start, lineHeight: start * 1.24, height: 0, width: 0, fits: true };
+  let lines;
+  let fontSize;
+  let lineHeight;
+  for (fontSize = Math.ceil(start); fontSize >= minimum; fontSize -= 1) {
+    context.font = weight + fontSize + "px " + font;
+    lines = wrap(context, copy, width);
+    lineHeight = fontSize * 1.24;
+    if (lines.length * lineHeight <= height) break;
+  }
+  const fits = lines.length * lineHeight <= height;
+  if (!fits) {
+    fontSize = minimum;
+    lines = lines.slice(0, Math.max(0, Math.floor(height / lineHeight)));
+    if (lines.length) {
+      let last = lines.at(-1).trimEnd();
+      while (last && context.measureText(last + "…").width > width) last = last.slice(0, -1);
+      lines[lines.length - 1] = last + "…";
+    }
+  }
+  return {
+    lines, size: fontSize, height: lines.length * lineHeight, lineHeight, fits,
+    width: lines.reduce((maximum, line) => Math.max(maximum, context.measureText(line).width), 0)
+  };
+}
+
+function drawBlock(context, layout, x, y, color, family, align = "left", weight = "") {
+  context.font = weight + layout.size + "px " + family;
+  context.textAlign = align;
+  context.textBaseline = "top";
+  context.fillStyle = color;
+  layout.lines.forEach((line, index) => textLine(context, line, x, y + index * layout.lineHeight));
+}
+
+function placeholderFront(context, width, height, collage) {
+  const gradient = context.createLinearGradient(0, 0, width, height);
+  gradient.addColorStop(0, "#a25565");
+  gradient.addColorStop(1, "#6e314b");
+  fillRect(context, 0, 0, width, height, gradient);
+  const margin = width * .072;
+  context.strokeStyle = "#ecd4bca6";
+  context.lineWidth = 1;
+  context.strokeRect(margin, margin, width - 2 * margin, height - 2 * margin);
+  context.strokeRect(margin + 7, margin + 7, width - 2 * margin - 14, height - 2 * margin - 14);
+  const center = width / 2;
+  const top = height / 2 - 55;
+  context.beginPath();
+  context.roundRect(center - 26, top, 52, 40, 6);
+  context.moveTo(center - 25, top + 31);
+  context.lineTo(center - 9, top + 17);
+  context.lineTo(center + 5, top + 31);
+  context.lineTo(center + 12, top + 25);
+  context.lineTo(center + 25, top + 37);
+  context.stroke();
+  context.beginPath();
+  context.arc(center + 13, top + 12, 3, 0, 2 * Math.PI);
+  context.stroke();
+  const title = layoutBlock(context, collage ? "Your collage" : "Your photo", width * .76, 64, SERIF, width / 12, 20);
+  drawBlock(context, title, center, top + 58, "#fff3e8", SERIF, "center");
+}
+
+function textIsLight(hex) {
+  const components = [1, 3, 5].map(index => parseInt(hex.slice(index, index + 2), 16));
+  return (components[0] * 299 + components[1] * 587 + components[2] * 114) / 1000 > 155;
+}
+
+function textPlacement(context, panel, width, height, copy = panel.text) {
+  const marginX = width * .105;
+  const marginY = height * .105;
+  const inset = panelHasPhoto(panel) && panel.backdrop ? 13 : 0;
+  const block = layoutBlock(context, copy, width - 2 * (marginX + inset), height - 2 * (marginY + inset), SERIF, Number(panel.size) * 100 / 72, 12);
+  const alignOffset = { left: 0, center: block.width / 2, right: block.width }[panel.align];
+  const defaultX = { left: marginX + inset, center: width / 2, right: width - marginX - inset }[panel.align];
+  const defaultY = { top: marginY + inset, middle: (height - block.height) / 2, bottom: height - marginY - block.height - inset }[panel.position];
+  const boxWidth = block.width + 2 * inset;
+  const boxHeight = block.height + 2 * inset;
+  const originX = defaultX - alignOffset - inset;
+  const originY = defaultY - inset;
+  const x = clamp(originX + panel.textX * width, 8, width - boxWidth - 8);
+  const y = clamp(originY + panel.textY * height, 8, height - boxHeight - 8);
+  return {
+    x, y, width: boxWidth, height: boxHeight, inset, textX: x + alignOffset + inset, textY: y + inset,
+    offsetX: (x - originX) / width, offsetY: (y - originY) / height, block
+  };
+}
+
+function photoPanel(context, panelId, width, height, preview) {
+  const panel = PANELS[panelId];
+  const hasPhoto = panelHasPhoto(panel);
+  const shared = isCenterfoldPanel(panel);
+  if (shared) {
+    if (centerfold.edges === "border") fillRect(context, 0, 0, width, height, "#fff");
+    const settings = photoSettings(panel);
+    context.save();
+    if (panelId === "right") context.translate(-width, 0);
+    const photos = settings.plugin === "collage" ? settings.tiles : hasPhoto ? [centerfold] : [];
+    const frames = centerfoldPhotoFrames(settings, width, height);
+    photos.forEach((photo, index) => {
+      const filter = settings === centerfold || photo.filter === "inherit" ? centerfold.filter : photo.filter;
+      drawFramedPhoto(context, photo, frames[index], filter);
+    });
+    centerfold.overlays.forEach(overlay => drawOverlay(context, overlay, width * 2, height));
+    context.restore();
+  } else if (hasPhoto) {
+    const frames = photoFrames(panel, width, height);
+    const photos = panel.plugin === "collage" ? panel.tiles : [panel];
+    photos.forEach((photo, index) => {
+      const filter = panel.plugin === "single" || photo.filter === "inherit" ? panel.filter : photo.filter;
+      drawFramedPhoto(context, photo, frames[index], filter);
+    });
+  } else if (panelId === "front" && preview && !panel.text.trim()) {
+    placeholderFront(context, width, height, panel.plugin === "collage");
+  } else if (panelId !== "front" && preview && !panel.text.trim()) {
+    const title = layoutBlock(context, "Your message", width * .76, 60, SERIF, 30, 20);
+    drawBlock(context, title, width / 2, height / 2 - title.height / 2, "#9c7d80", SERIF, "center");
+  }
+  if (!panel.text.trim()) return true;
+  const place = textPlacement(context, panel, width, height);
+  if (place.inset) {
+    context.fillStyle = textIsLight(panel.color) ? "#241a21b8" : "#fffaf1e0";
+    context.beginPath();
+    context.roundRect(place.x, place.y, place.width, place.height, 8);
+    context.fill();
+  }
+  drawBlock(context, place.block, place.textX, place.textY, panel.color, SERIF, panel.align);
+  return place.block.fits;
+}
+
+function drawQr(context, matrix, centerX, y, width) {
+  const count = matrix.length;
+  const pixelScale = context.getTransform().a;
+  const unit = Math.floor(width * pixelScale / (count + 8)) / pixelScale;
+  const quietSize = unit * (count + 8);
+  const left = Math.round((centerX - quietSize / 2) * pixelScale) / pixelScale;
+  const top = Math.round(y * pixelScale) / pixelScale;
+  fillRect(context, left, top, quietSize, quietSize, "#fff");
+  context.fillStyle = "#140f13";
+  matrix.forEach((row, rowNumber) => row.forEach((dark, column) => {
+    if (dark) context.fillRect(left + (column + 4) * unit, top + (rowNumber + 4) * unit, unit, unit);
+  }));
+}
+
+function backPanel(context, width, height, preview) {
+  const business = $("business").value.trim();
+  const website = $("website").value.trim();
+  const about = $("about").value.trim();
+  const showExample = preview && !business && !website && !about && !qr;
+  if (!business && !website && !about && !qr && !showExample) return true;
+
+  const margin = width * .10;
+  const centerX = width / 2;
+  const contentWidth = width - 2 * margin;
+  const guideY = height * .115;
+  fillRect(context, centerX - 19.5, guideY, 39, 2, "#a3596d");
+  let y = guideY + 21;
+  const name = layoutBlock(context, business || (showExample ? "Business name" : ""), contentWidth, 76, SERIF, 37, 16, "bold ");
+  drawBlock(context, name, centerX, y, INK, SERIF, "center", "bold ");
+  y += name.height + (name.lines.length ? 7 : 0);
+  const site = layoutBlock(context, website || (showExample ? "yourwebsite.com" : ""), contentWidth, 55, SANS, 16, 12);
+  drawBlock(context, site, centerX, y, MUTED, SANS, "center");
+  y += site.height;
+
+  const qrSize = 150;
+  const label = layoutBlock(context, "Scan to view the gallery", contentWidth, 40, SANS, 16, 12, "bold ");
+  const qrY = height - margin - qrSize - 8 - label.height;
+  const copyEnd = qr ? qrY - 17 : height - margin;
+  const cardDescription = about || (showExample ? "Space for the story behind your card." : "");
+  let descriptionFits = true;
+  if (cardDescription) {
+    y += 27;
+    const heading = layoutBlock(context, "About this card", contentWidth, 26, SANS, 15, 13, "bold ");
+    drawBlock(context, heading, centerX, y, INK, SANS, "center", "bold ");
+    y += heading.height + 7;
+    const description = layoutBlock(context, cardDescription, contentWidth, Math.max(0, copyEnd - y), SANS, 18, 12);
+    drawBlock(context, description, centerX, y, MUTED, SANS, "center");
+    descriptionFits = description.fits;
+  }
+
+  if (qr) {
+    drawQr(context, qr, centerX, qrY, qrSize);
+    drawBlock(context, label, centerX, qrY + qrSize + 8, INK, SANS, "center", "bold ");
+  }
+  return name.fits && site.fits && descriptionFits;
+}
+
+function drawPanel(context, panelId, x, y, width, height, preview = false) {
+  context.save();
+  context.translate(x, y);
+  context.beginPath();
+  context.rect(0, 0, width, height);
+  context.clip();
+  fillRect(context, 0, 0, width, height, "#fffdf9");
+  const fits = panelId === "back" ? backPanel(context, width, height, preview) : photoPanel(context, panelId, width, height, preview);
+  context.restore();
+  return fits;
+}
+
+function trimMarks(context, x, y, width, height) {
+  context.beginPath();
+  for (const [cornerX, directionX] of [[x, -1], [x + width, 1]]) {
+    for (const [cornerY, directionY] of [[y, -1], [y + height, 1]]) {
+      context.moveTo(cornerX + directionX * 5, cornerY);
+      context.lineTo(cornerX + directionX * 19, cornerY);
+      context.moveTo(cornerX, cornerY + directionY * 5);
+      context.lineTo(cornerX, cornerY + directionY * 19);
+    }
+  }
+  context.strokeStyle = "#41383a";
+  context.lineWidth = .72;
+  context.stroke();
+  context.save();
+  context.setLineDash([2.4, 2]);
+  context.beginPath();
+  context.moveTo(x + width / 2, y - 20);
+  context.lineTo(x + width / 2, y - 4);
+  context.moveTo(x + width / 2, y + height + 4);
+  context.lineTo(x + width / 2, y + height + 20);
+  context.stroke();
+  context.restore();
+}
+
+function sheetGeometry() {
+  const { width, height } = dimension();
+  return { width, height, x: (PAGE_WIDTH - 2 * width) / 2, y: (PAGE_HEIGHT - height) / 2 };
+}
+
+function drawSheet(canvas, side, dpi) {
+  const factor = dpi / 100;
+  canvas.width = Math.round(PAGE_WIDTH * factor);
+  canvas.height = Math.round(PAGE_HEIGHT * factor);
+  const context = canvas.getContext("2d");
+  context.scale(factor, factor);
+  fillRect(context, 0, 0, PAGE_WIDTH, PAGE_HEIGHT, "#fff");
+  const { width, height, x, y } = sheetGeometry();
+  SHEETS[side].forEach((panel, index) => {
+    const panelX = x + index * width;
+    const fits = drawPanel(context, panel, panelX, y, width, height);
+    if (!fits) throw new Error("Shorten the text on the " + PANEL_NAMES[panel].toLowerCase() + " panel before printing.");
+  });
+  trimMarks(context, x, y, 2 * width, height);
+}
+
+function textCorners(box) {
+  return [-1, 1].flatMap(x => [-1, 1].map(y => ({
+    x: box.x + (x > 0 ? box.width : 0), y: box.y + (y > 0 ? box.height : 0), signX: x, signY: y
+  })));
+}
+
+function canvasUnit() {
+  const canvas = $("flat-preview");
+  return canvas.width / (canvas.getBoundingClientRect().width || canvas.width);
+}
+
+function drawSelection(context, width, height) {
+  const panel = PANELS[active];
+  const settings = photoSettings(panel);
+  const shared = isCenterfoldPanel(panel);
+  const offset = editTarget === "photo" && shared ? 0 : shownPanels().indexOf(active) * width;
+  const unit = canvasUnit();
+  const frames = shared ? centerfoldPhotoFrames(settings, width, height) : photoFrames(settings, width, height);
+  const box = editTarget === "photo" ? frames[settings.tileIndex] :
+    panel.text.trim() ? textPlacement(context, panel, width, height) : null;
+  if (!box) return;
+  context.save();
+  context.translate(offset, 0);
+  const pad = editTarget === "photo" ? 2 * unit : 0;
+  context.strokeStyle = "#fff";
+  context.lineWidth = 4 * unit;
+  context.strokeRect(box.x + pad, box.y + pad, box.width - 2 * pad, box.height - 2 * pad);
+  context.strokeStyle = "#78364a";
+  context.lineWidth = 2 * unit;
+  context.strokeRect(box.x + pad, box.y + pad, box.width - 2 * pad, box.height - 2 * pad);
+  if (editTarget === "text" && !inlineTextPanel) {
+    for (const corner of textCorners(box)) {
+      fillRect(context, corner.x - 4 * unit, corner.y - 4 * unit, 8 * unit, 8 * unit, "#fff");
+      context.strokeRect(corner.x - 4 * unit, corner.y - 4 * unit, 8 * unit, 8 * unit);
+    }
+  }
+  context.restore();
+}
+
+function paint() {
+  pendingFrame = 0;
+  const { width, height } = dimension();
+  if (previewMode === "flat") {
+    const panels = shownPanels();
+    const canvas = $("flat-preview");
+    canvas.width = width * panels.length;
+    canvas.height = height;
+    const context = canvas.getContext("2d");
+    panels.forEach((panel, index) => drawPanel(context, panel, index * width, 0, width, height, true));
+    if (isEditingCollage()) drawSelection(context, width, height);
+    if (isEditingOverlays()) drawOverlaySelection(context, width * 2, height);
+    positionInlineText();
+    return;
+  }
+  for (const [id, canvas] of Object.entries(FACES)) {
+    canvas.width = width;
+    canvas.height = height;
+    drawPanel(canvas.getContext("2d"), id, 0, 0, width, height, true);
+  }
+}
+
+function schedulePaint() {
+  if (!pendingFrame) pendingFrame = requestAnimationFrame(paint);
+}
+
+function syncPhotoControls() {
+  const panel = PANELS[active];
+  if (!panel) return;
+  const photo = photoToAdjust(panel);
+  const pending = Boolean(photoRequest);
+  const shared = isCenterfoldPanel(panel);
+  const settings = photoSettings(panel);
+  const upload = shared ? centerfold : panel;
+  $("photo-options").hidden = !photo?.image;
+  $("backdrop-field").hidden = !panelHasPhoto(panel);
+  $("photo-fit").hidden = shared;
+  $("photo-button-label").textContent = upload.image ? "Replace photo" : "Choose photo";
+  $("photo-file-name").textContent = upload.fileName || "JPG, PNG, WebP";
+  $("photo-file-name").title = upload.fileName;
+  $("use-editor-image").hidden = !editorImageAvailable;
+  $("add-editor-to-collage").hidden = !editorImageAvailable;
+  $("use-editor-image").disabled = pending;
+  $("add-photo").disabled = pending;
+  const full = settings.tiles?.length >= MAX_COLLAGE_PHOTOS;
+  $("choose-folder").disabled = pending || full;
+  $("choose-photos").disabled = pending || full;
+  $("add-editor-to-collage").disabled = pending || full;
+  if (photo?.image) {
+    const { width, height } = dimension();
+    const frames = shared ? centerfoldPhotoFrames(settings, width, height) : photoFrames(settings, width, height);
+    const frame = frames[settings.tileIndex ?? 0];
+    const fit = fitPhoto(photo, frame.width, frame.height);
+    $("fit-fill").setAttribute("aria-pressed", String(photo.fit === "fill"));
+    $("fit-fit").setAttribute("aria-pressed", String(photo.fit === "fit"));
+    $("photo-zoom-value").textContent = photo.zoom + "%";
+    $("photo-zoom").value = photo.zoom;
+    $("photo-x").value = photo.x;
+    $("photo-y").value = photo.y;
+    $("photo-x").disabled = fit.rangeX < .01;
+    $("photo-y").disabled = fit.rangeY < .01;
+  }
+  syncCanvasValues();
+  syncOverlayControls();
+}
+
+function syncCanvasValues() {
+  if (!isEditingCollage() || !canEditCollage(active)) return;
+  const panel = PANELS[active];
+  const settings = photoSettings(panel);
+  const photo = settings.tiles[settings.tileIndex];
+  $("canvas-tile").value = (isCenterfoldPanel(panel) ? "spread" : active) + ":" + settings.tileIndex;
+  $("canvas-zoom").textContent = photo.zoom + "%";
+  $("canvas-zoom-out").disabled = photo.zoom <= 100;
+  $("canvas-zoom-in").disabled = photo.zoom >= 300;
+  $("canvas-angle").value = photo.angle ?? 0;
+  $("canvas-opacity").value = photo.opacity ?? 100;
+  $("canvas-video").textContent = photo.video ? "Edit video" : "Add video";
+  $("canvas-photo-filter").value = photo.filter || "inherit";
+  $("canvas-text-size").value = panel.size;
+  $("canvas-type-text").textContent = panel.text.trim() ? "Edit text" : "Add text";
+}
+
+function syncCanvasMode() {
+  const available = editableCollages().length > 0;
+  const editing = isEditingCollage();
+  const overlays = isEditingOverlays();
+  $("edit-collage").hidden = !available || overlays;
+  $("edit-overlays").hidden = !canEditOverlays() || editing;
+  $("edit-overlays").setAttribute("aria-expanded", String(overlays));
+  $("edit-overlays-label").textContent = overlays ? "Done editing" : "Photo overlays";
+  $("edit-collage-label").textContent = editing ? "Done editing" : "Edit collage";
+  $("edit-collage").setAttribute("aria-expanded", String(editing));
+  $("canvas-tools").hidden = !editing;
+  $("overlay-tools").hidden = !overlays;
+  $("stage").classList.toggle("collage-editing", editing || overlays);
+  $("flat-preview").tabIndex = editing || overlays ? 0 : -1;
+  syncOverlayControls();
+  if (!editing) return;
+  $("canvas-edit-photo").setAttribute("aria-pressed", String(editTarget === "photo"));
+  $("canvas-edit-text").setAttribute("aria-pressed", String(editTarget === "text"));
+  $("canvas-photo-tools").hidden = editTarget !== "photo";
+  $("canvas-text-tools").hidden = editTarget !== "text";
+  const groups = isCenterfoldPanel(PANELS[active]) ? ["spread"] : editableCollages();
+  $("canvas-tile").replaceChildren(...groups.flatMap(id => {
+    const settings = id === "spread" ? centerfold.collage : PANELS[id];
+    return settings.tiles.map((tile, index) =>
+      new Option((id === "spread" ? "Centerfold" : PANEL_NAMES[id]) + " " + (index + 1) + " · " + tile.fileName, id + ":" + index));
+  }));
+  syncCanvasValues();
+}
+
+function syncPlugins() {
+  const panel = PANELS[active];
+  if (!panel) return;
+  const layout = photoLayout(panel);
+  const collage = isCollageLayout(layout);
+  const shared = isCenterfoldPanel(panel);
+  const settings = photoSettings(panel);
+  const inside = SHEETS.inside.includes(active);
+  for (const id of ["centerfold-option", "centerfold-multi-option"]) {
+    $(id).hidden = !inside;
+    $(id).disabled = !inside;
+  }
+  $("panel-plugin").value = layout;
+  $("panel-filter-label").textContent = shared ? "Centerfold photo filter" : "Panel photo filter";
+  $("panel-filter").value = shared ? centerfold.filter : panel.filter;
+  $("centerfold-plugin").hidden = !shared;
+  syncCenterfoldBorder();
+  $("collage-plugin").hidden = !collage;
+  $("collage-photos").hidden = !collage;
+  $("single-upload").hidden = collage;
+  $("photo-title").textContent = shared ? (collage ? "Centerfold photos" : "Centerfold photo") : (collage ? "Collage photos" : "Photo");
+  if (collage) {
+    $("collage-layout").value = settings.layout;
+    $("collage-gap").value = settings.gap;
+    $("collage-gap-value").textContent = settings.gap ? (settings.gap / 100).toFixed(2) + " in" : "None";
+    $("collage-tile").replaceChildren(...settings.tiles.map((tile, index) => new Option((index + 1) + ". " + tile.fileName, index)));
+    $("collage-tile").selectedIndex = settings.tiles.length ? settings.tileIndex : -1;
+    $("tile-field").hidden = !settings.tiles.length;
+    $("tile-order").hidden = settings.tiles.length < 2;
+    $("tile-earlier").disabled = settings.tileIndex === 0;
+    $("tile-later").disabled = settings.tileIndex >= settings.tiles.length - 1;
+    $("photo-filter").disabled = !settings.tiles.length;
+    $("photo-filter").value = settings.tiles[settings.tileIndex]?.filter || "inherit";
+  }
+  syncPhotoControls();
+  syncCanvasMode();
+}
+
+function syncCenterfoldBorder() {
+  $("centerfold-edges").value = centerfold.edges;
+  $("centerfold-width-field").hidden = centerfold.edges !== "border";
+  $("centerfold-width").value = centerfold.border;
+  $("centerfold-width-value").textContent = (centerfold.border / 100).toFixed(2) + " in";
+}
+
+function syncTextSize(panel) {
+  const select = $("text-size");
+  select.querySelector("[data-custom]")?.remove();
+  if (![...select.options].some(option => option.value === panel.size)) {
+    const option = new Option(panel.size, panel.size);
+    option.dataset.custom = "";
+    select.add(option);
+  }
+  select.value = panel.size;
+  syncCanvasValues();
+}
+
+function syncPanelFields() {
+  const panel = PANELS[active];
+  $("photo-editor").hidden = !panel;
+  $("back-editor").hidden = Boolean(panel);
+  if (!panel) return;
+  $("photo-editor").setAttribute("aria-labelledby", "tab-" + active);
+  $("panel-text").placeholder = active === "front" ? "Write a cover greeting" : "Write your inside message";
+  $("panel-text").value = panel.text;
+  syncTextSize(panel);
+  $("text-align").value = panel.align;
+  $("text-color").value = panel.color;
+  $("text-position").value = panel.position;
+  $("text-backdrop").checked = panel.backdrop;
+  syncPlugins();
+}
+
+function setHeading(angle) {
+  const amount = ((angle - yaw + 180) % 360 + 360) % 360 - 180;
+  yaw += amount;
+}
+
+function syncView() {
+  if (isEditingCollage() && !canEditCollage(active)) leaveCollageEdit();
+  if (isEditingOverlays() && !canEditOverlays()) leaveOverlayEdit();
+  const in3d = previewMode === "3d";
+  $("scene").hidden = !in3d;
+  $("flat-view").hidden = in3d;
+  $("view-reset").hidden = !in3d;
+  $("mode-3d").setAttribute("aria-pressed", String(in3d));
+  $("mode-flat").setAttribute("aria-pressed", String(!in3d));
+  for (const name of ["front", "open", "back"]) $("view-" + name).setAttribute("aria-pressed", String(cardView === name));
+  $("orbit").style.setProperty("--yaw", yaw + "deg");
+  $("orbit").style.setProperty("--pitch", pitch + "deg");
+  $("book").classList.toggle("open", cardView === "open");
+  const label = { front: "Front cover", open: "Inside left and right", back: "Back cover" }[cardView];
+  const hasSinglePhoto = shownPanels().some(id => PANELS[id] && !isCollageLayout(photoLayout(PANELS[id])) && panelHasPhoto(PANELS[id]));
+  const hint = isEditingOverlays() ? " · Drag photos and use the handles to resize or rotate" :
+    isEditingCollage() ? " · Select and drag a photo or text" :
+    in3d ? " · Drag to rotate" : hasSinglePhoto ? " · Drag a photo to reposition" : "";
+  $("preview-hint").lastChild.textContent = " " + label + hint;
+  $("flat-preview").setAttribute("aria-label", label + " preview");
+  $("flat-preview").classList.toggle("reposition", hasSinglePhoto || isEditingCollage() || isEditingOverlays());
+  syncCanvasMode();
+}
+
+function setEditorPanel(panel) {
+  if (panel !== active) finishInlineText();
+  active = panel;
+  for (const button of document.querySelectorAll("[data-panel]")) {
+    const selected = button.dataset.panel === panel;
+    button.setAttribute("aria-selected", String(selected));
+    button.tabIndex = selected ? 0 : -1;
+  }
+  syncPanelFields();
+}
+
+function resetView() {
+  pitch = 9;
+  setHeading({ open: -7, back: 166, front: -14 }[cardView]);
+  syncView();
+}
+
+function selectPanel(panel) {
+  const previousView = cardView;
+  cardView = panel === "left" || panel === "right" ? "open" : panel;
+  setEditorPanel(panel);
+  if (cardView !== previousView) resetView();
+  else syncView();
+  schedulePaint();
+}
+
+function chooseCardView(view) {
+  selectPanel(view === "open" ? (SHEETS.inside.includes(active) ? active : "right") : view);
+}
+
+function chooseMode(mode) {
+  if (mode === "3d" && isEditingCollage()) leaveCollageEdit();
+  if (mode === "3d" && isEditingOverlays()) leaveOverlayEdit();
+  previewMode = mode;
+  syncView();
+  schedulePaint();
+}
+
+function leaveCollageEdit() {
+  finishInlineText();
+  previewMode = collageReturnMode;
+  collageReturnMode = null;
+}
+
+function toggleCollageEdit() {
+  if (isEditingCollage()) {
+    leaveCollageEdit();
+  } else {
+    const available = editableCollages();
+    if (!available.length) return;
+    collageReturnMode = previewMode;
+    previewMode = "flat";
+    editTarget = "photo";
+    if (!available.includes(active)) setEditorPanel(available[0]);
+  }
+  syncView();
+  schedulePaint();
+}
+
+function setEditTarget(target) {
+  finishInlineText();
+  editTarget = target;
+  syncCanvasMode();
+  schedulePaint();
+}
+
+function positionInlineText() {
+  if (!inlineTextPanel) return;
+  const canvas = $("flat-preview");
+  const frame = $("flat-view").getBoundingClientRect();
+  const bounds = canvas.getBoundingClientRect();
+  const editor = $("inline-text-edit");
+  const { width, height } = dimension();
+  const left = bounds.left - frame.left + (inlineTextPanel.x + shownPanels().indexOf(active) * width) * bounds.width / canvas.width;
+  const top = bounds.top - frame.top + inlineTextPanel.y * bounds.height / height;
+  editor.style.left = clamp(left - editor.offsetWidth / 2, 8, Math.max(8, frame.width - editor.offsetWidth - 8)) + "px";
+  editor.style.top = clamp(top, 8, Math.max(8, bounds.bottom - frame.top - editor.offsetHeight)) + "px";
+}
+
+function openInlineText() {
+  if (!isEditingCollage() || !canEditCollage(active) || inlineTextPanel) return;
+  setEditTarget("text");
+  const panel = PANELS[active];
+  const { width, height } = dimension();
+  const box = textPlacement($("flat-preview").getContext("2d"), panel, width, height, panel.text.trim() || "Your text");
+  inlineTextPanel = { id: active, original: panel.text, x: box.x + box.width / 2, y: box.y };
+  $("inline-card-text").value = panel.text;
+  $("inline-text-edit").hidden = false;
+  positionInlineText();
+  $("inline-card-text").focus({ preventScroll: true });
+  schedulePaint();
+}
+
+function finishInlineText(cancel = false) {
+  if (!inlineTextPanel) return;
+  const { id, original } = inlineTextPanel;
+  if (cancel) {
+    PANELS[id].text = original;
+    if (active === id) $("panel-text").value = original;
+  }
+  inlineTextPanel = null;
+  $("inline-text-edit").hidden = true;
+  syncCanvasValues();
+  schedulePaint();
+}
+
+function syncOrbitFace() {
+  if (cardView !== "open") {
+    const face = isBackFacing() ? "back" : "front";
+    if (face !== cardView) {
+      cardView = face;
+      setEditorPanel(face);
+    }
+  }
+  syncView();
+}
+
+function fitScene() {
+  const stage = $("stage");
+  const { width, height } = dimension();
+  const available = Math.min((stage.clientWidth - 32) * .48, (stage.clientHeight - 44) * width / height, 330);
+  const cardWidth = Math.max(72, available);
+  const cardHeight = cardWidth * height / width;
+  $("scene").style.setProperty("--card-width", cardWidth + "px");
+  $("scene").style.setProperty("--card-height", cardHeight + "px");
+}
+
+function setSize(value) {
+  if (value !== "5x7" && value !== "4x6") return;
+  size = value;
+  $("preview-dimensions").textContent = (size === "5x7" ? "5 × 7" : "4 × 6") + " in folded";
+  syncPhotoControls();
+  fitScene();
+  schedulePaint();
+}
+
+function flatPoint(event) {
+  const canvas = $("flat-preview");
+  const bounds = canvas.getBoundingClientRect();
+  return { x: (event.clientX - bounds.left) * canvas.width / bounds.width, y: (event.clientY - bounds.top) * canvas.height / bounds.height };
+}
+
+function flatPanelAt(point) {
+  const { width, height } = dimension();
+  const panels = shownPanels();
+  if (point.x < 0 || point.x >= panels.length * width || point.y < 0 || point.y >= height) return null;
+  return panels[Math.floor(point.x / width)];
+}
+
+function startOrbit(event) {
+  if (pointer || event.button !== 0) return;
+  const target = $("scene");
+  pointer = { id: event.pointerId, kind: "orbit", startX: event.clientX, startY: event.clientY, yaw, pitch };
+  target.setPointerCapture(event.pointerId);
+  target.classList.add("dragging");
+}
+
+function matchText(point, panel, width, height, corners) {
+  if (!panel.text.trim()) return null;
+  const box = textPlacement($("flat-preview").getContext("2d"), panel, width, height);
+  const padding = 7 * canvasUnit();
+  const corner = corners ? textCorners(box).find(handle =>
+    Math.abs(point.x - handle.x) <= padding && Math.abs(point.y - handle.y) <= padding
+  ) : null;
+  const inside = point.x >= box.x - padding && point.x <= box.x + box.width + padding &&
+    point.y >= box.y - padding && point.y <= box.y + box.height + padding;
+  return inside || corner ? { box, corner } : null;
+}
+
+function startPlacement(event) {
+  if (pointer || event.button !== 0) return;
+  const point = flatPoint(event);
+  if (isEditingOverlays()) {
+    startOverlayPointer(event, point);
+    return;
+  }
+  const id = flatPanelAt(point);
+  const panel = PANELS[id];
+  if (!panel || !panelHasPhoto(panel)) return;
+  const editing = isEditingCollage();
+  const layout = photoLayout(panel);
+  if (editing ? !canEditCollage(id) : isCollageLayout(layout)) return;
+  const { width, height } = dimension();
+  const localX = point.x % width;
+  if (editing) {
+    const hit = matchText({ x: localX, y: point.y }, panel, width, height, id === active && editTarget === "text");
+    if (hit) {
+      if (id !== active) setEditorPanel(id);
+      setEditTarget("text");
+      event.preventDefault();
+      $("flat-preview").focus({ preventScroll: true });
+      $("flat-preview").setPointerCapture(event.pointerId);
+      pointer = {
+        id: event.pointerId, kind: hit.corner ? "text-resize" : "text-move", panel,
+        start: point, x: hit.box.offsetX, y: hit.box.offsetY, size: Number(panel.size), box: hit.box, corner: hit.corner
+      };
+      return;
+    }
+    setEditTarget("photo");
+  }
+  const shared = isCenterfoldPanel(panel);
+  const settings = photoSettings(panel);
+  const frameX = shared ? point.x : localX;
+  const frames = shared ? centerfoldPhotoFrames(settings, width, height) : photoFrames(settings, width, height);
+  const index = frames.findIndex(frame => frameX >= frame.x && frameX < frame.x + frame.width &&
+    point.y >= frame.y && point.y < frame.y + frame.height);
+  if (index < 0) return;
+  if (isCollageLayout(layout)) settings.tileIndex = index;
+  if (id !== active) setEditorPanel(id);
+  else syncPlugins();
+  const photo = photoToAdjust(panel);
+  const frame = frames[index];
+  const { rangeX, rangeY } = fitPhoto(photo, frame.width, frame.height);
+  event.preventDefault();
+  pointer = {
+    id: event.pointerId, kind: "photo", photo, panelId: id, start: point,
+    x: photo.x, y: photo.y, rangeX, rangeY
+  };
+  if (editing) $("flat-preview").focus({ preventScroll: true });
+  $("flat-preview").setPointerCapture(event.pointerId);
+  schedulePaint();
+}
+
+function moveTextPointer(point) {
+  const { panel, start, x, y, box, corner } = pointer;
+  const { width, height } = dimension();
+  const dx = point.x - start.x;
+  const dy = point.y - start.y;
+  if (pointer.kind === "text-move") {
+    panel.textX = clamp(x + dx / width, -1, 1);
+    panel.textY = clamp(y + dy / height, -1, 1);
+  } else {
+    const change = (dx * corner.signX * box.width + dy * corner.signY * box.height) / (box.width ** 2 + box.height ** 2);
+    panel.size = String(clamp(Math.round(pointer.size * (1 + change)), 8, 96));
+    panel.textX = x;
+    panel.textY = y;
+    const next = textPlacement($("flat-preview").getContext("2d"), panel, width, height);
+    const anchorX = corner.signX < 0 ? box.width - next.width : 0;
+    const anchorY = corner.signY < 0 ? box.height - next.height : 0;
+    panel.textX = clamp(x + (box.x - next.x + anchorX) / width, -1, 1);
+    panel.textY = clamp(y + (box.y - next.y + anchorY) / height, -1, 1);
+    syncTextSize(panel);
+  }
+  schedulePaint();
+}
+
+function movePointer(event) {
+  if (event.pointerId !== pointer?.id) return;
+  if (pointer.kind === "orbit") {
+    yaw = pointer.yaw + (event.clientX - pointer.startX) * .65;
+    pitch = clamp(pointer.pitch - (event.clientY - pointer.startY) * .55, -70, 70);
+    syncOrbitFace();
+    return;
+  }
+  const point = flatPoint(event);
+  markCardChanged();
+  if (pointer.kind.startsWith("overlay-")) {
+    moveOverlayPointer(point);
+    return;
+  }
+  if (pointer.kind === "text-move" || pointer.kind === "text-resize") {
+    moveTextPointer(point);
+    return;
+  }
+  const { photo, panelId, start, x, y, rangeX, rangeY } = pointer;
+  if (rangeX > .01) photo.x = clamp(Math.round(x + (point.x - start.x) * 100 / rangeX), -100, 100);
+  if (rangeY > .01) photo.y = clamp(Math.round(y + (point.y - start.y) * 100 / rangeY), -100, 100);
+  if (panelId === active) syncPhotoControls();
+  schedulePaint();
+}
+
+function finishPointer(event) {
+  if (event.pointerId !== pointer?.id) return;
+  $("scene").classList.remove("dragging");
+  pointer = null;
+}
+
+function panSelection(dx, dy) {
+  const panel = PANELS[active];
+  const { width, height } = dimension();
+  if (editTarget === "text") {
+    if (!panel.text.trim()) return;
+    const box = textPlacement($("flat-preview").getContext("2d"), panel, width, height);
+    panel.textX = clamp(box.offsetX + dx / width, -1, 1);
+    panel.textY = clamp(box.offsetY + dy / height, -1, 1);
+  } else {
+    const photo = photoToAdjust(panel);
+    const settings = photoSettings(panel);
+    const frames = isCenterfoldPanel(panel) ? centerfoldPhotoFrames(settings, width, height) : photoFrames(settings, width, height);
+    const frame = frames[settings.tileIndex];
+    const { rangeX, rangeY } = fitPhoto(photo, frame.width, frame.height);
+    if (rangeX > .01) photo.x = clamp(Math.round(photo.x + dx * 100 / rangeX), -100, 100);
+    if (rangeY > .01) photo.y = clamp(Math.round(photo.y + dy * 100 / rangeY), -100, 100);
+    syncPhotoControls();
+  }
+  schedulePaint();
+}
+
+async function readPhoto(file, edgeLimit) {
+  if (file.size > 40 * 1024 * 1024) throw new Error("Choose a photo smaller than 40 MB.");
+  const address = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = address;
+    await image.decode();
+    const scale = Math.min(1, edgeLimit / Math.max(image.naturalWidth, image.naturalHeight));
+    const bitmap = document.createElement("canvas");
+    bitmap.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    bitmap.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    bitmap.getContext("2d").drawImage(image, 0, 0, bitmap.width, bitmap.height);
+    return { image: bitmap, fileName: file.name, zoom: 100, fit: "fill", x: 0, y: 0, filter: "inherit" };
+  } finally {
+    URL.revokeObjectURL(address);
+  }
+}
+
+function photoUploadTarget(panelId, layout) {
+  if (layout === "centerfold") return centerfold;
+  if (layout === "centerfold-multi") return centerfold.collage;
+  return PANELS[panelId];
+}
+
+async function addPhoto(panelId, file, layout) {
+  const panel = photoUploadTarget(panelId, layout);
+  if (!panel || !file) return false;
+  const collage = isCollageLayout(layout);
+  const revision = ++panel.revision;
+  try {
+    const photo = await readPhoto(file, collage ? 1800 : 4096);
+    if (revision !== panel.revision) return false;
+    if (collage) {
+      if (panel.tiles.length >= MAX_COLLAGE_PHOTOS) return false;
+      panel.tiles.push(photo);
+      panel.tileIndex = panel.tiles.length - 1;
+    } else {
+      Object.assign(panel, { image: photo.image, fileName: photo.fileName, zoom: 100, x: 0, y: 0 });
+    }
+    markCardChanged();
+    if (PANELS[active] && panel === photoSettings(PANELS[active])) syncPlugins();
+    syncView();
+    schedulePaint();
+    return true;
+  } catch {
+    if (revision === panel.revision) flash("This image could not be opened. Try a JPG, PNG, or WebP.");
+    return false;
+  }
+}
+
+function clearLibraryThumbs() {
+  for (const url of libraryThumbs) URL.revokeObjectURL(url);
+  libraryThumbs = [];
+}
+
+function syncLibrarySelection() {
+  if (!photoLibrary) return;
+  const { selected, room, busy } = photoLibrary;
+  $("collage-add").disabled = busy || selected.size === 0;
+  $("collage-close").disabled = busy;
+  $("collage-cancel").disabled = busy;
+  $("collage-more").disabled = busy;
+  $("collage-search").disabled = busy;
+  $("collage-count").textContent = selected.size + " of " + room + " selected";
+  for (const input of $("collage-grid").querySelectorAll("input")) {
+    input.disabled = busy || (!input.checked && selected.size >= room);
+  }
+}
+
+function showLibraryPage() {
+  clearLibraryThumbs();
+  const { entries, selected, limit } = photoLibrary;
+  const query = $("collage-search").value.trim().toLocaleLowerCase();
+  const matches = entries.map((entry, index) => ({ ...entry, index })).filter(entry => entry.path.toLocaleLowerCase().includes(query));
+  $("collage-grid").replaceChildren(...matches.slice(0, limit).map(({ file, path, index }) => {
+    const label = document.createElement("label");
+    label.className = "collage-choice";
+    label.title = path;
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.checked = selected.has(index);
+    input.setAttribute("aria-label", path);
+    input.addEventListener("change", () => {
+      if (input.checked) selected.add(index);
+      else selected.delete(index);
+      syncLibrarySelection();
+    });
+    const thumb = document.createElement("img");
+    thumb.alt = "";
+    thumb.loading = "lazy";
+    const url = URL.createObjectURL(file);
+    libraryThumbs.push(url);
+    thumb.src = url;
+    const caption = document.createElement("span");
+    caption.textContent = file.name;
+    label.append(thumb, input, caption);
+    return label;
+  }));
+  if (!matches.length) $("collage-grid").textContent = "No matching photos.";
+  $("collage-more").hidden = matches.length <= limit;
+  syncLibrarySelection();
+}
+
+function showPhotoLibrary(panelId, entries, fromFolder, layout = photoLayout(PANELS[panelId])) {
+  const candidates = entries.filter(({ file }) => file instanceof File &&
+    (file.type.startsWith("image/") || /\.(jpe?g|png|webp|avif|gif|bmp|heic|heif)$/i.test(file.name)));
+  if (!candidates.length) {
+    flash("No image files were found.");
+    return;
+  }
+  candidates.sort((first, second) => first.path.localeCompare(second.path, undefined, { numeric: true }));
+  const panel = photoUploadTarget(panelId, layout);
+  const room = MAX_COLLAGE_PHOTOS - panel.tiles.length;
+  if (!room) return;
+  const selected = !fromFolder && candidates.length <= room ? new Set(candidates.map((_, index) => index)) : new Set();
+  photoLibrary = { panel, entries: candidates, selected, room, limit: LIBRARY_PAGE_SIZE, busy: false };
+  $("collage-library-title").textContent = "Choose photos for " +
+    (layout === "centerfold-multi" ? "the centerfold" : PANEL_NAMES[panelId].toLowerCase());
+  $("collage-search").value = "";
+  showLibraryPage();
+  $("collage-library").showModal();
+}
+
+async function addSelectedPhotos() {
+  const library = photoLibrary;
+  if (!library || library.busy || !library.selected.size) return;
+  library.busy = true;
+  syncLibrarySelection();
+  const { panel } = library;
+  let added = 0, skipped = 0;
+  for (const index of library.selected) {
+    if (panel.tiles.length >= MAX_COLLAGE_PHOTOS) break;
+    try {
+      panel.tiles.push(await readPhoto(library.entries[index].file, 1800));
+      added++;
+    } catch {
+      skipped++;
+    }
+  }
+  if (added) {
+    panel.tileIndex = panel.tiles.length - added;
+    markCardChanged();
+  }
+  if (PANELS[active] && panel === photoSettings(PANELS[active])) syncPlugins();
+  syncView();
+  schedulePaint();
+  $("collage-library").close();
+  flash(added + (added === 1 ? " photo added." : " photos added.") + (skipped ? " Could not open " + skipped + "." : ""));
+}
+
+function handleChosenPhotos(request, entries) {
+  if (!entries?.length) return;
+  if (request.mode === "video") return stageTileVideoFile(entries[0].file);
+  if (request.mode === "overlays") return addOverlayFiles(entries.map(entry => entry.file));
+  if (request.mode === "single") return addPhoto(request.panel, entries[0].file, request.layout);
+  showPhotoLibrary(request.panel, entries, request.mode === "folder", request.layout);
+}
+
+function connectEditor() {
+  if (document.body.dataset.embedded !== "stillroom" || window.parent === window) return;
+  const send = message => window.parent.postMessage(message, "*");
+  for (const button of document.querySelectorAll("[data-studio-photo]")) {
+    button.addEventListener("click", () => requestPhotoFromParent("stillroom:choose-saved-photo"));
+  }
+  $("use-editor-image").addEventListener("click", () => {
+    if (editorImageAvailable) requestPhotoFromParent("stillroom:request-image");
+  });
+  $("add-editor-to-collage").addEventListener("click", () => {
+    if (editorImageAvailable) requestPhotoFromParent("stillroom:request-image", "tile");
+  });
+  window.addEventListener("message", async event => {
+    if (event.source !== window.parent) return;
+    const message = event.data;
+    if (handleCardProjectMessage(message)) return;
+    if (message?.type === "stillroom:set-card-size") {
+      if (message.size !== size) markCardChanged();
+      setSize(message.size);
+      return;
+    }
+    if (message?.type === "stillroom:open-print-dialog") {
+      openPrintDialog();
+      return;
+    }
+    if (message?.type === "stillroom:image-availability") {
+      editorImageAvailable = message.available === true;
+      syncPhotoControls();
+      return;
+    }
+    if (!photoRequest || message?.requestId !== photoRequest.id) return;
+    if (message.type !== "stillroom:editor-image" && message.type !== "stillroom:card-photo") return;
+    const { panel, layout } = photoRequest;
+    try {
+      if (message.type === "stillroom:card-photo") {
+        if (Array.isArray(message.entries)) await handleChosenPhotos(photoRequest, message.entries);
+        else if (typeof message.error === "string") flash(message.error);
+      } else if (message.image instanceof Blob && message.image.type === "image/png") {
+        const name = typeof message.name === "string" && message.name ? message.name : "Editor image";
+        const file = new File([message.image], name + ".png", { type: "image/png" });
+        if (await addPhoto(panel, file, layout)) {
+          flash("Editor image added to " + (layout.startsWith("centerfold") ? "the centerfold" : PANEL_NAMES[panel].toLowerCase()) + ".");
+        }
+      } else {
+        flash(typeof message.error === "string" ? message.error : "The editor image could not be loaded.");
+      }
+    } finally {
+      photoRequest = null;
+      syncPhotoControls();
+    }
+  });
+  const header = document.querySelector(".header");
+  const studio = document.querySelector(".studio");
+  const resize = new ResizeObserver(() => {
+    const height = header.getBoundingClientRect().height + studio.getBoundingClientRect().height;
+    send({ type: "stillroom:card-layout", height });
+  });
+  resize.observe(header);
+  resize.observe(studio);
+  send({ type: "stillroom:card-ready", size });
+}
+
+function requestPhotoFromParent(type, mode = "single") {
+  if (!PANELS[active] || photoRequest) return;
+  photoRequest = { id: ++nextImageRequest, panel: active, mode, layout: photoLayout(PANELS[active]) };
+  syncPhotoControls();
+  window.parent.postMessage({ type, requestId: photoRequest.id, mode }, "*");
+}
+
+function choosePhotos(mode) {
+  if (document.body.dataset.embedded === "stillroom") {
+    requestPhotoFromParent("stillroom:choose-card-photo", mode);
+    return;
+  }
+  localPickerRequest = { panel: active, mode, layout: photoLayout(PANELS[active]) };
+  const input = $("photo-file");
+  input.value = "";
+  input.accept = mode === "video" ? "video/mp4,video/webm,.mp4,.webm,.m4v" : "image/*";
+  input.multiple = mode !== "single" && mode !== "video";
+  input.toggleAttribute("webkitdirectory", mode === "folder");
+  input.click();
+}
+
+function removePhoto() {
+  const panel = PANELS[active];
+  if (!panel) return;
+  const layout = photoLayout(panel);
+  if (isCollageLayout(layout)) {
+    const settings = photoSettings(panel);
+    settings.tiles.splice(settings.tileIndex, 1);
+    settings.tileIndex = Math.max(0, Math.min(settings.tileIndex, settings.tiles.length - 1));
+  } else {
+    const photo = photoToAdjust(panel);
+    photo.revision++;
+    Object.assign(photo, { image: null, fileName: "", zoom: 100, x: 0, y: 0 });
+  }
+  syncPlugins();
+  syncView();
+  schedulePaint();
+}
+
+function updateQr() {
+  const input = $("gallery-url");
+  const entry = input.value.trim();
+  qr = null;
+  qrError = "";
+  if (entry) {
+    let url;
+    try { url = new URL(entry); }
+    catch { qrError = "Enter the full gallery URL, including https://."; }
+    if (url && !["https:", "http:"].includes(url.protocol)) qrError = "Use an http or https gallery URL.";
+    if (url && url.href.length > 400) qrError = "Use a gallery URL with 400 characters or fewer.";
+    if (!qrError) {
+      try {
+        const code = new QR.Encoder(-1, QR.correction.M);
+        code.addData(url.href);
+        code.make();
+        qr = code.modules;
+      } catch {
+        qrError = "This link could not be encoded. Try a shorter gallery URL.";
+      }
+    }
+  }
+  input.setAttribute("aria-invalid", String(Boolean(qrError)));
+  $("qr-message").textContent = qrError || (qr ? "QR code added to the back cover." : "Paste the link you want the QR code to open.");
+  $("qr-message").classList.toggle("error", Boolean(qrError));
+  schedulePaint();
+}
+
+function jpegFrom(canvas) {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("The print page could not be rendered.")), "image/jpeg", .97);
+  });
+}
+
+function pdfFrom(pages) {
+  const encoder = new TextEncoder();
+  const parts = [];
+  const offsets = [0];
+  let bytes = 0;
+  function append(part) {
+    const data = typeof part === "string" ? encoder.encode(part) : part;
+    parts.push(data);
+    bytes += data.size ?? data.byteLength;
+  }
+  function object(number, ...body) {
+    offsets[number] = bytes;
+    append(number + " 0 obj\n");
+    body.forEach(append);
+    append("\nendobj\n");
+  }
+  append("%PDF-1.4\n");
+  append(new Uint8Array([37, 226, 227, 207, 211, 10]));
+  object(1, "<< /Type /Catalog /Pages 2 0 R /ViewerPreferences << /PrintScaling /None /Duplex /DuplexFlipShortEdge >> >>");
+  object(2, "<< /Type /Pages /Count 2 /Kids [3 0 R 6 0 R] >>");
+  for (const [index, page] of pages.entries()) {
+    const id = 3 + index * 3;
+    object(id, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 792 612] /Resources << /XObject << /Card " + (id + 2) + " 0 R >> >> /Contents " + (id + 1) + " 0 R >>");
+    const commands = "q\n792 0 0 612 0 0 cm\n/Card Do\nQ\n";
+    object(id + 1, "<< /Length " + commands.length + " >>\nstream\n" + commands + "endstream");
+    object(id + 2,
+      "<< /Type /XObject /Subtype /Image /Width " + page.width + " /Height " + page.height + " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " + page.image.size + " >>\nstream\n",
+      page.image, "\nendstream");
+  }
+  const table = bytes;
+  append("xref\n0 " + offsets.length + "\n0000000000 65535 f \n");
+  for (const offset of offsets.slice(1)) append(String(offset).padStart(10, "0") + " 00000 n \n");
+  append("trailer\n<< /Size " + offsets.length + " /Root 1 0 R >>\nstartxref\n" + table + "\n%%EOF\n");
+  return new Blob(parts, { type: "application/pdf" });
+}
+
+let printing = false;
+async function downloadPdf() {
+  if (printing) return;
+  printing = true;
+  $("print-confirm").disabled = true;
+  $("print-error").hidden = true;
+  try {
+    if (qrError) throw new Error("Fix the gallery URL on the back cover, or clear it to print without a QR code.");
+    const canvas = document.createElement("canvas");
+    const pages = [];
+    const printSize = size;
+    for (const side of ["outside", "inside"]) {
+      drawSheet(canvas, side, PRINT_DPI);
+      pages.push({ width: canvas.width, height: canvas.height, image: await jpegFrom(canvas) });
+    }
+    const pdf = pdfFrom(pages);
+    if (document.body.dataset.embedded === "stillroom") {
+      window.parent.postMessage({ type: "stillroom:print-pdf", size: printSize, pdf }, "*");
+    } else {
+      const url = URL.createObjectURL(pdf);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "Folded-" + printSize + "-Greeting-Card.pdf";
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+    }
+    $("print-dialog").close();
+    flash("Print PDF downloaded.");
+  } catch (error) {
+    $("print-error").textContent = error.message;
+    $("print-error").hidden = false;
+  } finally {
+    printing = false;
+    $("print-confirm").disabled = false;
+  }
+}
+
+const tabs = [...document.querySelectorAll("[data-panel]")];
+for (const [index, tab] of tabs.entries()) {
+  tab.addEventListener("click", () => selectPanel(tab.dataset.panel));
+  tab.addEventListener("keydown", event => {
+    const destination = {
+      ArrowRight: (index + 1) % tabs.length,
+      ArrowLeft: (index + tabs.length - 1) % tabs.length,
+      Home: 0, End: tabs.length - 1
+    }[event.key];
+    if (destination === undefined) return;
+    event.preventDefault();
+    const next = tabs[destination];
+    selectPanel(next.dataset.panel);
+    next.focus();
+  });
+}
+
+$("card-size").addEventListener("change", event => setSize(event.target.value));
+$("mode-3d").addEventListener("click", () => chooseMode("3d"));
+$("mode-flat").addEventListener("click", () => chooseMode("flat"));
+for (const view of ["front", "open", "back"]) $("view-" + view).addEventListener("click", () => chooseCardView(view));
+$("view-reset").addEventListener("click", resetView);
+$("scene").addEventListener("keydown", event => {
+  const key = event.key;
+  if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Enter", " ", "Escape"].includes(key)) return;
+  event.preventDefault();
+  if (key === "Enter" || key === " ") { chooseCardView(cardView === "open" ? "front" : "open"); return; }
+  if (key === "Escape") { resetView(); return; }
+  if (key === "ArrowLeft" || key === "ArrowRight") yaw += key === "ArrowRight" ? 15 : -15;
+  else pitch = clamp(pitch + (key === "ArrowDown" ? -10 : 10), -70, 70);
+  syncOrbitFace();
+});
+$("scene").addEventListener("pointerdown", startOrbit);
+$("flat-preview").addEventListener("pointerdown", startPlacement);
+$("flat-preview").addEventListener("dblclick", event => {
+  if (!isEditingCollage() || editTarget !== "text") return;
+  const point = flatPoint(event);
+  const { width, height } = dimension();
+  if (flatPanelAt(point) === active && matchText({ x: point.x % width, y: point.y }, PANELS[active], width, height, false)) {
+    openInlineText();
+  }
+});
+$("flat-preview").addEventListener("keydown", event => {
+  if (isEditingOverlays()) {
+    handleOverlayKeys(event);
+    return;
+  }
+  if (!isEditingCollage()) return;
+  if (event.key === "Escape") {
+    event.preventDefault();
+    toggleCollageEdit();
+    $("edit-collage").focus();
+    return;
+  }
+  if (event.key === "Enter" && editTarget === "text") {
+    event.preventDefault();
+    openInlineText();
+    return;
+  }
+  const delta = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
+  if (!delta) return;
+  event.preventDefault();
+  const step = event.shiftKey ? 24 : 8;
+  panSelection(delta[0] * step, delta[1] * step);
+  markCardChanged();
+});
+for (const id of ["scene", "flat-preview"]) {
+  $(id).addEventListener("pointermove", movePointer);
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) $(id).addEventListener(type, finishPointer);
+}
+
+$("edit-collage").addEventListener("click", toggleCollageEdit);
+$("canvas-edit-photo").addEventListener("click", () => setEditTarget("photo"));
+$("canvas-edit-text").addEventListener("click", () => setEditTarget("text"));
+$("canvas-type-text").addEventListener("click", openInlineText);
+$("canvas-text-size").addEventListener("change", event => {
+  const panel = PANELS[active];
+  panel.size = String(clamp(Math.round(Number(event.target.value)), 8, 96));
+  syncTextSize(panel);
+  schedulePaint();
+});
+$("inline-card-text").addEventListener("input", event => {
+  if (!inlineTextPanel) return;
+  PANELS[inlineTextPanel.id].text = event.target.value;
+  $("panel-text").value = event.target.value;
+  schedulePaint();
+});
+$("inline-card-text").addEventListener("keydown", event => {
+  if (event.key !== "Escape" && !(event.key === "Enter" && (event.ctrlKey || event.metaKey))) return;
+  event.preventDefault();
+  finishInlineText(event.key === "Escape");
+  $("flat-preview").focus({ preventScroll: true });
+});
+$("apply-inline-text").addEventListener("click", () => {
+  finishInlineText();
+  $("flat-preview").focus({ preventScroll: true });
+});
+$("canvas-tile").addEventListener("change", event => {
+  const [id, index] = event.target.value.split(":");
+  const panel = id === "spread" ? centerfold.collage : PANELS[id];
+  if (!panel?.tiles[Number(index)]) return;
+  panel.tileIndex = Number(index);
+  if (id !== "spread" && id !== active) setEditorPanel(id);
+  else syncPlugins();
+  schedulePaint();
+});
+for (const [id, amount] of [["canvas-zoom-out", -10], ["canvas-zoom-in", 10]]) {
+  $(id).addEventListener("click", () => {
+    const photo = photoToAdjust(PANELS[active]);
+    photo.zoom = clamp(photo.zoom + amount, 100, 300);
+    syncPhotoControls();
+    schedulePaint();
+  });
+}
+function rotateSelectedPhoto(angle) {
+  const photo = photoToAdjust(PANELS[active]);
+  photo.angle = ((Math.round(angle) + 180) % 360 + 360) % 360 - 180;
+  syncPhotoControls();
+  schedulePaint();
+}
+for (const [id, amount] of [["canvas-rotate-left", -90], ["canvas-rotate-right", 90]]) {
+  $(id).addEventListener("click", () => rotateSelectedPhoto((photoToAdjust(PANELS[active]).angle ?? 0) + amount));
+}
+$("canvas-angle").addEventListener("change", event => rotateSelectedPhoto(Number(event.target.value)));
+$("canvas-opacity").addEventListener("change", event => {
+  photoToAdjust(PANELS[active]).opacity = clamp(Math.round(Number(event.target.value)), 0, 100);
+  syncPhotoControls();
+  schedulePaint();
+});
+$("canvas-photo-filter").addEventListener("change", event => {
+  photoToAdjust(PANELS[active]).filter = event.target.value;
+  syncPlugins();
+  schedulePaint();
+});
+const canvasToolsResize = new ResizeObserver(() => {
+  $("stage").style.setProperty("--canvas-tools-height", Math.max($("canvas-tools").offsetHeight, $("overlay-tools").offsetHeight) + "px");
+  if (isEditingCollage() || isEditingOverlays()) schedulePaint();
+});
+canvasToolsResize.observe($("canvas-tools"));
+canvasToolsResize.observe($("overlay-tools"));
+
+$("add-photo").addEventListener("click", () => choosePhotos("single"));
+$("choose-folder").addEventListener("click", () => choosePhotos("folder"));
+$("choose-photos").addEventListener("click", () => choosePhotos("photos"));
+$("photo-file").addEventListener("change", event => {
+  const entries = [...event.target.files].map(file => ({ file, path: file.webkitRelativePath || file.name }));
+  event.target.value = "";
+  if (localPickerRequest) handleChosenPhotos(localPickerRequest, entries);
+});
+$("remove-photo").addEventListener("click", removePhoto);
+$("panel-plugin").addEventListener("change", event => {
+  const layout = event.target.value;
+  const shared = layout === "centerfold" || layout === "centerfold-multi";
+  if (SHEETS.inside.includes(active)) centerfold.mode = shared ? layout : null;
+  if (!shared) PANELS[active].plugin = layout;
+  syncPlugins();
+  syncView();
+  schedulePaint();
+});
+$("panel-filter").addEventListener("change", event => {
+  const panel = PANELS[active];
+  (isCenterfoldPanel(panel) ? centerfold : panel).filter = event.target.value;
+  schedulePaint();
+});
+$("centerfold-edges").addEventListener("change", event => {
+  centerfold.edges = event.target.value;
+  syncCenterfoldBorder();
+  syncPhotoControls();
+  schedulePaint();
+});
+$("centerfold-width").addEventListener("input", event => {
+  centerfold.border = Number(event.target.value);
+  syncCenterfoldBorder();
+  syncPhotoControls();
+  schedulePaint();
+});
+$("photo-filter").addEventListener("change", event => {
+  const photo = photoToAdjust(PANELS[active]);
+  if (!photo?.image) return;
+  photo.filter = event.target.value;
+  syncCanvasValues();
+  schedulePaint();
+});
+$("collage-layout").addEventListener("change", event => {
+  photoSettings(PANELS[active]).layout = event.target.value;
+  syncPlugins();
+  schedulePaint();
+});
+$("collage-gap").addEventListener("input", event => {
+  const panel = photoSettings(PANELS[active]);
+  panel.gap = Number(event.target.value);
+  $("collage-gap-value").textContent = panel.gap ? (panel.gap / 100).toFixed(2) + " in" : "None";
+  syncPhotoControls();
+  schedulePaint();
+});
+$("collage-tile").addEventListener("change", event => {
+  photoSettings(PANELS[active]).tileIndex = Number(event.target.value);
+  syncPlugins();
+  schedulePaint();
+});
+for (const [id, direction] of [["tile-earlier", -1], ["tile-later", 1]]) {
+  $(id).addEventListener("click", () => {
+    const panel = photoSettings(PANELS[active]);
+    const index = panel.tileIndex;
+    const target = index + direction;
+    if (target < 0 || target >= panel.tiles.length) return;
+    const [photo] = panel.tiles.splice(index, 1);
+    panel.tiles.splice(target, 0, photo);
+    panel.tileIndex = target;
+    syncPlugins();
+    schedulePaint();
+  });
+}
+for (const id of ["collage-close", "collage-cancel"]) {
+  $(id).addEventListener("click", () => $("collage-library").close());
+}
+$("collage-library").addEventListener("cancel", event => {
+  if (photoLibrary?.busy) event.preventDefault();
+});
+$("collage-library").addEventListener("close", () => {
+  clearLibraryThumbs();
+  $("collage-grid").replaceChildren();
+  photoLibrary = null;
+});
+$("collage-search").addEventListener("input", () => {
+  photoLibrary.limit = LIBRARY_PAGE_SIZE;
+  showLibraryPage();
+});
+$("collage-more").addEventListener("click", () => {
+  photoLibrary.limit += LIBRARY_PAGE_SIZE;
+  showLibraryPage();
+});
+$("collage-add").addEventListener("click", addSelectedPhotos);
+for (const name of ["fill", "fit"]) {
+  $("fit-" + name).addEventListener("click", () => {
+    const photo = photoToAdjust(PANELS[active]);
+    photo.fit = name;
+    photo.x = 0;
+    photo.y = 0;
+    syncPhotoControls();
+    schedulePaint();
+  });
+}
+for (const key of ["zoom", "x", "y"]) {
+  $("photo-" + key).addEventListener("input", event => {
+    photoToAdjust(PANELS[active])[key] = Number(event.target.value);
+    syncPhotoControls();
+    schedulePaint();
+  });
+}
+for (const [id, key] of Object.entries({
+  "panel-text": "text", "text-size": "size", "text-align": "align", "text-color": "color",
+  "text-position": "position", "text-backdrop": "backdrop"
+})) {
+  $(id).addEventListener("input", event => {
+    const panel = PANELS[active];
+    panel[key] = key === "backdrop" ? event.target.checked : event.target.value;
+    if (key === "align") panel.textX = 0;
+    if (key === "position") panel.textY = 0;
+    if (key === "text" && inlineTextPanel?.id === active) $("inline-card-text").value = panel.text;
+    syncCanvasValues();
+    schedulePaint();
+  });
+}
+for (const id of ["business", "website", "about"]) $(id).addEventListener("input", schedulePaint);
+$("gallery-url").addEventListener("input", updateQr);
+
+let entering = 0;
+$("stage").addEventListener("dragenter", event => {
+  if (!event.dataTransfer.types.includes("Files")) return;
+  event.preventDefault();
+  entering++;
+  $("drop-zone").lastChild.textContent = isEditingOverlays() ? " Drop photos to add overlays" : " Drop photo on card";
+  $("drop-zone").hidden = false;
+});
+$("stage").addEventListener("dragover", event => {
+  if (!event.dataTransfer.types.includes("Files")) return;
+  event.preventDefault();
+  event.dataTransfer.dropEffect = "copy";
+});
+$("stage").addEventListener("dragleave", () => {
+  entering = Math.max(0, entering - 1);
+  if (!entering) $("drop-zone").hidden = true;
+});
+$("stage").addEventListener("drop", event => {
+  event.preventDefault();
+  entering = 0;
+  $("drop-zone").hidden = true;
+  const files = [...event.dataTransfer.files];
+  const file = files[0];
+  if (!file) return;
+  if (isEditingOverlays()) {
+    const { width, height } = dimension();
+    const point = flatPoint(event);
+    addOverlayFiles(files, { x: point.x / (width * 2), y: point.y / height });
+    return;
+  }
+  const panel = previewMode === "flat" ? flatPanelAt(flatPoint(event)) : active;
+  if (!PANELS[panel]) {
+    flash("Drop a photo on the front, inside left, or inside right.");
+    return;
+  }
+  if (panel !== active) selectPanel(panel);
+  const layout = photoLayout(PANELS[panel]);
+  if (isCollageLayout(layout) && files.length > 1) {
+    showPhotoLibrary(panel, files.map(item => ({ file: item, path: item.name })), false);
+  } else {
+    addPhoto(panel, file, layout);
+  }
+});
+
+function openPrintDialog() {
+  if ($("print-dialog").open) return;
+  $("print-error").hidden = true;
+  $("print-dialog").showModal();
+}
+$("download").addEventListener("click", openPrintDialog);
+$("print-confirm").addEventListener("click", downloadPdf);
+for (const id of ["print-close", "print-cancel"]) $(id).addEventListener("click", () => $("print-dialog").close());
+
+new ResizeObserver(fitScene).observe($("stage"));
+connectOverlayControls();
+connectTileVideos();
+trackCardChanges();
+syncPanelFields();
+syncView();
+fitScene();
+schedulePaint();
+connectEditor();
+
+</script>
+</body>
+</html>

@@ -123,7 +123,7 @@ function az_creator_club_save_post(array $actor,array $body,bool $submit=false,?
         if($photoName&&$mediaId!==null)throw new AzHttpError(400,'Choose a photo or a video for this post.','one_media_required');
         $savedPhoto=$photoName;
         if($submit){
-            [$tierId,$mediaId,$title,$text]=az_creator_club_validate_post($db,$actor,$tierId,$mediaId,$title,$text,$rights,$audience,$photoName!==null);
+            [$tierId,$mediaId,$title,$text]=az_creator_club_validate_post($db,$actor,$tierId,$mediaId,$title,$text,$rights,$audience,$photoName!==null || az_creative_club_has_card($id,$db));
         }else{
             // An incomplete draft may omit a tier, body, title or rights checkbox.
             // Any references it does contain must still belong to this creator.
@@ -163,7 +163,7 @@ function az_creator_club_save_post(array $actor,array $body,bool $submit=false,?
 /** Recheck the exact persisted content at approval and again at release. */
 function az_creator_club_validate_stored_post(PDO $db,array $post,bool $release=false):void
 {
-    az_creator_club_validate_post($db,['id'=>(int)$post['creator_id'],'roles'=>['model']],(string)($post['tier_id']??''),$post['media_id']===null?null:(string)$post['media_id'],(string)$post['title'],(string)$post['body'],(int)$post['rights_confirmed']===1,(string)($post['audience']??'tier'),!empty($post['photo_storage_name']));
+    az_creator_club_validate_post($db,['id'=>(int)$post['creator_id'],'roles'=>['model']],(string)($post['tier_id']??''),$post['media_id']===null?null:(string)$post['media_id'],(string)$post['title'],(string)$post['body'],(int)$post['rights_confirmed']===1,(string)($post['audience']??'tier'),!empty($post['photo_storage_name']) || az_creative_club_has_card($post['id'],$db));
     az_creator_club_validate_media_revision($db,$post);
     if(!az_creator_club_publish_time_valid($post['publish_at']??null))throw new AzHttpError(409,'The saved publication time is invalid. Withdraw this schedule and choose the time again.','invalid_publish_time');
     if(!in_array((string)($post['publish_timezone']??''),DateTimeZone::listIdentifiers(DateTimeZone::ALL_WITH_BC),true))throw new AzHttpError(409,'The saved publication time zone is invalid. Withdraw this schedule and choose it again.','invalid_publish_timezone');

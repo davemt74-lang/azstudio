@@ -42,5 +42,6 @@ function az_shop_product_form_payload(array $post): array
         'checkoutMode' => $post['checkoutMode'] ?? 'stripe', 'checkoutUrl' => $post['checkoutUrl'] ?? '', 'state' => $post['state'] ?? 'draft',
         'commissionBps' => az_shop_price_input($post['commissionPercent'] ?? '0'), 'fulfillmentSettings' => $fulfillment,
         'category' => $post['category'] ?? 'other', 'tagline' => $post['tagline'] ?? '', 'featured' => isset($post['featured']),
-        'catalogRevision' => az_integer($post['catalogRevision'] ?? 0, 0, PHP_INT_MAX, 'Catalog revision'), 'requestToken' => $post['requestToken'] ?? ''];
+        'catalogRevision' => az_integer($post['catalogRevision'] ?? 0, 0, PHP_INT_MAX, 'Catalog revision'), 'requestToken' => $post['requestToken'] ?? '']
+        + array_intersect_key($post, ['creativeCardId' => true]);
 }

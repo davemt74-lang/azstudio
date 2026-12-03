@@ -3,6 +3,7 @@ if(container){
   const title=container.querySelector('[data-commerce-title]'),desc=container.querySelector('[data-commerce-description]');
   const price=container.querySelector('[data-commerce-price]'),checkout=container.querySelector('[data-commerce-checkout]');
   const shipping=container.querySelector('[data-commerce-shipping]');
+  const cardPreview=container.querySelector('[data-live-card-preview]');
   const form=container.querySelector('[data-stripe-checkout]');
   const cashButton=container.querySelector('[data-local-order]');
   let last='',activeKey='',visibleTimer=null;
@@ -46,13 +47,18 @@ if(container){
       const res=await fetch(url,{credentials:'same-origin',cache:'no-store'}),body=await res.json();
       const item=body?.ok?body.data:null;
       if(!res.ok||!item){container.hidden=true;last='';activeKey='';return;}
-      const signature=item.roomId+item.id+(item.promotionId||'')+'|'+JSON.stringify(item.fulfillment)+'|'+String(item.localEnabled)+'|'+String(item.stripeReady)+'|'+String(item.checkoutUrl||'');
+      const signature=item.roomId+item.id+(item.promotionId||'')+'|'+JSON.stringify(item.fulfillment)+'|'+String(item.localEnabled)+'|'+String(item.stripeReady)+'|'+String(item.checkoutUrl||'')+'|'+JSON.stringify(item.card||null);
       if(signature===last)return;
       last=signature;const nextKey=item.roomId+':'+item.id+':'+(item.promotionId||'');
       if(activeKey!==nextKey){activeKey=nextKey;considerView();}
       title.textContent=item.title;desc.textContent=item.description;
       price.textContent=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(item.priceCents/100);
       checkout.hidden=!(item.checkoutMode==='external'&&Boolean(item.checkoutUrl));
+      if(cardPreview){
+        cardPreview.hidden=!item.card;
+        if(item.card)cardPreview.href=item.card.url;
+        else cardPreview.removeAttribute('href');
+      }
       const liveCarrier=item.fulfillment?.shippingRate==='carrier';
       form.hidden=!item.stripeReady||!item.fulfillment?.inStock||(liveCarrier&&!item.fulfillment?.carrierCheckoutAvailable);
       form.dataset.shippingMode=item.fulfillment?.shippingRate||'flat';
