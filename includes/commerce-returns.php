@@ -219,6 +219,7 @@ function az_return_row(string $id): array
         LEFT JOIN commerce_promotions m ON m.id=o.promotion_id WHERE r.id=?");
     $q->execute([$id]);$row=$q->fetch(PDO::FETCH_ASSOC);
     if(!$row)throw new AzHttpError(404,'Return case not found.','not_found');
+    if($option=az_variant_order($row['order_id']))$row['title']=$option['title'].' · '.$option['sku'];
     return $row;
 }
 function az_return_public_view(array $r): array
@@ -257,6 +258,7 @@ function az_return_admin_contact(array $user,string $id): array
 function az_return_restock(PDO $db,array $row,int $quantity,int $actor): void
 {
     if($quantity===0)return;
+    if(az_variant_return_restock($row,$quantity,$actor))return;
     $stock=az_fulfillment_row($row['product_id']);
     if($stock['stock_mode']!=='tracked')return;
     $q=$db->prepare('UPDATE commerce_product_fulfillment SET on_hand=on_hand+?,revision=revision+1,updated_at=? WHERE product_id=?');

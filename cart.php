@@ -32,5 +32,5 @@ az_shop_page_start('Your cart',$user,'cart');
 <?php if($view['items']): ?><section class="azh-store-panel"><h2><?= $view['hasMore'] ? 'Items on this page' : 'Items subtotal' ?> · $<?=number_format($view['totalCents']/100,2)?> USD</h2><p>Prices, stock, shipping and tax are reviewed before payment. Items in the cart are not reserved until checkout.</p>
 <?php if(!$user): ?><a class="azh-store-button azh-store-button-primary" href="login.php?return=cart.php">Sign in to checkout</a><p>New here? <a href="signup.php?return=cart.php">Create an account</a> and keep these items.</p>
 <?php elseif(!$open): az_cart_checkout_form($cart); endif; ?></section><?php endif; ?>
-<script type="module" src="assets/shop-store.js?v=1.64.0"></script>
+<script type="module" src="assets/shop-store.js?v=1.65.0"></script>
 <?php az_shop_page_end(); ?>

@@ -139,6 +139,10 @@ function az_shop_store_page(array $layout, array $query, bool $admin = false): a
     $from = ' FROM commerce_products p LEFT JOIN commerce_product_catalog c ON c.product_id=p.id WHERE ' . $where;
     $q = az_db()->prepare('SELECT COUNT(*)' . $from); $q->execute($args); $total = (int)$q->fetchColumn();
     $orders = ['featured' => 'COALESCE(c.featured,0) DESC,p.created_at DESC,p.id', 'name' => 'p.title,p.id', 'price-low' => 'p.price_cents,p.id', 'price-high' => 'p.price_cents DESC,p.id'];
+    if(!$admin&&az_schema_version(az_db())>=63){
+        $price="CASE WHEN EXISTS(SELECT 1 FROM shop_variant_settings vs WHERE vs.product_id=p.id AND vs.enabled=1) THEN COALESCE((SELECT MIN(COALESCE(v.price_cents,p.price_cents)) FROM shop_product_variants v WHERE v.product_id=p.id AND v.active=1),p.price_cents) ELSE p.price_cents END";
+        $orders['price-low']=$price.',p.id';$orders['price-high']=$price.' DESC,p.id';
+    }
     $q = az_db()->prepare('SELECT p.*,COALESCE(c.category,\'lifestyle\') AS category' . $from . ' ORDER BY ' . $orders[$sort] . ' LIMIT 24 OFFSET ' . (($page - 1) * 24));
     $q->execute($args); $rows = $q->fetchAll();
     if (!$admin) {
@@ -177,7 +181,7 @@ function az_shop_checkout_path(array $body): string
 {
     $id = is_string($body['productId'] ?? null) && az_valid_id($body['productId']) ? $body['productId'] : '';
     $query = ['id' => $id, 'quantity' => max(1, min(10, (int)($body['quantity'] ?? 1)))];
-    foreach (['channel', 'videoId', 'promotionId', 'roomId'] as $key) {
+    foreach (['channel', 'videoId', 'promotionId', 'roomId','variantId'] as $key) {
         $value = $body[$key] ?? '';
         if (is_string($value) && ($key === 'channel' ? in_array($value, ['shop', 'video', 'live'], true) : az_valid_id($value))) $query[$key] = $value;
     }

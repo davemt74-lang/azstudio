@@ -71,7 +71,7 @@ form.addEventListener('submit',async e=>{
   url.searchParams.set('action','quote');
   const res=await fetch(url,{method:'POST',credentials:'same-origin',cache:'no-store',
     headers:{'Content-Type':'application/json','X-CSRF-Token':active.dataset.csrf||''},
-    body:JSON.stringify({...details,quantity:qty,productId:active.dataset.productId,
+    body:JSON.stringify({...details,quantity:qty,productId:active.dataset.productId,variantId:active.dataset.variantId||'',
       country:'US',quoteToken})});
   const response=await res.json().catch(()=>null);
   if(!res.ok||!response?.ok)throw new Error(response?.error?.message||'Live shipping rates unavailable.');

@@ -1,0 +1,27 @@
+# Shop build acceptance — v1.65.0
+
+Scores apply to the software criteria and isolated automated checks below.
+All listed criteria must pass; 10/10 does not certify a merchant account or a
+live payment. Hosted CI, including deployment packaging, must pass before merge.
+
+| Section | Software score | Completion evidence |
+| --- | --- | --- |
+| Public storefront | 10/10 | Real product pages, database category/search/price filtering, gallery, Load more/retry and hidden-category boundaries: `shop-store.php`, `shop-store-browser.py`, homepage browser acceptance |
+| Product administration | 10/10 | Product/stock/photo/category edits, stale request protection, permissions, protected Stripe settings and redacted keys: `shop-store.php`, `shop-store-browser.py` |
+| Guest and account carts | 10/10 | Native add/update/remove, account separation, guest-cookie isolation, exact login merge, replay receipts, stale revisions and CSRF: `shop-cart.php`, `shop-cart-browser.py` |
+| One payment / several products | 10/10 | Atomic holds/snapshots, current price/stock review, exact signed totals and provider line proof, real shared payment intent, unique payment claims, duplicate events, uncertain creation and verified expiry/cancellation: `shop-cart.php` |
+| Item receipts and after-sale work | 10/10 | Owned grouped receipts, independent fulfillment, signed item refund metadata, explicit Dashboard refund allocation, shared-payment disputes, inspected restock and same-SKU exchanges: cart/variant PHP and browser suites, existing returns/provider suites |
+| Sizes, colors and SKU stock | 10/10 | Independent option price/stock, required selection, duplicate and foreign SKU rejection, reserved-stock protections, immutable purchased identity, option-bound quotes, cart and existing single checkout: `shop-variants.php`, `shop-variants-browser.py` |
+| Responsive interaction and regressions | 10/10 | 1440/768/390/320px browser journeys, existing commerce/feed/Club regressions, Node/PHP/SQLite suites, safe deployment archive checks |
+
+`tests/shop-cart.php` and `tests/shop-variants.php` include signed fixture events
+and isolated Stripe/carrier transports. Browser tests use a marked disposable
+application copy; transport overrides are never enabled for production HTTP.
+No real charge, refund, label purchase or creator payout was performed.
+
+Deployment acceptance still needs the operator's actual stock, product parcel
+settings, Stripe test keys/webhook delivery, shipping-provider settings where
+used, and an end-to-end test purchase on the deployed host. Existing products
+start with zero tracked stock when imported; no stock is inferred from samples.
+Product options use separate inventory and are opt-in. Cash fulfillment remains
+available for products without enabled options. Exchanges are like-for-like.

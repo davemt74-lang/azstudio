@@ -241,6 +241,7 @@ function az_commerce_product_save(array $user,array $body): array
             $idOut=$idNew;
         }else{
             $old=az_commerce_row($id);
+            if($mode!=='stripe'&&az_variant_settings($id)['enabled'])throw new AzHttpError(409,'Disable product options before changing the checkout method.','variant_checkout_required');
             $revision=az_integer($body['revision']??0,1,PHP_INT_MAX,'Product revision');
             $q=$db->prepare('UPDATE commerce_products SET title=?,description=?,price_cents=?,checkout_url=?,checkout_mode=?,commission_bps=?,state=?,revision=revision+1,updated_at=? WHERE id=? AND revision=?');
             $q->execute([$title,$description,$price,$url,$mode,$commission,$state,$now,$id,$revision]);
@@ -487,7 +488,7 @@ function az_commerce_public_products(?array $productIds=null, bool $catalogOnly=
             'checkoutUrl'=>$r['checkout_mode']==='external'?$r['checkout_url']:''];
         if(count($rows)>=48)break;
     }
-    return $rows;
+    return array_map('az_variant_public_product',$rows);
 }
 function az_commerce_live_feature(): ?array
 {
@@ -502,11 +503,11 @@ function az_commerce_live_feature(): ?array
         try{az_stripe_promotion_row($promotion,$r['id']);}
         catch(AzHttpError){$promotion=null;}
     }
-    return ['roomId'=>$room['id'],'id'=>$r['id'],'title'=>$r['title'],'description'=>$r['description'],
+    return az_variant_public_product(['roomId'=>$room['id'],'id'=>$r['id'],'title'=>$r['title'],'description'=>$r['description'],
         'priceCents'=>(int)$r['price_cents'],'currency'=>$r['currency'],'checkoutMode'=>$r['checkout_mode'],
         'stripeReady'=>az_stripe_product_ready($r),'localEnabled'=>az_local_options($r['id'])['available'],
         'fulfillment'=>az_fulfillment_public($r),
-        'promotionId'=>$promotion,'checkoutUrl'=>$r['checkout_mode']==='external'?$r['checkout_url']:''];
+        'promotionId'=>$promotion,'checkoutUrl'=>$r['checkout_mode']==='external'?$r['checkout_url']:'']);
 }
 function az_commerce_video_products(string $videoId): array
 {
@@ -528,7 +529,7 @@ function az_commerce_video_products(string $videoId): array
             'fulfillment'=>az_fulfillment_public(['id'=>$r['product_id']]),
             'checkoutUrl'=>$r['checkout_mode']==='external'?$r['checkout_url']:''];
     }
-    return $rows;
+    return array_map('az_variant_public_product',$rows);
 }
 function az_commerce_state(array $user): array
 {
@@ -574,6 +575,7 @@ function az_commerce_state(array $user): array
           WHERE x.model_id=? ORDER BY o.updated_at DESC LIMIT 100");
         $q->execute([$id]);$orders=$q->fetchAll(PDO::FETCH_ASSOC);
     }
+    foreach($orders as &$order){if($option=az_variant_order($order['id']))$order['product_title']=$option['title'].' · SKU '.$option['sku'];}unset($order);
     $videos=[];
     if(!$admin){
         $q=$db->prepare("SELECT id,title,revision FROM model_videos WHERE user_id=? AND status='published' AND rights_confirmed=1 ORDER BY updated_at DESC LIMIT 100");

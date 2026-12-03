@@ -112,7 +112,7 @@ $tag=$showCatalog?'a':'div'; ?>
 <div class="azh-featured-image">
 <?php if($p['images']): ?><img src="<?= az_h($p['images'][0]['src']) ?>" alt="<?= az_h($p['images'][0]['alt']) ?>" loading="lazy" decoding="async"><?php else: ?><span class="azh-featured-image-empty">AZHOTTIE</span><?php endif; ?>
 <span class="azh-featured-badge"><?= !empty($p['demo'])?'SAMPLE · NOT FOR SALE':(!empty($p['featured'])?'Studio pick':'Featured') ?></span></div>
-<div class="azh-featured-meta"><strong><?= az_h($p['title']) ?></strong><small><?= az_h($p['categoryLabel']) ?></small><b>$<?= az_h(number_format($p['priceCents']/100,2)) ?></b>
+<div class="azh-featured-meta"><strong><?= az_h($p['title']) ?></strong><small><?= az_h($p['categoryLabel']) ?></small><b><?=!empty($p['priceFrom'])?'From ':''?>$<?= az_h(number_format($p['priceCents']/100,2)) ?></b>
 <?php if(!empty($p['demo'])||$preview): ?><span class="azh-demo-button" aria-disabled="true"><?= !empty($p['demo'])?'Sample product':'Product preview' ?></span>
 <?php else: ?><a href="shop-product.php?id=<?= az_h($p['id']) ?>">View product <span aria-hidden="true">→</span></a><?php endif; ?></div>
 </article><?php endforeach; ?></div>
@@ -139,7 +139,7 @@ $tag=$showCatalog?'a':'div'; ?>
 <p class="azh-shop-card-description"><?= az_h($p['description']) ?></p>
 <?php if(!empty($p['recommendation'])): ?><p class="azh-shop-creator">Featured by <?= az_h($p['recommendation']['credit']) ?> · <a href="<?= az_h($p['recommendation']['url']) ?>">Watch video →</a></p><?php endif; ?>
 <?php if(!empty($p['bundleContents'])): ?><div class="azh-shop-bundle"><strong>Includes</strong><?php foreach($p['bundleContents'] as $part): ?><a href="<?= az_h($part['url']) ?>"><?= az_h($part['title']) ?></a><?php endforeach; ?><small>Sold as one separately stocked SKU; component inventory is not reserved.</small></div><?php endif; ?>
-<div class="azh-commerce-card-footer azh-shop-card-footer"><strong>$<?= az_h(number_format($p['priceCents']/100,2)) ?> USD</strong>
+<div class="azh-commerce-card-footer azh-shop-card-footer"><strong><?=!empty($p['priceFrom'])?'From ':''?>$<?= az_h(number_format($p['priceCents']/100,2)) ?> USD</strong>
 <?php if(!empty($p['demo'])): ?><button type="button" class="azh-demo-button" disabled>Demo only · Checkout unavailable</button><small>Example product. No order or payment can be placed.</small>
 <?php else: ?><?php if(!$preview): ?><a class="azh-shop-details" href="shop-product.php?id=<?= az_h($p['id']) ?>">View photos &amp; details</a><?php endif; ?>
 <?php if(!$p['fulfillment']['inStock']): ?><p>Out of stock · Checkout paused</p><?php elseif($p['fulfillment']['stockMode']==='made_to_order'): ?><p>Made to order · <?= (int)$p['fulfillment']['handlingDays'] ?>-day handling</p><?php elseif($p['fulfillment']['lowStock']): ?><p>Only <?= (int)$p['fulfillment']['available'] ?> left</p><?php endif; ?>

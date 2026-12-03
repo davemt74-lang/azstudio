@@ -114,13 +114,14 @@ function az_return_admin_transition(array $user,array $body): array
                 throw new AzHttpError(409,'Resolve the payment state before issuing replacements.','payment_state_changed');
             // For like-for-like replacements, reserve fresh inventory. There is
             // no new sale, payout, or extra charge during exchange approval.
-            az_inventory_reserve($db,$row['product_id'],(int)$row['quantity'],
+            if($option=az_variant_order($row['order_id']))az_variant_reserve($option['variant_id'],(int)$row['quantity'],$id,'exchange');
+            else az_inventory_reserve($db,$row['product_id'],(int)$row['quantity'],
                 hash('sha256','exchange|'.$id),'exchange',$row['order_id'],null);
             $state='exchange_approved';
         }elseif($action==='dispatch_exchange'){
             if($before!=='exchange_approved'||$row['kind']!=='exchange')
                 throw new AzHttpError(409,'Exchange replacement must be approved and stock reserved.','invalid_transition');
-            az_inventory_resolve($db,hash('sha256','exchange|'.$id),'consumed');
+            if(az_variant_order($row['order_id']))az_variant_resolve($id,'consumed','exchange');else az_inventory_resolve($db,hash('sha256','exchange|'.$id),'consumed');
             $q=$db->prepare("SELECT COUNT(*) FROM commerce_returns WHERE replacement_reference=? AND id<>?");
             $q->execute([$evidence,$id]);
             if((int)$q->fetchColumn()>0)throw new AzHttpError(409,'Replacement reference already used.','duplicate_replacement_reference');
