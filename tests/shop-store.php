@@ -16,7 +16,7 @@ foreach ([1 => 'admin', 2 => 'customer', 3 => 'fan'] as $id => $role) {
 }
 $admin = az_account_user(1); $buyer = az_account_user(2); $other = az_account_user(3);
 try {
-    store_ok(az_schema_version($db) === 66, 'Fresh schema includes account-owned shopping.');
+    store_ok(az_schema_version($db) === 67, 'Fresh schema includes account-owned shopping.');
     $home = az_shop_homepage_default(); $home['heading'] = 'Preserved shop design'; $home['sampleEnabled'] = true; $home['featuredProductIds'] = ['demo-hoodie'];
     $db->prepare('UPDATE shop_homepage_settings SET draft_json=?,published_json=? WHERE id=1')->execute([json_encode($home), json_encode($home)]);
     $db->exec('UPDATE studio_schema SET version=59'); az_upgrade_shop_store_schema($db); az_upgrade_shop_store_schema($db);

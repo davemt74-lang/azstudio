@@ -33,5 +33,5 @@ az_shop_page_start('Checkout', $user, 'shop');
 <?php if ($product['localEnabled'] && $product['fulfillment']['inStock']): ?><button class="azh-store-button" type="button" data-local-order data-local-enabled="1" data-product-id="<?= az_h($product['id']) ?>" data-product-title="<?= az_h($product['title']) ?>" data-price-cents="<?= (int)$product['priceCents'] ?>" data-channel="shop" data-csrf="<?= az_h(az_csrf_token()) ?>">Cash pickup / delivery</button><?php endif; ?>
 <p><a href="shop-product.php?id=<?= az_h($product['id']) ?>">Product details</a></p></section></article>
 <?php endif; ?>
-<link rel="stylesheet" href="assets/commerce-shipping-checkout.css?v=1.35.0"><link rel="stylesheet" href="assets/commerce-local.css?v=1.32.0"><script type="module" src="assets/commerce-checkout.js?v=1.69.0"></script><script type="module" src="assets/commerce-shipping-checkout.js?v=1.35.0"></script><script type="module" src="assets/commerce-local.js?v=1.69.0"></script>
-<script type="module" src="assets/shop-coupons.js?v=1.69.0"></script><?php az_shop_page_end(); ?>
+<link rel="stylesheet" href="assets/commerce-shipping-checkout.css?v=1.35.0"><link rel="stylesheet" href="assets/commerce-local.css?v=1.32.0"><script type="module" src="assets/commerce-checkout.js?v=1.70.0"></script><script type="module" src="assets/commerce-shipping-checkout.js?v=1.35.0"></script><script type="module" src="assets/commerce-local.js?v=1.70.0"></script>
+<script type="module" src="assets/shop-coupons.js?v=1.70.0"></script><?php az_shop_page_end(); ?>

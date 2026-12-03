@@ -4,7 +4,7 @@ require __DIR__.'/shop-cart.php';
 $checks=0;$settingsFile=AZ_STORAGE.'/mail-settings.php';$backup=is_file($settingsFile)?file_get_contents($settingsFile):null;
 function notice_queue(string $status='pending',int $buyer=2):string{global $db;$id=az_shop_mail_insert($buyer,'order','Order update fixture','A verified state changed.','shop-orders.php');if($status!=='pending')$db->prepare('UPDATE shop_order_mail SET status=? WHERE id=?')->execute([$status,$id]);return $id;}
 try{
-    cart_ok(az_schema_version($db)===66,'Fresh install includes notification outboxes without changing existing orders.');
+    cart_ok(az_schema_version($db)===67,'Fresh install includes notification outboxes without changing existing orders.');
     $q=$db->prepare("SELECT COUNT(*) FROM shop_order_notifications WHERE checkout_id=? AND kind='paid'");$q->execute([$parent['id']]);cart_ok((int)$q->fetchColumn()===1,'A grouped payment emits one customer confirmation.');
     cart_ok((int)$db->query("SELECT COUNT(*) FROM shop_order_notifications WHERE kind='refund'")->fetchColumn()===2,'Actual signed refunds notify the customer without allocation guesses.');
     $modelView=az_shop_notifications_page($other);cart_ok(!$modelView['items'],'Another account cannot read buyer notification history.');

@@ -1,3 +1,7 @@
+## v1.70.0 — Category pages and header images
+
+Collection/category links open a dedicated category page with a header and its filtered products. **Shop categories** now includes header-image upload, replacement, removal and description controls. Search, sorting and Load more preserve the selected category. Schema 66 → 67 preserves the existing catalog and orders. See `docs/RELEASE_1_70_0.txt`.
+
 ## v1.69.0 — Header shopping cart
 
 One right-aligned shopping cart icon opens a dropdown with real items, quantities and the current subtotal for guests and members. View cart keeps the full page for editing and checkout. The public text Cart link is removed. See `docs/RELEASE_1_69_0.txt`.

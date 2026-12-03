@@ -2,9 +2,14 @@
 declare(strict_types=1);
 
 /** The published shop and unsaved admin preview share this exact markup. */
-function az_shop_homepage_render(array $layout, bool $preview=false, bool $isAdmin=false): string
+function az_shop_homepage_render(array $layout, bool $preview=false, bool $isAdmin=false, ?array $categoryPage=null): string
 {
     $layout=az_shop_homepage_normalize($layout);
+    if ($categoryPage) {
+        foreach (['hero', 'categories', 'featured'] as $section) $layout['sections'][$section] = false;
+        $layout['sections']['catalog'] = true;
+    }
+    $catalogRoute = $categoryPage ? 'shop-category.php' : 'shop.php';
     $all=az_is_installed()?az_shop_public_products():[];
     if(az_is_installed()&&$layout['featuredMode']==='manual'){
         $selected=array_values(array_filter($layout['featuredProductIds'],static fn($id)=>az_valid_id($id)));
@@ -15,7 +20,7 @@ function az_shop_homepage_render(array $layout, bool $preview=false, bool $isAdm
         }
     }
     $serverCatalog = !$preview && az_is_installed() && az_schema_version(az_db()) >= 60;
-    $store = $serverCatalog ? az_shop_store_page($layout, $_GET) : null;
+    $store = $serverCatalog ? az_shop_store_page($layout, $categoryPage ? array_replace($_GET, ['category' => $categoryPage['slug']]) : $_GET) : null;
     $visible=array_values(array_filter($all,static fn($p)=>!empty($layout['categories'][$p['category']]??false) && (!$serverCatalog || az_shop_category_enabled($p['category'], $layout))));
     $demo=!empty($layout['sampleEnabled'])?array_values(array_filter(az_shop_homepage_demo_products(),static fn($p)=>!empty($layout['categories'][$p['category']]??false))):[];
     $products=$serverCatalog ? $store['products'] : array_merge($visible,$demo);
@@ -78,8 +83,9 @@ function az_shop_homepage_render(array $layout, bool $preview=false, bool $isAdm
     ob_start();
     ?>
 <main class="azh-commerce azh-commerce-public azh-shop azh-shop-v157" id="azh-shop" data-server-catalog="<?= $serverCatalog ? 'true' : 'false' ?>" data-font="<?= az_h($layout['fontStyle']) ?>" data-hero-align="<?= az_h($layout['heroAlignment']) ?>" data-mobile-hero-align="<?= az_h($layout['mobileHeroAlignment']) ?>" style="<?= az_h($style) ?>">
-<?php if($isAdmin): ?><div class="azh-shop-admin-link"><?php if($preview): ?><strong>Shop homepage preview</strong><span>PRIVATE DRAFT PREVIEW — NOT PUBLISHED</span><?php else: ?><a href="shop-homepage-editor.php">Edit shop homepage</a><?php endif; ?></div><?php endif; ?>
+<?php if($isAdmin): ?><div class="azh-shop-admin-link"><?php if($preview): ?><strong>Shop homepage preview</strong><span>PRIVATE DRAFT PREVIEW — NOT PUBLISHED</span><?php elseif ($categoryPage): ?><a href="shop-categories.php#category-<?= az_h($categoryPage['slug']) ?>">Edit category header</a><?php else: ?><a href="shop-homepage-editor.php">Edit shop homepage</a><?php endif; ?></div><?php endif; ?>
 <?php if(!$preview&&$layout['storeEnabled']&&az_is_installed())az_sale_banners(); ?><div class="azh-shop-sections">
+<?php if ($categoryPage && $layout['storeEnabled']) az_render_shop_category_header($categoryPage, $layout); ?>
 <?php if($layout['sections']['hero']): ?>
 <section class="azh-shop-section azh-shop-hero-v157" data-section="hero" style="order:<?= (int)$order['hero'] ?>;<?= az_h($heroStyle) ?>" aria-labelledby="azh-hero-headline">
 <div class="azh-hero-overlay"></div><div class="azh-shop-hero-copy">
@@ -99,7 +105,7 @@ function az_shop_homepage_render(array $layout, bool $preview=false, bool $isAdm
 $image=az_shop_homepage_category_image_src($slug,$layout['categoryCards'][$slug]['image']);
 $defaultImage=$layout['categoryCards'][$slug]['image']==='default';
 $tag=$showCatalog?'a':'div'; ?>
-<<?= $tag ?> class="azh-category-tile" data-category-card="<?= az_h($slug) ?>"<?php if($defaultImage): ?> data-default-category-image<?php endif; ?><?php if($showCatalog): ?> href="<?= $serverCatalog ? 'shop.php?category=' . az_h($slug) . '#shop-browse' : '#shop-browse' ?>" data-shop-category-jump="<?= az_h($slug) ?>"<?php endif; ?>>
+<<?= $tag ?> class="azh-category-tile" data-category-card="<?= az_h($slug) ?>"<?php if($defaultImage): ?> data-default-category-image<?php endif; ?><?php if($showCatalog): ?> href="<?= $serverCatalog ? az_h(az_shop_category_url($slug)) : '#shop-browse' ?>" data-shop-category-jump="<?= az_h($slug) ?>"<?php endif; ?>>
 <?php if($image!==''): ?><img src="<?= az_h(az_url($image)) ?>" alt="" loading="lazy" decoding="async"><?php endif; ?><span class="azh-category-title"><?= az_h($label) ?></span></<?= $tag ?>>
 <?php endforeach; ?>
 <?php if(!$categoryLabels): ?><p class="azh-shop-empty">Collections will appear here when products are available.</p><?php endif; ?>
@@ -121,11 +127,11 @@ $tag=$showCatalog?'a':'div'; ?>
 <?php if($layout['sections']['catalog']): ?>
 <section class="azh-shop-section azh-shop-catalog" data-section="catalog" id="shop-browse" style="order:<?= (int)$order['catalog'] ?>">
 <div class="azh-shop-section-heading"><div><p class="azh-shop-kicker">THE COMPLETE EDIT</p><h2 id="azh-catalog-title"><?= az_h($layout['catalogTitle']) ?></h2></div><span id="azh-shop-count" role="status" aria-live="polite"><?= $serverCatalog ? $store['total'] : count($products) ?> products</span></div>
-<?php if ($serverCatalog): ?><form class="azh-shop-tool-row" method="get" action="shop.php#shop-browse"><input type="hidden" name="category" value="<?= az_h($store['category']) ?>"><input type="hidden" name="sale" value="<?=az_h($store['sale'])?>"><label class="azh-shop-search">Search products<input id="azh-shop-query" name="q" type="search" value="<?= az_h($store['search']) ?>" placeholder="Search products…" maxlength="100"></label><label class="azh-shop-sort">Sort by<select name="sort" id="azh-shop-sort" data-store-sort><?php foreach (['featured' => 'Featured first', 'name' => 'Name A–Z', 'price-low' => 'Price: low to high', 'price-high' => 'Price: high to low'] as $key => $label): ?><option value="<?= $key ?>"<?= $store['sort'] === $key ? ' selected' : '' ?>><?= $label ?></option><?php endforeach; ?></select></label><button class="azh-store-button" type="submit">Search</button></form>
+<?php if ($serverCatalog): ?><form class="azh-shop-tool-row" method="get" action="<?= $catalogRoute ?>#shop-browse"><input type="hidden" name="category" value="<?= az_h($store['category']) ?>"><input type="hidden" name="sale" value="<?=az_h($store['sale'])?>"><label class="azh-shop-search">Search products<input id="azh-shop-query" name="q" type="search" value="<?= az_h($store['search']) ?>" placeholder="Search products…" maxlength="100"></label><label class="azh-shop-sort">Sort by<select name="sort" id="azh-shop-sort" data-store-sort><?php foreach (['featured' => 'Featured first', 'name' => 'Name A–Z', 'price-low' => 'Price: low to high', 'price-high' => 'Price: high to low'] as $key => $label): ?><option value="<?= $key ?>"<?= $store['sort'] === $key ? ' selected' : '' ?>><?= $label ?></option><?php endforeach; ?></select></label><button class="azh-store-button" type="submit">Search</button></form>
 <?php else: ?><div class="azh-shop-tool-row"><label class="azh-shop-search">Search products<input id="azh-shop-query" type="search" placeholder="Search names, categories, products…" autocomplete="off" maxlength="100"></label><label class="azh-shop-sort">Sort by<select id="azh-shop-sort"><option value="featured">Featured first</option><option value="name">Name A–Z</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option></select></label></div><?php endif; ?>
 <?php if($serverCatalog&&$store['promotion']): ?><p class="azh-sale-collection" data-sale-collection>Offer: <?=az_h($store['promotion']['title'])?> · <a href="shop.php#shop-browse">Clear offer filter</a></p><?php endif; ?><div class="azh-shop-filters" aria-label="Product collections"><?php if ($serverCatalog): ?><a class="<?= $store['category'] === 'all' ? 'is-current' : '' ?>" href="shop.php?<?= az_h(http_build_query(['category' => 'all', 'q' => $store['search'], 'sort' => $store['sort'],'sale'=>$store['sale']])) ?>#shop-browse"<?= $store['category'] === 'all' ? ' aria-current="page"' : '' ?>>All products</a><?php else: ?><button type="button" class="is-current" data-shop-filter="all" aria-pressed="true">All products</button><?php endif; ?>
 <?php foreach($categoryLabels as $slug=>$label): ?>
-<?php if ($serverCatalog): ?><a class="<?= $store['category'] === $slug ? 'is-current' : '' ?>" href="shop.php?<?= az_h(http_build_query(['category' => $slug, 'q' => $store['search'], 'sort' => $store['sort'],'sale'=>$store['sale']])) ?>#shop-browse"<?= $store['category'] === $slug ? ' aria-current="page"' : '' ?>><?= az_h($label) ?></a><?php else: ?><button type="button" data-shop-filter="<?= az_h($slug) ?>" aria-pressed="false"><?= az_h($label) ?></button><?php endif; ?>
+<?php if ($serverCatalog): ?><a class="<?= $store['category'] === $slug ? 'is-current' : '' ?>" href="<?= az_h(az_shop_category_url($slug, ['q' => $store['search'], 'sort' => $store['sort'],'sale'=>$store['sale']])) ?>"<?= $store['category'] === $slug ? ' aria-current="page"' : '' ?>><?= az_h($label) ?></a><?php else: ?><button type="button" data-shop-filter="<?= az_h($slug) ?>" aria-pressed="false"><?= az_h($label) ?></button><?php endif; ?>
 <?php endforeach; ?></div>
 <div class="azh-commerce-list azh-commerce-grid azh-shop-grid" id="azh-shop-products" aria-label="Available products"<?php if ($serverCatalog): ?> data-store-append-list<?php endif; ?>>
 <?php foreach($products as $p): ?>
@@ -152,7 +158,7 @@ $tag=$showCatalog?'a':'div'; ?>
 <?php endif; ?></div></div></article><?php endforeach; ?>
 <?php if(!$products): ?><div class="azh-shop-empty"><strong>New favorites are on the way.</strong><p>Curated products appear here once approved.</p></div><?php endif; ?>
 </div><p id="azh-shop-no-matches" class="azh-shop-empty" hidden>No products match those filters. Try another collection or search.</p>
-<?php if ($serverCatalog && $store['hasMore']): ?><div class="azh-store-more"><a class="azh-store-button" data-store-more href="shop.php?<?= az_h(http_build_query(['category' => $store['category'], 'q' => $store['search'], 'sort' => $store['sort'],'sale'=>$store['sale'], 'page' => $store['page'] + 1])) ?>#shop-browse">Load more</a></div><?php endif; ?><?php if ($serverCatalog): ?><p class="azh-shop-load-status" data-store-load-status role="status"></p><?php endif; ?>
+<?php if ($serverCatalog && $store['hasMore']): ?><div class="azh-store-more"><a class="azh-store-button" data-store-more href="<?= $catalogRoute ?>?<?= az_h(http_build_query(['category' => $store['category'], 'q' => $store['search'], 'sort' => $store['sort'],'sale'=>$store['sale'], 'page' => $store['page'] + 1])) ?>#shop-browse">Load more</a></div><?php endif; ?><?php if ($serverCatalog): ?><p class="azh-shop-load-status" data-store-load-status role="status"></p><?php endif; ?>
 </section><?php endif; ?>
 <?php if($layout['sections']['support']): ?><section class="azh-shop-section azh-shop-support" data-section="support" style="order:<?= (int)$order['support'] ?>"><div><strong>Curated by AZHottie.</strong><p>Explore products and creator collections with a personal touch.</p></div><div class="azh-commerce-actions"><?php if(!$preview): ?><button type="button" class="azh-commerce-small" data-local-status>Check a cash order</button><?php endif; ?><a href="returns.php">Returns &amp; exchanges →</a></div></section><?php endif; ?>
 <?php endif; ?>

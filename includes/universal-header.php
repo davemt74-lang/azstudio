@@ -27,7 +27,7 @@ function az_render_universal_header(string $current, ?array $user = null, bool $
         require_once __DIR__ . '/member-layout.php';
     }
     ?>
-<link rel="stylesheet" href="<?= az_h(az_url('assets/header-cart.css?v=1.69.0')) ?>">
+<link rel="stylesheet" href="<?= az_h(az_url('assets/header-cart.css?v=1.70.0')) ?>">
 <header id="azh-global-header" class="azh-global-header" data-authenticated="<?= $signedIn ? 'true' : 'false' ?>">
   <div class="azh-global-header__inner">
     <?php if ($signedIn): ?>
@@ -98,14 +98,14 @@ function az_render_universal_header(string $current, ?array $user = null, bool $
   <div id="azh-aw-content" class="azh-aw-content" role="tabpanel" aria-labelledby="azh-aw-tab-notifications" tabindex="0"><p class="azh-aw-loading">Loading verified activity…</p></div>
   <div class="azh-aw-footer"><a href="agent-chat.php">Ask AZHottie Agent <span aria-hidden="true">↗</span></a><small>Assignments and approvals change only when you confirm an action.</small></div>
 </aside>
-<script type="module" src="assets/agent-workspace.js?v=1.69.0"></script>
+<script type="module" src="assets/agent-workspace.js?v=1.70.0"></script>
 <?php endif; ?>
 <?php if ($signedIn && !$hasWorkspace): ?>
   <link rel="stylesheet" href="assets/member-layout.css?v=1.57.1">
   <aside class="azh-floating-sidebar" id="azh-side-navigation" aria-label="Workspace sidebar" hidden><?php az_render_member_nav_links($current, $user); ?></aside>
 <?php endif; ?>
 <script defer src="assets/universal-header.js?v=1.57.1"></script>
-<script defer src="<?= az_h(az_url('assets/header-cart.js?v=1.69.0')) ?>"></script>
+<script defer src="<?= az_h(az_url('assets/header-cart.js?v=1.70.0')) ?>"></script>
 
 <?php
 }

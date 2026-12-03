@@ -82,6 +82,7 @@ jobs:
           php tests/shop-store.php
           php tests/shop-cart.php
           php tests/header-cart.php
+          php tests/shop-category-pages.php
           php tests/shop-variants.php
           php tests/shop-notifications.php
           php tests/shop-coupons.php
@@ -132,6 +133,8 @@ jobs:
           google-chrome --version
       - name: Header cart browser acceptance
         run: python tests/header-cart-browser.py
+      - name: Category pages and image upload acceptance
+        run: python tests/shop-category-pages-browser.py
       - run: |
           python tests/commerce_browser.py
           python tests/commerce_local_browser.py

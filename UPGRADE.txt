@@ -1,3 +1,5 @@
+1.70.0: dedicated category pages and admin header-image uploads. Additive schema 67 retains the catalog, inventory and orders. Preserve storage/config/uploads. Upload all files and test Shop categories > Upload category header image. See docs/RELEASE_1_70_0.txt.
+
 1.69.0: right-aligned header cart icon with a dropdown, live saved items and View cart. The full cart page remains. No new schema migration; preserve storage/config/uploads and upload all files, including the new header-cart assets and shop-cart-summary.php. See docs/RELEASE_1_69_0.txt.
 
 1.68.0: additive schema 66 adds scheduled shop sales, targets, audit history and purchased-item price snapshots. Preserve storage/config/uploads. See docs/RELEASE_1_68_0.txt. This full build includes notifications and coupons. Configure SMTP/cron if using email and validate configured Stripe test-mode checkout before live use.

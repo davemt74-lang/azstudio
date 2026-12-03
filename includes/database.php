@@ -98,6 +98,7 @@ function az_db(): PDO
     if (function_exists('az_upgrade_shop_notifications_schema') && az_schema_version($GLOBALS['az_database']) >= 63) { az_upgrade_shop_notifications_schema($GLOBALS['az_database']); }
     if (function_exists('az_upgrade_shop_coupons_schema') && az_schema_version($GLOBALS['az_database']) >= 64) { az_upgrade_shop_coupons_schema($GLOBALS['az_database']); }
     if (function_exists('az_upgrade_shop_promotions_schema') && az_schema_version($GLOBALS['az_database']) >= 65) { az_upgrade_shop_promotions_schema($GLOBALS['az_database']); }
+    if (function_exists('az_upgrade_shop_category_pages_schema') && az_schema_version($GLOBALS['az_database']) >= 66) { az_upgrade_shop_category_pages_schema($GLOBALS['az_database']); }
     return $GLOBALS['az_database'];
 }
 
@@ -196,6 +197,7 @@ function az_create_schema(PDO $db): void
     if (function_exists('az_upgrade_shop_notifications_schema') && az_schema_version($db) >= 63) { az_upgrade_shop_notifications_schema($db); }
     if (function_exists('az_upgrade_shop_coupons_schema') && az_schema_version($db) >= 64) { az_upgrade_shop_coupons_schema($db); }
     if (function_exists('az_upgrade_shop_promotions_schema') && az_schema_version($db) >= 65) { az_upgrade_shop_promotions_schema($db); }
+    if (function_exists('az_upgrade_shop_category_pages_schema') && az_schema_version($db) >= 66) { az_upgrade_shop_category_pages_schema($db); }
 }
 
 

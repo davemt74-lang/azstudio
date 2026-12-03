@@ -34,7 +34,7 @@ foreach ([1 => 'admin', 2 => 'fan', 3 => 'model', 4 => 'customer', 5 => 'profess
 }
 $admin = az_account_user(1); $fan = az_account_user(2); $model = az_account_user(3);
 $customer = az_account_user(4); $professional = az_account_user(5);
-engagement_ok(az_schema_version($db) === 66, 'Fresh installation runs engagement migration.');
+engagement_ok(az_schema_version($db) === 67, 'Fresh installation runs engagement migration.');
 foreach (['feed_comment_moderation', 'feed_comment_reports', 'feed_engagement_requests', 'feed_post_likes', 'feed_comments'] as $table) $db->exec('DROP TABLE ' . $table);
 $db->exec('UPDATE studio_schema SET version=58');
 az_upgrade_feed_engagement_schema($db);
