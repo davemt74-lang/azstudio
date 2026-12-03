@@ -9,6 +9,7 @@ const freshToken=()=>{
   return Array.from(bytes,x=>x.toString(16).padStart(2,'0')).join('');
 };
 async function azCheckoutStart(form,extra={}){
+  if (azCheckoutRequireLogin(form, extra.quantity)) return;
   if(form.dataset.submitting==='1')return;
   const button=form.querySelector('button[type=submit]');
   const status=form.querySelector('[role=status]');
@@ -16,9 +17,11 @@ async function azCheckoutStart(form,extra={}){
   form.dataset.checkoutToken=token;
   form.dataset.submitting='1';
   if(button)button.disabled=true;
+  const quantityInput = form.elements?.quantity;
+  if (quantityInput) quantityInput.disabled = true;
   if(status)status.textContent='Creating your secure Stripe Checkout…';
   try{
-    const quantity=Number(extra.quantity||form.dataset.quantity||1);
+    const quantity=Number(extra.quantity||form.elements?.quantity?.value||form.dataset.quantity||1);
     if(!Number.isInteger(quantity)||quantity<1||quantity>10)
       throw new Error('Choose a valid quantity.');
     const url=new URL('commerce-checkout-api.php',document.baseURI);
@@ -37,6 +40,10 @@ async function azCheckoutStart(form,extra={}){
       headers:{'Content-Type':'application/json','X-CSRF-Token':form.dataset.csrf||''},
       body:JSON.stringify(body)});
     const answer=await res.json().catch(()=>null);
+    if (res.status === 401 && answer?.loginUrl) {
+      const login = new URL(answer.loginUrl, document.baseURI);
+      if (login.origin === location.origin && login.pathname.endsWith('/login.php')) { location.assign(login.href); return; }
+    }
     if(!res.ok||!answer?.ok)
       throw new Error(answer?.error?.message||'Unable to create checkout.');
     const destination=new URL(answer.data?.checkoutUrl||'');
@@ -47,14 +54,29 @@ async function azCheckoutStart(form,extra={}){
     if(status)status.textContent=error?.message||'Checkout is temporarily unavailable.';
     form.dataset.submitting='0';
     if(button)button.disabled=false;
+    if(quantityInput)quantityInput.disabled=false;
     throw error;
   }
 }
 window.azCheckoutStart=azCheckoutStart;
+function azCheckoutRequireLogin(form, quantity) {
+  if (document.getElementById('azh-global-header')?.dataset.authenticated !== 'false') return false;
+  const checkout = new URL('shop-checkout.php', document.baseURI);
+  checkout.searchParams.set('id', form.dataset.productId);
+  checkout.searchParams.set('quantity', String(quantity || form.elements?.quantity?.value || form.dataset.quantity || 1));
+  for (const key of ['channel','videoId','promotionId','roomId']) if(form.dataset[key]) checkout.searchParams.set(key, form.dataset[key]);
+  location.assign(checkout.href);
+  return true;
+}
 for(const form of checkoutButtons){
+  form.elements?.quantity?.addEventListener('input', () => {
+    if (form.dataset.submitting !== '1') delete form.dataset.checkoutToken;
+  });
   form.addEventListener('submit',event=>{
     event.preventDefault();
     if(form.dataset.submitting==='1')return;
+    if (azCheckoutRequireLogin(form)) return;
+    if (form.elements?.quantity) form.dataset.quantity = form.elements.quantity.value;
     if(form.dataset.shippingMode==='carrier'){
       if(typeof window.azShippingModalOpen==='function')
         window.azShippingModalOpen(form);

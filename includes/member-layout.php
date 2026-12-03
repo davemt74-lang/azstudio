@@ -6,7 +6,7 @@ declare(strict_types=1);
  */
 function az_is_admin_workspace_page(string $page, array $user): bool
 {
-    return in_array($page, ['feed-moderation','news-admin','admin-studio','live-director','live-productions','productions','director','library','interview','editor','profiles','casting','questionnaires','videos','user-submissions','publishing','commerce','shop-homepage-editor','accounts','admin','creator-club-admin'], true)
+    return in_array($page, ['shop-admin','shop-categories','shop-payments','feed-moderation','news-admin','admin-studio','live-director','live-productions','productions','director','library','interview','editor','profiles','casting','questionnaires','videos','user-submissions','publishing','commerce','shop-homepage-editor','accounts','admin','creator-club-admin'], true)
         || (az_has_role($user, 'admin') && in_array($page, ['creator-analytics','agent-chat','account','user','settings'], true));
 }
 
@@ -18,6 +18,8 @@ function az_render_member_nav_links(string $page, array $user): void
     $contributor = $admin || az_has_role($user, 'editor') || az_has_role($user, 'model') || az_has_role($user, 'professional');
     $links = [
         ['feed.php', 'News feed', 'feed', '▤'],
+        ['shop.php', 'Shop', 'shop', '◇'],
+        ['shop-orders.php', 'My orders', 'shop-orders', '▣'],
         ['dashboard.php', 'Overview', 'dashboard', '⌂'],
         ['agent-chat.php', 'Agent chat', 'agent-chat', '✧'],
         ['user.php', 'My profile', 'user', '◌'],
@@ -60,6 +62,9 @@ function az_render_member_nav_links(string $page, array $user): void
             ['publishing.php', 'Publishing & Growth', 'publishing', '◈'],
         ]],
         'commerce' => ['Commerce', '◇', [
+            ['shop-admin.php', 'Products & inventory', 'shop-admin', '▣'],
+            ['shop-categories.php', 'Shop categories', 'shop-categories', '◇'],
+            ['shop-payments.php', 'Stripe payments', 'shop-payments', '◈'],
             ['commerce.php', 'Commerce & Affiliates', 'commerce', '◆'],
             ['shop-homepage-editor.php', 'Shop Homepage Editor', 'shop-homepage-editor', '✎'],
             ['creator-club-admin.php', 'Membership reviews', 'creator-club-admin', '♡'],
@@ -74,7 +79,7 @@ function az_render_member_nav_links(string $page, array $user): void
         ]],
     ];
     $label = [
-        'feed'=>'News feed','feed-moderation'=>'Community moderation','news-admin'=>'News & posts','dashboard'=>'Overview','live'=>'Live AZHottie','admin-studio'=>'Admin overview','live-director'=>'Live Director','live-productions'=>'Saved live productions','agent-chat'=>'Agent chat','account'=>'My profile','user'=>'My profile','settings'=>'Account settings','calendar'=>'Private calendar',
+        'feed'=>'News feed','shop-admin'=>'Products & inventory','shop-categories'=>'Shop categories','shop-payments'=>'Stripe payments','shop-orders'=>'My orders','feed-moderation'=>'Community moderation','news-admin'=>'News & posts','dashboard'=>'Overview','live'=>'Live AZHottie','admin-studio'=>'Admin overview','live-director'=>'Live Director','live-productions'=>'Saved live productions','agent-chat'=>'Agent chat','account'=>'My profile','user'=>'My profile','settings'=>'Account settings','calendar'=>'Private calendar',
         'classes'=>'Classes','appointments'=>'Spa & appointments','my-work'=>'My assignments','my-videos'=>'My Videos',
         'my-camera'=>'Phone camera','productions'=>'Productions','director'=>'Production Director','library'=>'Interviews','my-media'=>'My media gallery','my-editor'=>'Video editor',
         'interview'=>'Recording room','editor'=>'Video editor','profiles'=>'Models',

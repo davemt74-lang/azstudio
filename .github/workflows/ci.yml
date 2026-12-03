@@ -79,6 +79,7 @@ jobs:
           php tests/admin-navigation-v1571.php
           php tests/news-feed.php
           php tests/feed-engagement.php
+          php tests/shop-store.php
 
   fixtures:
     name: SQLite permissions and migration fixtures
@@ -154,6 +155,7 @@ jobs:
           python tests/live-shopping-v141-browser.py
           python tests/news-feed-browser.py
           python tests/feed-engagement-browser.py
+          python tests/shop-store-browser.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -190,6 +192,7 @@ jobs:
             ${{ runner.temp }}/azh_campaign_v153_browser/*.png
             ${{ runner.temp }}/azh_news_feed_browser/*.png
             ${{ runner.temp }}/azh_feed_engagement_browser/*.png
+            ${{ runner.temp }}/azh_shop_store_browser/*.png
             ${{ runner.temp }}/azh_talent_v154_browser/*.png
           if-no-files-found: ignore
           retention-days: 14

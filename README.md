@@ -1,3 +1,13 @@
+# AZHottie Studio — v1.63.0
+
+**Real catalog and account-required Stripe checkout.** The eight sample items become normal editable products when upgrading an enabled sample storefront. Product pages, galleries, database category/search/price filters and Load more now work across the whole catalog. Guests can browse; sign-in or signup returns them to the selected checkout. Each Stripe checkout and confirmed order belongs to its customer account, with payment status, totals and shipping progress in **My orders**.
+
+**Commerce → Products & inventory** manages product details, prices, publication, stock and photos in one editor. **Shop categories** adds, renames, arranges and hides categories. **Stripe payments** stores protected server credentials, supports test/live configuration, pauses new checkouts and displays webhook setup/status. Existing creator affiliations, shipping, cash orders, refunds and fulfillment remain in Commerce. Staff order cards include the associated customer account.
+
+Schema **59 → 60** adds category records, buyer ownership and admin request receipts. Existing orders without a buyer remain unclaimed. Imported stock starts at zero until actual quantities are entered. If the previous shop did not enable samples, use **Products & inventory → Add starting products** once. See `docs/RELEASE_1_63_0.txt` and `UPGRADE.txt`.
+
+---
+
 # AZHottie Studio — v1.62.0
 
 **Member news feed and shared conversations.** Guests land on Shop, and signed-in accounts land on the news feed, including models and administrators. The former homepage is available under About. Public navigation removes Events, Classes and Appointments, and signed-in navigation removes the Classes and Appointments shortcuts.

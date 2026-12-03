@@ -3,21 +3,17 @@ declare(strict_types=1);
 require_once __DIR__.'/includes/bootstrap.php';require_once __DIR__.'/includes/universal-header.php';
 header('Cache-Control: no-store');header('X-Content-Type-Options: nosniff');
 $id=is_string($_GET['id']??null)?$_GET['id']:'';$user=az_is_installed()?az_current_user():null;
-$home=az_shop_homepage_public();
-$products=$home['storeEnabled'] && az_is_installed()?array_values(array_filter(az_shop_public_products(),static fn($p)=>!empty($home['categories'][$p['category']]??false))):[];$p=null;
-if(az_valid_id($id))foreach($products as $candidate){if($candidate['id']===$id){$p=$candidate;break;}}
-if(!$p&&$home['storeEnabled']&&az_is_installed()&&az_valid_id($id)){
-    foreach(az_shop_public_products([$id]) as $candidate){
-        if($candidate['id']===$id&&!empty($home['categories'][$candidate['category']])){$p=$candidate;break;}
-    }
-}
-if($p)$p['bundleContents']=array_values(array_filter($p['bundleContents'],static fn($part)=>!empty($home['categories'][$part['category']??'other'])));
+$home=az_shop_homepage_public();$p=null;$products=[];
+try {
+    if(az_is_installed()) $p=az_shop_product_available($id);
+    if($p) $products=az_shop_store_page($home,['category'=>$p['category']])['products'];
+}catch(AzHttpError $error){$p=null;}
 if(!$p){http_response_code(404);}
 $stripe=az_stripe_public_status();
 ?><!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#fffafc">
 <title><?= $p?az_h($p['title']).' · ':'' ?>Shop · AZHottie</title><link rel="icon" href="assets/favicon.svg"><link rel="stylesheet" href="assets/style.css">
 <link rel="stylesheet" href="assets/universal-header.css?v=1.18.1"><link rel="stylesheet" href="assets/commerce.css?v=1.36.0">
-<link rel="stylesheet" href="assets/commerce-local.css?v=1.32.0"><link rel="stylesheet" href="assets/commerce-shipping-checkout.css?v=1.35.0"><link rel="stylesheet" href="assets/shop-v156.css?v=1.56.0"><link rel="stylesheet" href="assets/shop-v157.css?v=1.58.0"></head>
+<link rel="stylesheet" href="assets/commerce-local.css?v=1.32.0"><link rel="stylesheet" href="assets/commerce-shipping-checkout.css?v=1.35.0"><link rel="stylesheet" href="assets/shop-store.css?v=1.63.0"><link rel="stylesheet" href="assets/shop-v156.css?v=1.56.0"><link rel="stylesheet" href="assets/shop-v157.css?v=1.58.0"></head>
 <body data-page="shop" data-local-csrf="<?= az_h(az_csrf_token()) ?>"><?php az_render_universal_header('shop',$user); ?>
 <main class="azh-commerce azh-commerce-public azh-shop" id="azh-shop"><p class="azh-shop-crumb"><a href="shop.php">← All products</a></p>
 <?php if(!$p): ?><section class="azh-shop-empty"><h1>Product unavailable</h1><p>This product may have been removed or is no longer available for purchase.</p><a href="shop.php">Return to shop</a></section>
@@ -32,7 +28,7 @@ $stripe=az_stripe_public_status();
     </div><?php endif; ?>
   </div>
   <div class="azh-shop-detail-copy">
-    <p class="azh-shop-card-kicker"><?= az_h($p['categoryLabel']) ?> / AZHOTTIE</p>
+    <p class="azh-shop-card-kicker"><a href="shop.php?category=<?=az_h($p['category'])?>#shop-browse"><?= az_h($p['categoryLabel']) ?></a> / AZHOTTIE</p>
     <h1><?= az_h($p['title']) ?></h1>
     <?php if($p['tagline']): ?><p class="azh-shop-detail-tagline"><?= az_h($p['tagline']) ?></p><?php endif; ?>
     <p class="azh-shop-detail-description"><?= nl2br(az_h($p['description'])) ?></p>
@@ -55,14 +51,9 @@ $stripe=az_stripe_public_status();
  · <?= (int)$p['fulfillment']['handlingDays'] ?>-day handling</p>
 <?php endif; ?>
 </div>
-<?php if($p['stripeReady'] && $p['fulfillment']['inStock'] && ($p['fulfillment']['shippingRate']!=='carrier' || $p['fulfillment']['carrierCheckoutAvailable'])): ?>
-<form data-stripe-checkout data-csrf="<?= az_h(az_csrf_token()) ?>" data-product-id="<?= az_h($p['id']) ?>"
- data-product-title="<?= az_h($p['title']) ?>" data-price-cents="<?= (int)$p['priceCents'] ?>"
- data-shipping-mode="<?= az_h($p['fulfillment']['shippingRate']) ?>" data-channel="shop">
-<button class="azh-commerce-cta" type="submit"><?= $p['fulfillment']['shippingRate']==='carrier'?'Choose Shipping & Checkout':($stripe['mode']==='test'?'Test Stripe Checkout':'Secure Stripe Checkout') ?></button>
-<small role="status" aria-live="polite"></small></form>
-<?php elseif($p['checkoutMode']==='external' && $p['checkoutUrl']!==''): ?>
-<a href="<?= az_h($p['checkoutUrl']) ?>" rel="noopener noreferrer external nofollow" target="_blank" class="azh-commerce-cta">Visit seller checkout ↗</a><?php endif; ?>
+<?php if($p['fulfillment']['inStock'] && ($p['stripeReady'] || $p['checkoutUrl'])): ?>
+<a class="azh-commerce-cta" href="shop-checkout.php?id=<?=az_h($p['id'])?>"><?= $user ? 'Checkout' : 'Sign in to checkout' ?></a>
+<?php elseif($p['fulfillment']['inStock']): ?><p>Online payments are temporarily unavailable.</p><?php endif; ?>
 <?php if($p['localEnabled'] && $p['fulfillment']['inStock']): ?><button type="button" class="azh-commerce-cta azh-local-checkout-button"
 data-local-order data-local-enabled="1" data-product-id="<?= az_h($p['id']) ?>"
 data-product-title="<?= az_h($p['title']) ?>" data-price-cents="<?= (int)$p['priceCents'] ?>"
@@ -74,6 +65,6 @@ data-channel="shop" data-csrf="<?= az_h(az_csrf_token()) ?>">Pay with cash · Pi
 <?php if($item['images']): ?><img src="<?= az_h($item['images'][0]['src']) ?>" alt="<?= az_h($item['images'][0]['alt']) ?>" loading="lazy"><?php else: ?><span class="azh-shop-card-placeholder" aria-hidden="true">✳</span><?php endif; ?>
 <strong><?= az_h($item['title']) ?></strong><small>$<?= number_format($item['priceCents']/100,2) ?> USD</small></a><?php endforeach; ?></div></section><?php endif; ?>
 <?php endif; ?>
-</main><script type="module" src="assets/shop-v156.js?v=1.58.0"></script>
-<script type="module" src="assets/commerce-checkout.js?v=1.35.0"></script><script type="module" src="assets/commerce-shipping-checkout.js?v=1.35.0"></script>
-<script type="module" src="assets/commerce-local.js?v=1.32.0"></script></body></html>
+</main><script type="module" src="assets/shop-v156.js?v=1.63.0"></script>
+<script type="module" src="assets/commerce-checkout.js?v=1.63.0"></script><script type="module" src="assets/commerce-shipping-checkout.js?v=1.35.0"></script>
+<script type="module" src="assets/commerce-local.js?v=1.63.0"></script></body></html>

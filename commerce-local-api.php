@@ -17,6 +17,7 @@ try{
         az_json(['ok'=>true,'data'=>az_local_options($product['id'])]);
     }
     if($method==='POST'&&in_array($action,['create','status','cancel'],true)){
+        if ($action === 'create') az_require_auth(true);
         if($action!=='status')az_require_csrf();
         $body=az_json_body();session_write_close();
         if($action==='create')$result=az_local_create_order($body);

@@ -84,7 +84,7 @@ header('Cache-Control: private, no-store');header('X-Robots-Tag: noindex,nofollo
 </div></details>
 <details id="azh-history-controls"><summary>Version history &amp; restore</summary><div class="azh-shop-edit-fields"><p>Your latest 30 saved versions are kept on the server. Restoring changes the private draft; publishing is a separate action.</p><p id="azh-history-status" role="status"></p><ol id="azh-homepage-history" class="azh-homepage-history"></ol><p>Images used by a retained version stay protected. Remove an old version here before deleting its unused images.</p></div></details>
 <details id="azh-store-controls"><summary>Store visibility &amp; sample catalog</summary><div class="azh-shop-edit-fields"><label class="azh-shop-edit-switch"><input type="checkbox" name="storeEnabled"> Enable public ecommerce storefront</label>
-<label class="azh-shop-edit-switch"><input type="checkbox" name="sampleEnabled"> Display illustrative sample products</label>
+<label class="azh-shop-edit-switch"><input type="checkbox" name="sampleEnabled"> Show sample products in the design preview</label>
 <p>Samples are labeled and cannot be purchased. These changes go live when you publish.</p>
 </div></details>
 </fieldset></form>

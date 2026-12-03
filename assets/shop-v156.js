@@ -3,6 +3,7 @@ const initializedShops=new WeakSet();
 function initializeShop(shop){
   if(!shop||initializedShops.has(shop))return;
   initializedShops.add(shop);
+  if (shop.dataset.serverCatalog === 'true') return;
   const items=[...shop.querySelectorAll('[data-shop-product]')];
   const grid=shop.querySelector('#azh-shop-products');
   const query=shop.querySelector('#azh-shop-query');

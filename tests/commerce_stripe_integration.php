@@ -2,7 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__.'/../includes/bootstrap.php';
 if(!in_array('sqlite',PDO::getAvailableDrivers(),true)){fwrite(STDERR,"SQLite PDO unavailable\n");exit(2);}
-session_id('commerce-stripe-fixture');session_start();
+session_id('commerce-stripe-fixture');session_start();$_SESSION['user_id']=3;$_SESSION['password_version']=1;
 $GLOBALS['az_config_cache']=['app_secret'=>'fixture-secret-keep-private'];
 putenv('AZH_STRIPE_SECRET_KEY=sk_test_fixture_very_long_secret_key');
 putenv('AZH_STRIPE_WEBHOOK_SECRET=whsec_fixture_signing_secret');
