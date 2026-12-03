@@ -7,7 +7,7 @@ try{
  $gift=az_gift_order($user,$id);
  if(($_SERVER['REQUEST_METHOD']??'GET')==='POST'){
   az_require_csrf();$action=az_text($_POST['action']??'',20,'Gift action');
-  if($action==='received')az_gift_received($user,$_POST+['id'=>$id]);
+  if($action==='received')az_gift_received($user,array_replace($_POST,['id'=>$id]));
   elseif($action==='cancel')az_shop_single_cancel($id);
   elseif($action==='resume'&&!$gift['recipient']){$row=az_gift_row($id);$r=az_stripe_checkout_start(json_decode($row['resume_json'],true,16,JSON_THROW_ON_ERROR));header('Location: '.$r['checkoutUrl'],true,303);exit;}
   else throw new AzHttpError(400,'Gift action unavailable.','invalid_action');
@@ -15,7 +15,7 @@ try{
  }
 }catch(AzHttpError $e){http_response_code($e->status);$error=$e->getMessage();}
 az_shop_page_start('Gift details',$user,'wishlist');
-?><link rel="stylesheet" href="assets/shop-gifts.css?v=1.74.0"><section class="azh-gift-scope"><p><a href="gift-orders.php">All my gifts</a></p><h1>Gift details.</h1><?php if($error):?><p class="azh-store-error" role="alert"><?=az_h($error)?></p><?php endif;?><?php if(isset($_GET['saved'])):?><p class="azh-store-success" role="status">Gift updated.</p><?php endif;?>
+?><link rel="stylesheet" href="assets/shop-gifts.css?v=1.75.0"><section class="azh-gift-scope"><p><a href="gift-orders.php">All my gifts</a></p><h1>Gift details.</h1><?php if($error):?><p class="azh-store-error" role="alert"><?=az_h($error)?></p><?php endif;?><?php if(isset($_GET['saved'])):?><p class="azh-store-success" role="status">Gift updated.</p><?php endif;?>
 <?php if($gift):?><article class="azh-store-panel"><h2><?=az_h($gift['product_title'])?></h2><p>For @<?=az_h($gift['recipient_label'])?> · <?=(int)$gift['quantity']?> <?=$gift['quantity']==1?'item':'items'?></p><?php if($gift['mode']==='test'):?><p class="azh-store-note">Stripe test mode · This is a test gift.</p><?php endif;?>
 <p><strong>Payment:</strong> <?=az_h(str_replace('_',' ',$gift['payment_state']?:$gift['checkout_state']))?></p><p>Items: $<?=number_format($gift['amount_cents']/100,2)?> USD · Delivery: $<?=number_format($gift['shipping_fee_cents']/100,2)?> USD<?php if($gift['provider_total_cents']!==null):?> · Paid total: $<?=number_format($gift['provider_total_cents']/100,2)?> USD<?php endif;?></p>
 <?php if($gift['payment_state']):?><p><strong>Delivery:</strong> <?=az_h(str_replace('_',' ',$gift['shipping_status']??'awaiting dispatch'))?> · Received: <?=(int)$gift['received_quantity']?> / <?=(int)$gift['quantity']?></p><p>From <?=az_h($gift['from_name']?:'Anonymous admirer')?></p><?php if($gift['message']!==''):?><blockquote><?=nl2br(az_h($gift['message']))?></blockquote><?php endif;?><?php if((int)$gift['provider_refunded_cents']>0):?><p>Refunded: $<?=number_format($gift['provider_refunded_cents']/100,2)?> USD</p><?php endif;?><?php else:?><p>No payment has been confirmed. Returning from checkout does not confirm a purchase.</p><?php endif;?>

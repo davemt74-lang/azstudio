@@ -21,7 +21,7 @@ try {
     $listing=az_wishlist_owned_page($user,$kind,$page);
 } catch (AzHttpError $exception) { http_response_code($exception->status);$error=$exception->getMessage(); }
 az_shop_page_start($kind==='model'?'My model wishlist':'My wishlist',$user,'wishlist');
-?><link rel="stylesheet" href="assets/shop-gifts.css?v=1.74.0"><link rel="stylesheet" href="assets/shop-wishlists.css?v=1.74.0"><link rel="stylesheet" href="assets/shop-badges.css?v=1.74.0">
+?><link rel="stylesheet" href="assets/shop-gifts.css?v=1.75.0"><link rel="stylesheet" href="assets/shop-wishlists.css?v=1.75.0"><link rel="stylesheet" href="assets/shop-badges.css?v=1.75.0">
 <section class="azh-wishlist-scope"><p class="azh-wishlist-eyebrow">SAVED FAVORITES</p><h1><?=$kind==='model'?'My model wishlist.':'My wishlist.'?></h1>
 <nav class="azh-wishlist-tabs" aria-label="My wishlists"><a href="wishlist.php"<?=$kind==='personal'?' aria-current="page"':''?>>Personal wishlist</a><?php if (az_has_role($user,'model')): ?><a href="wishlist.php?list=model"<?=$kind==='model'?' aria-current="page"':''?>>Model wishlist</a><?php endif; ?></nav>
 <?php if ($error): ?><p class="azh-store-error" role="alert"><?=az_h($error)?></p><?php endif; ?>
@@ -32,4 +32,4 @@ az_shop_page_start($kind==='model'?'My model wishlist':'My wishlist',$user,'wish
 <?php if (!$error): ?><p class="azh-wishlist-count"><?=(int)$listing['total']?> <?=$listing['total']===1?'saved item':'saved items'?></p>
 <?php if (!$listing['items']): ?><div class="azh-wishlist-empty"><span aria-hidden="true">♡</span><h2>Make room for your favorites.</h2><p>Save products from the shop to start your <?=$kind==='model'?'model ':''?>wishlist.</p><a class="azh-store-button azh-store-button-primary" href="shop.php">Explore the shop</a></div><?php else: az_render_wishlist_cards($listing,true,$kind,$user); endif; ?>
 <?php if ($listing['hasMore']): ?><div class="azh-store-more"><a class="azh-store-button" data-store-more href="wishlist.php?list=<?=az_h($kind)?>&page=<?=$listing['page']+1?>">Load more</a></div><?php endif; ?><p data-store-load-status role="status"></p><?php endif; ?></section>
-<script type="module" src="assets/shop-store.js?v=1.74.0"></script><?php az_shop_page_end(); ?>
+<script type="module" src="assets/shop-store.js?v=1.75.0"></script><?php az_shop_page_end(); ?>

@@ -1,3 +1,8 @@
+v1.75.0 — Verified product reviews (schema 72 → 73)
+Upload the full release, preserving storage/config.php, app secret, uploads and private settings. The additive migration runs on first boot and creates reviews, audit history, request receipts and lookup indexes. Existing product and payment data is retained; no reviews are created automatically.
+Customers with verified historical live Stripe single/cart purchases can review through product pages. Test payments/manual payment records are not eligible. Reviews require admin publication, including after customer edits. A refund preserves the customer's review eligibility. Public display names are opt-in; account email/legal name is never substituted.
+Admin: Commerce → Product reviews. Customer: account menu → My reviews. Lists use Load more. Read the v1.74.0 gift tax limitation below before enabling gift purchases.
+
 v1.74.0 — Model wishlist gifts (schema 71 → 72)
 Upload the full release over the existing installation. Preserve storage/config.php, the app secret, uploads and all private settings. The additive migration runs on first boot, preserves wishlists, and defaults gift acceptance OFF. No addresses, stock quantities, payments or gift history are seeded into production.
 Models configure private delivery in My model wishlist. Encrypted addresses require the existing app secret; retain it in backups. Fulfillment staff can access the order destination; gift buyers cannot. Gift checkout currently requires shipping-enabled Stripe products and automatic tax OFF. Merchant tax configuration is never silently changed. Test-mode purchases remain separate from public live totals.

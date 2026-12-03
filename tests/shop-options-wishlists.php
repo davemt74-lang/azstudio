@@ -21,7 +21,7 @@ function wl_add(array $actor,string $product,string $kind='personal',string $var
 function wl_item(string $id):array { global $db;$q=$db->prepare('SELECT * FROM shop_wishlist_items WHERE id=?');$q->execute([$id]);return $q->fetch(); }
 function wl_profile(int $id,string $visibility):void { $profile=az_social_row($id);az_social_save(['revision'=>$profile['revision'],'handle'=>'wish-model-'.$id,'visibility'=>$visibility,'bio'=>'Public bio','tagline'=>'Model favorites'],$id); }
 
-wl_ok(az_schema_version($db)===72,'Fresh installs include option display and private/model wishlist storage.');
+wl_ok(az_schema_version($db)===73,'Fresh installs include option display and private/model wishlist storage.');
 $product=wl_product('Wish shirt');$second=wl_product('Another public product');
 $image=az_id();$foreign=az_id();
 foreach ([[$image,$product],[$foreign,$second]] as [$iid,$pid]) $db->prepare('INSERT INTO commerce_product_images(id,product_id,storage_name,mime_type,alt_text,sort_order,created_at) VALUES(?,?,?,?,?,?,?)')->execute([$iid,$pid,$iid.'.webp','image/webp','Red shirt photo',0,az_now()]);

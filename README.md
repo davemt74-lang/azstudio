@@ -1,3 +1,13 @@
+## v1.75.0 — verified product reviews
+
+Product pages show published customer reviews and verified rating totals. **Read or write a review** opens the full list and editor; lists use Load more. Signed-in purchasers can submit one 1–5-star review per product, choose an optional public display name, edit it, or withdraw it in **My reviews**. New and edited reviews return to Pending. The default public name is “AZHottie customer”; account names, email addresses and payment records are not exposed.
+
+Eligibility requires account-owned, confirmed **live-mode Stripe payment proof**, for single purchases or individually verified cart items. Test payments, pending checkouts, other accounts’ orders and orphan/manual payment labels do not qualify. A subsequent refund preserves historical purchase eligibility and does not automatically suppress negative feedback.
+
+Admin **Commerce → Product reviews** publishes or hides submissions, preserving the author’s rating/text. Hiding requires a reason. All author edits, withdrawals and moderation changes are audited with revisions; admins cannot republish a withdrawn review. Public product/category visibility also gates reviews and rating totals.
+
+Schema 73 is additive, preserves existing commerce/wishlist data, and adds review/gift lookup indexes. No production reviews or payments are seeded. Validation covers 34 review integrity checks, all 58 PHP suites, 484 JavaScript checks, and root/subfolder browser inspection including 320px and 414px. Provider events in acceptance fixtures are simulated.
+
 ## v1.74.0 — private model wishlist gifts
 
 Models can opt into gifts in **My model wishlist → Private gift delivery**. Add a private US delivery address, choose preferred sizes/colors, and set each wish’s requested quantity. Members can buy gifts with an optional name/message. **My gifts** shows sent/received orders and lets the recipient record received quantities. Wishlist and gift history use Load more.

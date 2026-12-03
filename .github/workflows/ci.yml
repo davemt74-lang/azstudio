@@ -91,6 +91,7 @@ jobs:
           php tests/shop-badges.php
           php tests/shop-options-wishlists.php
           php tests/shop-gifts.php
+          php tests/shop-reviews.php
           php tests/site-footer.php
           php tests/shop-variants.php
           php tests/shop-notifications.php
@@ -155,6 +156,8 @@ jobs:
         run: python tests/shop-options-wishlists-browser.py
       - name: Private model wishlist gift acceptance
         run: python tests/shop-gifts-browser.py
+      - name: Verified product review acceptance
+        run: python tests/shop-reviews-browser.py
       - run: |
           python tests/commerce_browser.py
           python tests/commerce_local_browser.py
