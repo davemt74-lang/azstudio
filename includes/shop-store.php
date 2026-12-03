@@ -136,6 +136,7 @@ function az_shop_store_page(array $layout, array $query, bool $admin = false): a
         $term = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], mb_strtolower($search)) . '%';
         array_push($args, $term, $term, $term);
     }
+    $promotion=null;$sale=az_text($query['sale']??'',32,'Promotion');if(!$admin&&$sale!==''){$promotion=az_sale_public_row($sale);$where.=' AND '.az_sale_eligible_sql($promotion);}
     $from = ' FROM commerce_products p LEFT JOIN commerce_product_catalog c ON c.product_id=p.id WHERE ' . $where;
     $q = az_db()->prepare('SELECT COUNT(*)' . $from); $q->execute($args); $total = (int)$q->fetchColumn();
     $orders = ['featured' => 'COALESCE(c.featured,0) DESC,p.created_at DESC,p.id', 'name' => 'p.title,p.id', 'price-low' => 'p.price_cents,p.id', 'price-high' => 'p.price_cents DESC,p.id'];
@@ -143,6 +144,7 @@ function az_shop_store_page(array $layout, array $query, bool $admin = false): a
         $price="CASE WHEN EXISTS(SELECT 1 FROM shop_variant_settings vs WHERE vs.product_id=p.id AND vs.enabled=1) THEN COALESCE((SELECT MIN(COALESCE(v.price_cents,p.price_cents)) FROM shop_product_variants v WHERE v.product_id=p.id AND v.active=1),p.price_cents) ELSE p.price_cents END";
         $orders['price-low']=$price.',p.id';$orders['price-high']=$price.' DESC,p.id';
     }
+    if(!$admin&&az_schema_version(az_db())>=66){$price=az_sale_sort_price_sql();$orders['price-low']=$price.',p.id';$orders['price-high']=$price.' DESC,p.id';}
     $q = az_db()->prepare('SELECT p.*,COALESCE(c.category,\'lifestyle\') AS category' . $from . ' ORDER BY ' . $orders[$sort] . ' LIMIT 24 OFFSET ' . (($page - 1) * 24));
     $q->execute($args); $rows = $q->fetchAll();
     if (!$admin) {
@@ -150,7 +152,7 @@ function az_shop_store_page(array $layout, array $query, bool $admin = false): a
         $rows = array_values(array_filter(array_map(static fn(array $row): ?array => $byId[$row['id']] ?? null, $rows)));
     }
     return ['products' => $rows, 'total' => $total, 'page' => $page, 'hasMore' => $page * 24 < $total,
-        'category' => $category, 'search' => $search, 'sort' => $sort, 'state' => $state];
+        'category' => $category, 'search' => $search, 'sort' => $sort, 'state' => $state,'sale'=>$sale,'promotion'=>$promotion];
 }
 
 function az_shop_store_counts(): array
@@ -225,6 +227,7 @@ function az_shop_admin_mutate(array $actor, string $action, array $body): array
         elseif ($action === 'category') $result = az_shop_category_save($body);
         elseif ($action === 'starters') $result = az_shop_import_starters($db, (int)$fresh['id']);
         elseif ($action === 'coupon') $result = az_coupon_save($fresh, $body);
+        elseif ($action === 'sale') $result = az_sale_save($fresh, $body);
         else throw new AzHttpError(400, 'Choose a valid catalog action.', 'invalid_action');
         $db->prepare('INSERT INTO shop_admin_requests(actor_id,request_token,fingerprint,result_json,created_at) VALUES(?,?,?,?,?)')
             ->execute([$fresh['id'], $token, $fingerprint, json_encode($result, JSON_THROW_ON_ERROR), az_now()]);

@@ -222,6 +222,7 @@ function az_news_excerpt(string $value, int $length = 260): string
 /** Module labels follow saved production records, including previously published cuts. */
 function az_news_source_module(array $row): array
 {
+    if($row['origin']==='promotion')return ['promotions','Shop promotions'];
     if ($row['origin'] === 'news') return $row['kind'] === 'product' ? ['products', 'Products'] : ['news', 'Studio posts'];
     if ($row['origin'] === 'club') return ['creator-club', 'Creator Club'];
     if ($row['origin'] === 'creator') return ['model-videos', 'Model videos'];
@@ -243,7 +244,7 @@ function az_news_source_module(array $row): array
 function az_member_news_feed(array $viewer, array $query): array
 {
     az_creator_club_require_active($viewer, az_db());
-    $source = az_enum($query['source'] ?? 'all', ['all', 'news', 'production', 'creator', 'club', 'products'], 'Feed filter');
+    $source = az_enum($query['source'] ?? 'all', ['all', 'news', 'production', 'creator', 'club', 'products','promotions'], 'Feed filter');
     $search = az_text($query['search'] ?? '', 120, 'Search');
     $page = az_integer($query['page'] ?? 1, 1, 100000, 'Page');
     $now = az_now();
@@ -255,7 +256,7 @@ function az_member_news_feed(array $viewer, array $query): array
         $after = $raw === false ? null : json_decode($raw, true);
         if (!is_array($after) || ($after['scope'] ?? null) !== $scope
             || !is_string($after['date'] ?? null) || !preg_match('/\A[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z\z/D', $after['date'])
-            || !in_array($after['origin'] ?? null, ['news', 'production', 'creator', 'club'], true)
+            || !in_array($after['origin'] ?? null, ['news', 'production', 'creator', 'club','promotion'], true)
             || !is_string($after['id'] ?? null) || !az_valid_id($after['id'])) {
             throw new AzHttpError(400, 'This feed page no longer matches your filters. Return to the latest posts.', 'invalid_feed_cursor');
         }
@@ -300,9 +301,14 @@ function az_member_news_feed(array $viewer, array $query): array
             LEFT JOIN personal_media m ON m.id=p.media_id AND m.user_id=p.creator_id
             WHERE $clubWhere",
     ];
+    $saleIds=array_column(array_filter(az_sale_public_campaigns(),static fn(array $s):bool=>(bool)$s['show_feed']),'id');
+    if($saleIds)$parts[]="SELECT s.id,s.title,s.description,'' AS summary,'AZHottie Shop' AS credit,s.published_at,s.updated_at,0 AS duration_ms,'' AS mime_type,
+        NULL AS cover_storage_name,'' AS cover_alt,s.revision AS source_revision,'promotion' AS origin,'' AS source_edit_json,NULL AS project_id,s.created_by AS owner_id,'post' AS kind,NULL AS product_id,'' AS audience
+        FROM shop_sale_campaigns s WHERE s.id IN (".implode(',',array_map(static fn($id)=>az_db()->quote($id),$saleIds)).')';
     $from = ' FROM (' . implode(' UNION ALL ', $parts) . ') AS posts WHERE published_at<=?';
     $args = [...$productArgs, ...$clubArgs, $now];
-    if ($source === 'products') {
+    if($source==='promotions'){$from.=" AND origin='promotion'";}
+    elseif ($source === 'products') {
         $from .= " AND origin='news' AND kind='product'";
     } elseif ($source === 'news') {
         $from .= " AND origin='news' AND kind<>'product'";
@@ -342,6 +348,7 @@ function az_member_news_feed(array $viewer, array $query): array
         $url = az_url(($news ? 'feed.php?post=' : 'watch.php?id=') . $row['id']);
         if ($club) $url = az_url('creator-club.php?creator=' . $row['owner_id'] . '#club-posts');
         if ($product) $url = az_url('shop-product.php?id=' . $product['id']);
+        if($row['origin']==='promotion')$url=az_url('shop.php?sale='.$row['id'].'#shop-browse');
         $cover = $row['cover_storage_name'] ? az_url($endpoint . '?' . $identity . '&type=' . ($club ? 'photo' : 'cover') . '&v=' . $row['source_revision']) : null;
         if ($product) $cover = $product['images'][0]['src'] ?? null;
         $posts[] = [

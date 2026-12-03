@@ -265,6 +265,7 @@ function az_stripe_checkout_start(array $body): array
                     throw new AzHttpError(409,'Checkout token belongs to a carrier shipping order.','token_reused');
                 $attempt=$old;
             }else{
+                az_sale_assert_coupon($couponCode,[$product]);
                 if(isset($body['expectedUnitCents'])&&az_integer($body['expectedUnitCents'],1,100000000,'Expected item price')!==(int)$product['price_cents'])throw new AzHttpError(409,'This product price changed. Review it before paying.','price_changed');
                 $now=az_now();$attemptId=az_id();$mode=$c['mode'];
                 $commission=$attributed?(int)$product['commission_bps']:0;
@@ -275,6 +276,7 @@ function az_stripe_checkout_start(array $body): array
                 $q->execute([$attemptId,$attemptKey,$id,$promotionId,$channel,$sourceRef,$qty,
                     (int)$product['price_cents'],(int)$product['price_cents']*$qty,
                     $commission,'USD',$mode,$shippingFee,$ship,$now,$now,(int)$buyer['id']]);
+                az_sale_snapshot($attemptId,$product);
                 if($needsQuote){
                     $selected=az_customer_ship_select($db,$attemptId,$product,$stock,$qty,$body,$mode);
                     $shippingFee=(int)$selected['rateCents'];

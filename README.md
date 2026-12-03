@@ -1,3 +1,7 @@
+## v1.68.0 — Scheduled shop promotions
+
+Shop admin now schedules category/product sales with real catalog selection, storefront banners, coupon-stacking controls and tagged member-feed posts. Effective prices match options, sorting, cart and Buy now; checkout/receipt snapshots survive offer changes. See `docs/RELEASE_1_68_0.txt` for scope and deployment checks.
+
 ## v1.67.0 — Coupons
 
 Shop admin now manages percentage/fixed-dollar coupon codes, schedules, minimum spend and usage limits. Guests can save a cart code through sign-in; Buy now supports a signed-in preview. Inventory and coupon reservations share a transaction, signed payments verify exact discounts, retries preserve checkout terms, and receipts/refunds use net merchandise. See `docs/RELEASE_1_67_0.txt` for scope and setup.

@@ -1,4 +1,4 @@
-# Shop build acceptance — v1.67.0
+# Shop build acceptance — v1.68.0
 
 Scores apply to the software criteria and isolated automated checks below.
 All listed criteria must pass; 10/10 does not certify a merchant account or a
@@ -52,3 +52,18 @@ acceptance; no real customer email is sent by these tests.
 10. Native admin/customer browser acceptance, Load more, ownership and widths down to 320 px.
 
 Scope: paid USD Stripe merchandise, one code per checkout; shipping/tax excluded and at least $0.50 in items remains. Fixtures verify software behavior without live card charges; configured Stripe test-mode acceptance remains a deployment check.
+
+## Promotions — 10/10 against software acceptance criteria
+
+1. Admin-only, CSRF-protected, idempotent and revision-checked campaign saves with audit history.
+2. Real category/product targeting, searched multi-selection and Load more across the catalog.
+3. Inclusive/exclusive Phoenix scheduling enforced by server reads without an open browser.
+4. Deterministic best-sale pricing, option prices and database sorting from the same rules.
+5. Storefront banners and actual sale filtering preserved through category/search/Load more.
+6. Explicit coupon stacking; sale-first calculations and clear conflicts for excluded carts.
+7. Stale-price/cart rejection before checkout, including campaign revisions.
+8. Agreed price/title snapshots retained by checkout and owned receipts after withdrawal.
+9. Tagged main-feed posts for all account roles; current visibility protects engagement reads.
+10. Native browser acceptance, role/CSRF boundaries, deployment preservation and responsive views to 320 px.
+
+Scope: automatic sales for Stripe products and their enabled cash option, with each discounted unit at least $0.50. External seller pricing stays with the seller. Software fixtures do not substitute for configured host/Stripe/SMTP acceptance.

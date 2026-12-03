@@ -120,7 +120,7 @@ function az_cart_coupon_mutate(string $action,array $body): void
         $q=az_db()->prepare('SELECT fingerprint FROM shop_cart_requests WHERE cart_id=? AND token=?');$q->execute([$cart['id'],$token]);if($old=$q->fetchColumn()){if($old!==$fingerprint)throw new AzHttpError(409,'Request already used for another change.','request_conflict');return [];}
         if(az_cart_open_checkout($cart['id']))throw new AzHttpError(409,'Continue or cancel the current checkout before changing its coupon.','checkout_open');
         if((int)$cart['revision']!==$revision)throw new AzHttpError(409,'Your cart changed. Reload before applying a coupon.','revision_conflict');
-        if($code!==''){$prepared=az_cart_prepare($cart,false);az_coupon_quote($code,$prepared['subtotal'],$cart['user_id']!==null?(int)$cart['user_id']:null,az_stripe_config()['mode']);}
+        if($code!==''){$prepared=az_cart_prepare($cart,false);az_sale_assert_coupon($code,array_column($prepared['items'],'public'));az_coupon_quote($code,$prepared['subtotal'],$cart['user_id']!==null?(int)$cart['user_id']:null,az_stripe_config()['mode']);}
         az_db()->prepare('DELETE FROM shop_cart_coupons WHERE cart_id=?')->execute([$cart['id']]);if($code!=='')az_db()->prepare('INSERT INTO shop_cart_coupons(cart_id,code,updated_at) VALUES(?,?,?)')->execute([$cart['id'],$code,az_now()]);
         az_db()->prepare('UPDATE shop_carts SET revision=revision+1,updated_at=? WHERE id=?')->execute([az_now(),$cart['id']]);
         az_db()->prepare('INSERT INTO shop_cart_requests(cart_id,token,fingerprint,result_json,created_at) VALUES(?,?,?,?,?)')->execute([$cart['id'],$token,$fingerprint,'{}',az_now()]);return [];

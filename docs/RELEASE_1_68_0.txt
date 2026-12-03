@@ -1,0 +1,59 @@
+AZHottie Studio 1.68.0 — Scheduled shop promotions
+
+Admin > Commerce now links directly to Shop email, Cart payments, Coupons and
+Promotions, with the current Commerce page highlighted.
+
+Admin > Shop > Promotions manages percentage or fixed dollars off each item,
+category/product/store targeting, Phoenix schedules, display priority, coupon
+stacking, storefront banners and opt-in member-feed posts. Product search spans
+the real catalog, preserves selections between searches and offers Load more.
+The campaign list also uses Load more. Draft, published, paused and archived
+states retain revision/audit history. Up to 50 campaigns may be published or
+scheduled at once; pause/archive old campaigns before adding more.
+
+Published schedules begin inclusively and end exclusively using server time.
+No open browser or cron worker is required to change effective prices. Empty
+start means immediate publication; empty end continues until paused/archived.
+Times entered in admin are Phoenix, Arizona (MST, UTC-7). Future, ended, paused,
+draft and archived offers do not appear in public banners or the member feed.
+
+The best eligible active price wins, with display priority and campaign identity
+breaking equal-price ties. Automatic sales do not compound with one another.
+Options are priced independently before deriving a product's From price or
+sorting the database catalog. Each discounted unit must remain at least $0.50;
+ineligible low-price units keep their regular price. Sales target products using
+Stripe checkout; an enabled cash option on those products uses the same sale
+price. External seller checkout prices remain controlled by that seller.
+
+Storefront offers link to actual eligible products and preserve sale/category,
+search and price sorting through Load more. Product pages, option selectors,
+cart items, Buy now and shipping quote snapshots use the same sale calculation.
+Regular-price labels refer to the matching selected/lowest-priced option.
+Stale price/cart submissions require review before creating a checkout.
+
+Coupons are excluded by default for a sale. If staff explicitly enables stacking,
+one valid coupon applies after sale merchandise prices; shipping/tax stay separate.
+An excluded sale anywhere in the cart blocks coupon use with a clear explanation.
+
+Each Stripe item records its campaign title, revision, regular unit price and
+agreed sale price. Existing checkout payloads and paid receipts retain this
+snapshot after an offer expires, pauses or changes. Signed payments and net
+merchandise/refund rules from 1.67.0 continue to apply. An offer edit never changes
+an existing payment or initiates refunds, transfers or marketing emails.
+
+Opted-in promotions appear in the main signed-in feed with the Shop promotions
+module tag for customers, fans, models and admins. They use the existing likes,
+comments and conversation permissions. Feed content reads the live campaign;
+withdrawal, expiry, shop closure or loss of eligible public products hides the
+post and blocks old conversation reads. Creator affiliate promotions remain a
+separate system and are preserved.
+
+Schema 66 is additive. Preserve storage/config/uploads when deploying this full
+ZIP. It also includes 1.66.0 order notifications and 1.67.0 coupons. Configure
+Shop email and its cron worker if email is desired. Validate your own Stripe
+test-mode checkout, webhook, SMTP account and host cron before relying on live
+delivery/payment behavior. Test fixtures do not send real mail or charge cards.
+
+Software acceptance: targeting/time boundaries, variant/database price parity,
+stacking, stale-price protection, owned snapshots, all-role feed visibility,
+native product selection/Load more, CSRF/admin boundaries and 1440/768/390/320 px.

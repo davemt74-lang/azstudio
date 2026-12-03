@@ -4,7 +4,7 @@ declare(strict_types=1);
 function az_variant_select(array $product,string $selected=''): void
 {
     $base=(int)az_commerce_row($product['id'])['price_cents'];
-    ?><label>Size / color<select name="variantId" aria-label="Size / color" required><option value="">Choose an option</option><?php foreach(az_variant_rows($product['id'],true) as $v):$available=az_variant_available($v);$price=$v['price_cents']!==null?(int)$v['price_cents']:$base;$title=$product['title'].' · '.az_variant_label($v); ?><option value="<?=az_h($v['id'])?>" data-cents="<?=$price?>" data-available="<?=$available===null?99:min(99,$available)?>" data-title="<?=az_h($title)?>"<?=$selected===$v['id']?' selected':''?><?=$available===0?' disabled':''?>><?=az_h(az_variant_label($v))?> · $<?=number_format($price/100,2)?><?=$available===0?' · Sold out':''?></option><?php endforeach; ?></select></label><?php
+    ?><label>Size / color<select name="variantId" aria-label="Size / color" required><option value="">Choose an option</option><?php foreach(az_variant_rows($product['id'],true) as $v):$available=az_variant_available($v);$price=az_sale_price($product['id'],$v['price_cents']!==null?(int)$v['price_cents']:$base,$product['checkoutMode'])['unitCents'];$title=$product['title'].' · '.az_variant_label($v); ?><option value="<?=az_h($v['id'])?>" data-cents="<?=$price?>" data-available="<?=$available===null?99:min(99,$available)?>" data-title="<?=az_h($title)?>"<?=$selected===$v['id']?' selected':''?><?=$available===0?' disabled':''?>><?=az_h(az_variant_label($v))?> · $<?=number_format($price/100,2)?><?=$available===0?' · Sold out':''?></option><?php endforeach; ?></select></label><?php
 }
 function az_variant_add_form(array $product): void
 {

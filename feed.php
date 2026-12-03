@@ -72,7 +72,7 @@ $olderUrl = $feed && $feed['nextCursor'] ? 'feed.php?' . http_build_query(['sour
     </header>
     <div class="azh-feed-toolbar">
       <nav class="azh-feed-filters" aria-label="Feed sources">
-        <?php foreach (['all' => 'All posts', 'news' => 'Studio posts', 'club' => 'Creator Clubs', 'production' => 'Interviews & edits', 'creator' => 'Model videos', 'products' => 'Products'] as $key => $label): ?>
+        <?php foreach (['all' => 'All posts', 'news' => 'Studio posts', 'club' => 'Creator Clubs', 'production' => 'Interviews & edits', 'creator' => 'Model videos', 'products' => 'Products','promotions'=>'Shop offers'] as $key => $label): ?>
           <a href="feed.php?<?= az_h(http_build_query(['source' => $key, 'search' => $feed['search']])) ?>"<?= $feed['source'] === $key ? ' aria-current="page"' : '' ?>><?= az_h($label) ?></a>
         <?php endforeach; ?>
       </nav>
@@ -100,7 +100,7 @@ $olderUrl = $feed && $feed['nextCursor'] ? 'feed.php?' . http_build_query(['sour
                 <a class="azh-feed-cover-link" href="<?= az_h($post['url']) ?>"><img class="azh-news-cover" src="<?= az_h($post['coverUrl']) ?>" alt="<?= az_h($post['coverAlt'] ?: $post['title']) ?>" loading="lazy"></a>
               <?php endif; ?>
               <?php if ($post['product']): ?><div class="azh-feed-product"><strong><?= az_h($post['product']['title']) ?></strong><span>$<?= number_format($post['product']['priceCents'] / 100, 2) ?> USD</span></div><?php endif; ?>
-              <div class="azh-feed-card-foot"><a href="<?= az_h($post['url']) ?>"><?= $post['product'] ? 'View product' : ($post['origin'] === 'club' ? 'Visit club' : ($post['origin'] === 'news' ? 'Open post' : 'Open video')) ?></a><?php if ($post['mediaUrl'] && $post['durationMs'] > 0): ?><span><?= az_h(az_watch_duration($post['durationMs'])) ?></span><?php endif; ?></div>
+              <div class="azh-feed-card-foot"><a href="<?= az_h($post['url']) ?>"><?= $post['product'] ? 'View product' : ($post['origin'] === 'club' ? 'Visit club' : ($post['origin'] === 'news' ? 'Open post' : ($post['origin']==='promotion'?'Shop offer':'Open video'))) ?></a><?php if ($post['mediaUrl'] && $post['durationMs'] > 0): ?><span><?= az_h(az_watch_duration($post['durationMs'])) ?></span><?php endif; ?></div>
               <?php az_render_feed_engagement($post['origin'], $post['id'], $user); ?>
             </article>
           <?php endforeach; ?>

@@ -64,5 +64,5 @@ $checkoutVariant=az_variant_product(az_commerce_row($p),$one)[0];$newAttempt=az_
 cart_ok(str_starts_with($newAttempt['checkoutUrl'],'https://checkout.stripe.com/'),'Existing carrier checkout accepts the exact option-bound rate.');
 $fresh=az_variant_row($one);az_variant_admin_save($admin,'variant',variant_body($fresh,['priceCents'=>700]));
 cart_error(fn()=>az_customer_ship_select($db,az_id(),az_variant_product(az_commerce_row($p),$one)[0],az_fulfillment_row($p),1,['variantId'=>$one,'shippingQuoteId'=>$quote['quoteId'],'shippingRateId'=>$quote['rates'][0]['id']],'test'),409);
-az_upgrade_shop_variants_schema($db);cart_ok(az_schema_version($db)===65,'Variant migration replay preserves purchases and stock.');
+az_upgrade_shop_variants_schema($db);cart_ok(az_schema_version($db)===66,'Variant migration replay preserves purchases and stock.');
 echo 'Product options, SKU stock, price review, immutable identity, existing checkout and exact returns/exchanges: '.$checks." checks passed.\n";
