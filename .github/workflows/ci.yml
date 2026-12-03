@@ -81,6 +81,7 @@ jobs:
           php tests/feed-engagement.php
           php tests/shop-store.php
           php tests/shop-cart.php
+          php tests/header-cart.php
           php tests/shop-variants.php
           php tests/shop-notifications.php
           php tests/shop-coupons.php
@@ -130,6 +131,7 @@ jobs:
           python -m pip install playwright==1.58.0
           google-chrome --version
       - run: |
+          python tests/header-cart-browser.py
           python tests/commerce_browser.py
           python tests/commerce_local_browser.py
           python tests/commerce_fulfillment_browser.py

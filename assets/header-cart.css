@@ -1,0 +1,51 @@
+/* Shared cart control: the icon is the last, right-aligned header action. */
+#azh-global-header .azh-header-actions{display:flex;align-items:center;gap:12px;margin-left:auto;order:3;flex:none;min-width:0}
+#azh-global-header .azh-header-actions .azh-aw-bell{order:0;margin-left:0}
+#azh-global-header .azh-header-actions .azh-account-menu{order:1;margin-left:0}
+#azh-global-header .azh-cart-menu{position:relative;order:2;flex:none;color:#33252c;text-align:left;font-size:14px;line-height:1.45;letter-spacing:normal}
+#azh-global-header .azh-cart-menu [hidden]{display:none!important}
+#azh-global-header .azh-cart-menu__toggle{position:relative;display:flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;list-style:none;cursor:pointer;border:1px solid #e5dce2;border-radius:12px;color:#33252c;background:#fff;box-sizing:border-box}
+#azh-global-header .azh-cart-menu__toggle::-webkit-details-marker{display:none}
+#azh-global-header .azh-cart-menu__toggle:hover,#azh-global-header .azh-cart-menu[open]>.azh-cart-menu__toggle{background:#fdf0f5;color:#9f285d;border-color:#dca8be}
+#azh-global-header .azh-cart-menu__badge{position:absolute;right:-5px;top:-6px;display:grid;place-items:center;min-width:20px;height:20px;padding:0 4px;border:2px solid #fff;border-radius:99px;background:#a92763;color:#fff;font-size:10px;font-weight:800;line-height:1;box-sizing:border-box}
+#azh-global-header .azh-cart-menu__panel{position:absolute;top:calc(100% + 12px);right:0;z-index:240;width:min(360px,calc(100vw - 24px));padding:18px;border:1px solid #ead6df;border-radius:16px;background:#fff;box-shadow:0 18px 48px #22121c26;color:#33252c;box-sizing:border-box}
+#azh-global-header .azh-cart-menu__panel *{box-sizing:border-box}
+#azh-global-header .azh-cart-menu__heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+#azh-global-header .azh-cart-menu__heading>strong{font-size:18px;line-height:1.3;font-weight:800}
+#azh-global-header .azh-cart-menu__close{display:grid;place-items:center;flex:none;width:32px;min-height:32px;padding:0;border:1px solid #eadce3;border-radius:8px;background:#fff;color:#79616d;font-family:inherit;font-size:24px;line-height:1;cursor:pointer}
+#azh-global-header .azh-cart-menu__status{font-size:14px;margin:0 0 14px;line-height:1.5;color:#725b68;overflow-wrap:anywhere}
+#azh-global-header .azh-cart-menu__items{display:grid;gap:14px;padding:0;margin:0 0 16px;list-style:none}
+#azh-global-header .azh-cart-menu__item{display:grid;grid-template-columns:52px minmax(0,1fr);align-items:center;gap:12px;margin:0;padding:0;min-width:0}
+#azh-global-header .azh-cart-menu__image{display:grid;place-items:center;width:52px;height:60px;border:1px solid #f0e4eb;border-radius:8px;background:#fbf4f7;overflow:hidden;color:#a92763}
+#azh-global-header .azh-cart-menu__image img{width:100%;height:100%;object-fit:cover}
+#azh-global-header .azh-cart-menu__item a{color:#33252c;font-size:14px;font-weight:700;text-decoration:none;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#azh-global-header .azh-cart-menu__item a:hover{text-decoration:underline;color:#a92763}
+#azh-global-header .azh-cart-menu__item p{color:#715c68;font-size:13px;line-height:1.5;margin:3px 0 0;overflow-wrap:anywhere}
+#azh-global-header .azh-cart-menu__subtotal{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding-top:14px;border-top:1px solid #f0e3e9;font-size:14px}
+#azh-global-header .azh-cart-menu__subtotal strong{font-size:17px;white-space:nowrap;font-variant-numeric:tabular-nums}
+#azh-global-header .azh-cart-menu__note{font-size:12px;color:#79616d;line-height:1.5;margin:8px 0 16px}
+#azh-global-header .azh-cart-menu__actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
+#azh-global-header .azh-cart-menu__actions a,#azh-global-header .azh-cart-menu__retry{display:flex;align-items:center;justify-content:center;min-height:44px;padding:10px 12px;border-radius:9px;border:1px solid #e1c5d2;text-decoration:none;color:#9c285f;font-size:13px;font-weight:750;background:#fff;text-align:center;cursor:pointer;line-height:1.4}
+#azh-global-header .azh-cart-menu__actions .azh-cart-menu__checkout{color:#fff;background:#a92763;border-color:#a92763}
+#azh-global-header .azh-cart-menu__actions a:hover,#azh-global-header .azh-cart-menu__retry:hover{background:#fbedf3}
+#azh-global-header .azh-cart-menu__actions .azh-cart-menu__checkout:hover{background:#8d2052}
+#azh-global-header .azh-cart-menu__retry{margin:0 0 14px}
+@media(max-width:640px){#azh-global-header .azh-header-actions{gap:6px}#azh-global-header .azh-header-actions .azh-account-menu__panel{right:-50px}}
+@media(max-width:390px){
+  #azh-global-header[data-authenticated="false"] .azh-global-header__inner{gap:8px;padding-inline:8px}
+  #azh-global-header[data-authenticated="false"] .azh-global-header__brand{font-size:17px;letter-spacing:.025em}
+  #azh-global-header .azh-cart-menu__panel{width:calc(100vw - 16px);padding:16px}
+  #azh-global-header .azh-header-actions{gap:5px}
+}
+@media(max-height:650px){
+  #azh-global-header .azh-cart-menu__item:nth-child(n+3){display:none}
+  #azh-global-header .azh-cart-menu__panel{padding:12px}
+  #azh-global-header .azh-cart-menu__heading{margin-bottom:6px}
+  #azh-global-header .azh-cart-menu__items{gap:10px;margin-bottom:12px}
+  #azh-global-header .azh-cart-menu__image{height:52px}
+  #azh-global-header .azh-cart-menu__subtotal{padding-top:8px}
+  #azh-global-header .azh-cart-menu__note{margin:5px 0 8px}
+}
+@media(max-height:500px){
+  #azh-global-header .azh-cart-menu__items{display:none}
+}

@@ -1,3 +1,5 @@
+1.69.0: right-aligned header cart icon with a dropdown, live saved items and View cart. The full cart page remains. No new schema migration; preserve storage/config/uploads and upload all files, including the new header-cart assets and shop-cart-summary.php. See docs/RELEASE_1_69_0.txt.
+
 1.68.0: additive schema 66 adds scheduled shop sales, targets, audit history and purchased-item price snapshots. Preserve storage/config/uploads. See docs/RELEASE_1_68_0.txt. This full build includes notifications and coupons. Configure SMTP/cron if using email and validate configured Stripe test-mode checkout before live use.
 
 1.67.0: additive schema 65 adds coupon rules/usage, saved single-checkout payloads and refund snapshots. Preserve storage, config and uploads. See docs/RELEASE_1_67_0.txt. Stripe keys need coupon-create permission. Coupons apply to paid Stripe merchandise and must leave at least $0.50 before shipping/tax. Existing open checkouts keep their saved terms.
