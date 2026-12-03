@@ -107,6 +107,7 @@ function az_shop_product_available(string $id, bool $checkout = false): array
     $products = $layout['storeEnabled'] ? az_shop_public_products([$id]) : [];
     $product = $products[0] ?? null;
     if (!$product || !az_shop_category_enabled($product['category'], $layout)) throw new AzHttpError(404, 'This product is unavailable.', 'product_unavailable');
+    $product['bundleContents']=array_values(array_filter($product['bundleContents']??[],static fn(array $part):bool=>az_shop_category_enabled($part['category']??'other',$layout)));
     if ($checkout && !$product['fulfillment']['inStock']) throw new AzHttpError(409, 'This product is currently out of stock.', 'out_of_stock');
     return $product;
 }

@@ -390,6 +390,10 @@ def full_lifecycle(browser, base):
     until_preview(page, 'document.querySelector("#azh-hero-heading")?.textContent === "Designed in the real editor"')
     assert_featured(page, ['demo-hoodie', PRODUCT_A])
 
+    # Sample controls above cover the legacy editor. Publishing uses the real
+    # database catalog; compare that same catalog in the final preview.
+    field(page, 'sampleEnabled', False)
+    assert_featured(page, [PRODUCT_A, PRODUCT_B])
     page.locator('[data-action=save]').click()
     page.wait_for_function('document.querySelector("#azh-shop-editor-status")?.dataset.state === "draft"')
     saved = api(context, base)
@@ -405,7 +409,7 @@ def full_lifecycle(browser, base):
     anonymous.close()
     page.reload(wait_until='domcontentloaded')
     until_preview(page, 'document.querySelector("#azh-hero-heading")?.textContent === "Designed in the real editor"')
-    assert_featured(page, ['demo-hoodie', PRODUCT_A])
+    assert_featured(page, [PRODUCT_A, PRODUCT_B])
     assert page.locator('[data-category-title=fitness]').input_value() == 'Move & train'
     csrf = page.locator('#azh-shop-editor').get_attribute('data-csrf')
     for image_id in [IMAGE_A, IMAGE_B, IMAGE_C, IMAGE_D]:
@@ -427,7 +431,8 @@ def full_lifecycle(browser, base):
         if width in [1440, 390]:
             page.locator('#azh-edit-desktop' if width == 1440 else '#azh-edit-phone').click()
             assert_frame_fits(page, width)
-            assert frame(page).evaluate(SNAPSHOT) == storefront.evaluate(SNAPSHOT), ('Preview and published layout diverged', width)
+            preview_snapshot, public_snapshot = frame(page).evaluate(SNAPSHOT), storefront.evaluate(SNAPSHOT)
+            assert preview_snapshot == public_snapshot, ('Preview and published layout diverged', width, {key: (preview_snapshot[key], public_snapshot[key]) for key in preview_snapshot if preview_snapshot[key] != public_snapshot[key]})
         storefront.screenshot(path=str(OUT / ('published_' + str(width) + '.png')), full_page=False)
         storefront.locator('.azh-shop-category-section').screenshot(path=str(OUT / ('collections_' + str(width) + '.png')))
     for image_id in [IMAGE_A, IMAGE_B, IMAGE_C, IMAGE_D]:
