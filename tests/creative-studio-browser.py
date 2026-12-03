@@ -104,15 +104,15 @@ def check(browser, base, app, ids):
     expect(builder.locator('#tile-video-file')).to_have_text(movie.name)
     builder.locator('#tile-video-form').get_by_role('button', name='Apply', exact=True).click()
     expect(builder.locator('#tile-video-dialog')).to_be_hidden()
-    editor_frame = next(frame for frame in build.frames if frame.url == 'about:srcdoc')
-    assert editor_frame.evaluate('captureCardVideos().clips.length') == 1, errors
     studio.locator('#save-card').click()
     studio.locator('#card-name').fill('Studio print card')
     studio.locator('#confirm-save-card').click()
     expect(studio.locator('#toast-text')).to_contain_text('Card saved')
     card = store.sql(app, "SELECT id,payload FROM creative_projects WHERE kind='card'")[0]
     card_id = card['id']
-    clip_id = json.loads(card['payload'])['media']['clips'][0]['id']
+    clips = json.loads(card['payload'])['media']['clips']
+    assert len(clips) == 1 and clips[0].get('file'), clips
+    clip_id = clips[0]['id']
     card_url = base + 'creator-card.php?id=' + card_id
     assert guest.request.get(card_url).status == 404
     publish(studio, 'Studio print card', protect=True)
