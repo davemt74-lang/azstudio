@@ -35,7 +35,7 @@ test('Header has exactly one signed-in navigation toggle, before the brand, with
  assert.match(header,/aria-controls="azh-side-navigation"/);
  assert.match(header,/if \(\$signedIn && !\$hasWorkspace\)/);
  assert.match(side,/My media gallery/);
- assert.match(side,/href="watch\.php"/);
+ assert.match(side,/\['watch\.php', 'Watch AZHottie'/);
  assert.match(side,/azh-side-signout/);
  assert.doesNotMatch(side,/azh-side-toggle/);
  const js=read('assets/member-layout.js');

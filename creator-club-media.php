@@ -8,10 +8,16 @@ try {
     $viewer=az_require_auth(true);
     $id=(string)($_GET['post']??'');
     $post=az_creator_club_post_row($id,$viewer);
-    if(!$post['media_id'])throw new AzHttpError(404,'No video attached.','not_found');
-    $media=az_personal_media_row((string)$post['media_id'],(int)$post['creator_id']);
-    if(!in_array((string)$media['mime_type'],['video/mp4','video/webm','video/quicktime','video/ogg'],true))
-        throw new AzHttpError(404,'Unsupported private media.','not_found');
+    $type=az_enum($_GET['type']??'video',['video','photo'],'Media type');
+    if($type==='photo'){
+        if(empty($post['photo_storage_name']))throw new AzHttpError(404,'No photo attached.','not_found');
+        $media=['storage_name'=>$post['photo_storage_name'],'mime_type'=>$post['photo_mime_type']];
+    }else{
+        if(!$post['media_id'])throw new AzHttpError(404,'No video attached.','not_found');
+        $media=az_personal_media_row((string)$post['media_id'],(int)$post['creator_id']);
+        if(!in_array((string)$media['mime_type'],['video/mp4','video/webm','video/quicktime','video/ogg'],true))
+            throw new AzHttpError(404,'Unsupported private media.','not_found');
+    }
     if(session_status()===PHP_SESSION_ACTIVE)session_write_close();
     $handle=@fopen(az_media_path($media),'rb');
     if(!$handle)throw new AzHttpError(404,'Media unavailable.','media_missing');

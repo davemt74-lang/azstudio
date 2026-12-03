@@ -1,12 +1,21 @@
 <?php
 declare(strict_types=1);
 /** AZHottie 1.56 storefront merchandising: separate from charging and inventory. */
-function az_shop_categories(): array
+function az_shop_category_defaults(): array
 {
     return ['apparel'=>'Clothing','fitness'=>'Fitness','lifestyle'=>'Adult Lifestyle',
         'digital'=>'Digital Entertainment','candy'=>'Candy','photography'=>'Photography',
         'spa'=>'Day Spa','accessories'=>'Accessories','bundles'=>'Bundles',
         'gifts'=>'Gift Cards','other'=>'Other'];
+}
+function az_shop_categories(): array
+{
+    $db = $GLOBALS['az_database'] ?? null;
+    if ($db instanceof PDO && az_schema_version($db) >= 60) {
+        $rows = $db->query('SELECT slug,name FROM shop_categories ORDER BY sort_order,name,slug')->fetchAll(PDO::FETCH_ASSOC);
+        return array_column($rows, 'name', 'slug');
+    }
+    return az_shop_category_defaults();
 }
 function az_upgrade_shop_catalog_schema(PDO $db): void
 {
@@ -72,7 +81,7 @@ function az_shop_image_rows(string $id,?PDO $db=null):array
 }
 function az_shop_public_products(?array $productIds=null): array
 {
-    $products=$productIds===null?az_commerce_public_products():az_commerce_public_products($productIds); if(!$products)return [];
+    $products=az_commerce_public_products($productIds,true); if(!$products)return [];
     $db=az_db();$ids=array_column($products,'id');$marks=implode(',',array_fill(0,count($ids),'?'));
     $catalog=[];$q=$db->prepare("SELECT * FROM commerce_product_catalog WHERE product_id IN ($marks)");
     $q->execute($ids);foreach($q->fetchAll(PDO::FETCH_ASSOC) as $row)$catalog[$row['product_id']]=$row;
@@ -164,7 +173,8 @@ function az_shop_catalog_save(array $user,array $body,?PDO $db=null):array
         $v=$db->prepare("SELECT id FROM commerce_products WHERE id=? AND state='active'");$v->execute([$child]);
         if(!$v->fetchColumn())throw new AzHttpError(400,'Bundle components must be active products.','invalid_bundle');
     }
-    $db->beginTransaction();
+    $owns = !$db->inTransaction();
+    if ($owns) $db->beginTransaction();
     try {
         $now=az_now();$old=az_shop_catalog_row($id,$db);
         if((int)$old['revision']!==$rev)throw new AzHttpError(409,'Merchandising changed. Reload before saving.','revision_conflict');
@@ -179,8 +189,8 @@ function az_shop_catalog_save(array $user,array $body,?PDO $db=null):array
         $db->prepare('DELETE FROM commerce_bundle_components WHERE bundle_id=?')->execute([$id]);
         $s=$db->prepare('INSERT INTO commerce_bundle_components(bundle_id,component_id,position) VALUES(?,?,?)');
         foreach($components as $i=>$child)$s->execute([$id,$child,$i]);
-        $db->commit();return ['productId'=>$id,'revision'=>$rev+1,'saved'=>true];
-    }catch(Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
+        if ($owns) $db->commit();return ['productId'=>$id,'revision'=>$rev+1,'saved'=>true];
+    }catch(Throwable $e){if($owns && $db->inTransaction())$db->rollBack();throw $e;}
 }
 function az_shop_image_input_check(array $file):array
 {
@@ -260,7 +270,10 @@ function az_shop_image_access(string $id,?array $actor=null):array
     $q->execute([$id]);$row=$q->fetch(PDO::FETCH_ASSOC);
     if(!$row)throw new AzHttpError(404,'Image not found.','image_missing');
     $admin=is_array($actor)&&($actor['status']??'')==='active'&&az_has_role($actor,'admin');
-    if(!$admin && !az_commerce_active(array_replace($row,['id'=>$row['product_id']])))throw new AzHttpError(404,'Image not found.','image_missing');
+    if (!$admin) {
+        if (function_exists('az_shop_product_available')) az_shop_product_available($row['product_id']);
+        elseif (!az_commerce_active(array_replace($row,['id'=>$row['product_id']]))) throw new AzHttpError(404, 'Image not found.', 'image_missing');
+    }
     if(!preg_match('/\A[a-f0-9]{32}\.(jpg|png|webp)\z/D',$row['storage_name']))
         throw new AzHttpError(404,'Image not found.','image_missing');
     return $row;

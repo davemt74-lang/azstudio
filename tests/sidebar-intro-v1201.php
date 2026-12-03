@@ -28,7 +28,9 @@ foreach ([['dashboard', $member, 'MEMBERSHIP'], ['admin-studio', $admin, 'ADMIN 
     check(strpos($html,'<nav aria-label="' . $navLabel . '">')!==false, "$page nav missing");
     check(strpos($html,$section)!==false, "$page nav section missing");
     check(strpos($html,'Sign out')!==false, "$page sign out missing");
-    check(strpos($html,'Public site')!==false, "$page public site link missing");
+    check(str_contains($html, 'href="shop.php"') && str_contains($html, '<span>Shop</span>'), "$page shop link missing");
+    check(str_contains($html, 'href="about.php"') && str_contains($html, '<span>About</span>'), "$page about link missing");
+    check(!str_contains($html, 'href="classes.php"') && !str_contains($html, 'href="appointments.php"'), "$page has scheduling shortcuts");
     check((bool) preg_match('/<div class="azh-side-navigation">\s*<nav /', $html), "$page nav not first sidebar block");
 }
 check(strpos(render_nav('dashboard', $member),'Admin Studio') === false, 'Member must not have admin links');

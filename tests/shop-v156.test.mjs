@@ -1,18 +1,18 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 test('storefront keeps prior checkout and stock controls; no invented cart or instant-pay mutations',()=>{
- const src=(read('shop.php')+read('includes/shop-homepage-view.php')),detail=read('shop-product.php');
+ const src=(read('shop.php')+read('includes/shop-homepage-view.php')),detail=read('shop-product.php')+read('shop-checkout.php');
  for(const v of [src,detail]){
   assert.match(v,/data-stripe-checkout/);assert.match(v,/data-local-order/);
   assert.match(v,/data-channel="shop"/);assert.match(v,/fulfillment/);
   assert.match(v,/checkoutMode/);assert.match(v,/stripeReady/);
  }
  assert.match(src,/az_shop_public_products/);assert.match(src,/data-shop-product/);assert.match(src,/data-shop-filter/);
- assert.match(detail,/az_valid_id/);assert.match(detail,/shop-media.php|images/);
+ assert.match(detail,/az_shop_product_available/);assert.match(detail,/shop-media.php|images/);
 });
 test('public product and image boundaries are server enforced, not just hidden in JS',()=>{
  const php=read('includes/shop-catalog.php');
- assert.match(php,/az_commerce_public_products\(\)/);
+ assert.match(php,/az_commerce_public_products\(\$productIds,true\)/);
  assert.match(php,/a\.state='approved'/);assert.match(php,/v\.rights_confirmed=1/);
  assert.match(php,/a\.video_revision=v\.revision/);
  assert.match(php,/az_shop_image_access/);assert.match(php,/az_commerce_active/);

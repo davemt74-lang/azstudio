@@ -14,6 +14,7 @@ try {
         session_write_close();az_json(['ok'=>true,'data'=>az_customer_ship_public_status()]);
     }
     if($method==='POST'&&$action==='quote'){
+        az_require_auth(true);
         az_require_csrf();
         $body=az_json_body();session_write_close();
         az_json(['ok'=>true,'data'=>az_customer_ship_quote($body)]);

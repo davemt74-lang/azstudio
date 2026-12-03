@@ -58,7 +58,11 @@ automatically; preserve their storage and configuration and use UPGRADE.txt.
 
 4. USE THE STUDIO
 
-  index.php                Public landing page
+  index.php                Shop for visitors; News feed for signed-in accounts
+  shop.php                 Storefront and product catalog
+  about.php                Public studio and membership overview
+  feed.php                 Member, model, and administrator News feed
+  news-admin.php           Administrator text, photo, video, and product posts
   watch.php                Public feed of explicitly published finished videos
   watch.php?id=...          One public video post and its shareable address
   signup.php               Member registration and team-role requests

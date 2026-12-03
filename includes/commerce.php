@@ -200,11 +200,11 @@ function az_commerce_dispatch(int $limit=60): array
 /** All mutations are explicit actions; the writer owns rollback. */
 function az_commerce_write(callable $fn): array
 {
-    $db=az_db();$db->beginTransaction();
-    try {$result=$fn($db);$db->commit();}
-    catch(Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
+    $db=az_db();$owns=!$db->inTransaction();if($owns)$db->beginTransaction();
+    try {$result=$fn($db);if($owns)$db->commit();}
+    catch(Throwable $e){if($owns&&$db->inTransaction())$db->rollBack();throw $e;}
     // Delivery never changes the status of an already-committed business action.
-    try {az_commerce_dispatch(45);}catch(Throwable $e){error_log('Commerce dispatch deferred: '.$e->getMessage());}
+    if($owns)try {az_commerce_dispatch(45);}catch(Throwable $e){error_log('Commerce dispatch deferred: '.$e->getMessage());}
     return $result;
 }
 function az_commerce_product_save(array $user,array $body): array
@@ -230,8 +230,6 @@ function az_commerce_product_save(array $user,array $body): array
     if(!in_array($mode,['external','stripe'],true)||!in_array($state,['draft','active','archived'],true)
         ||($state==='active'&&$mode==='external'&&$url===''&&!$cashReady))
         throw new AzHttpError(400,'Active external products need an HTTPS checkout link.','invalid_product_state');
-    if($state==='active'&&$mode==='stripe'&&!az_stripe_config()['ready']&&!$cashReady)
-        throw new AzHttpError(503,'Configure Stripe keys and a trusted public URL before activating Stripe products.','checkout_unavailable');
     if($mode==='stripe')$url='';
     $actor=(int)$user['id'];
     return az_commerce_write(static function(PDO $db)use($id,$actor,$title,$description,$price,$commission,$url,$mode,$state,$localSettings,$fulfillmentSettings,$body):array{
@@ -463,7 +461,7 @@ function az_commerce_live_select(array $user,array $body): array
         return ['roomId'=>$room['id'],'productId'=>$product['id'],'promotionId'=>$promotion?:null];
     });
 }
-function az_commerce_public_products(?array $productIds=null): array
+function az_commerce_public_products(?array $productIds=null, bool $catalogOnly=false): array
 {
     if($productIds===null){
         $q=az_db()->query("SELECT id,title,description,price_cents,currency,checkout_url,checkout_mode,state
@@ -481,7 +479,7 @@ function az_commerce_public_products(?array $productIds=null): array
     $rows=[];
     foreach($q->fetchAll(PDO::FETCH_ASSOC) as $r){
         $local=az_local_options($r['id']);
-        if(!az_commerce_active($r))continue;
+        if(!az_commerce_active($r) && !($catalogOnly && $r['state']==='active' && $r['checkout_mode']==='stripe' && (int)$r['price_cents']>0))continue;
         $rows[]=['id'=>$r['id'],'title'=>$r['title'],'description'=>$r['description'],
             'priceCents'=>(int)$r['price_cents'],'currency'=>$r['currency'],
             'checkoutMode'=>$r['checkout_mode'],'stripeReady'=>az_stripe_product_ready($r),
@@ -565,8 +563,10 @@ function az_commerce_state(array $user): array
     $q=$db->prepare($sql);$q->execute($admin?[]:[$id]);$promotions=$q->fetchAll(PDO::FETCH_ASSOC);
     $orders=[];
     if($admin){
-        $q=$db->query("SELECT o.id,o.external_reference,o.product_id,o.promotion_id,o.quantity,o.amount_cents,o.commission_cents,o.currency,o.state,o.provider,o.refunded_cents,o.provider_total_cents,o.provider_tax_cents,o.created_at,o.updated_at,p.title AS product_title
-          FROM commerce_orders o JOIN commerce_products p ON p.id=o.product_id ORDER BY o.updated_at DESC LIMIT 100");
+        $buyerFields=az_stripe_has_column($db,'commerce_orders','buyer_id') ? ",COALESCE(b.name,'') AS buyer_name,COALESCE(b.email,'') AS buyer_email" : '';
+        $buyerJoin=$buyerFields!=='' ? ' LEFT JOIN users b ON b.id=o.buyer_id' : '';
+        $q=$db->query("SELECT o.id,o.external_reference,o.product_id,o.promotion_id,o.quantity,o.amount_cents,o.commission_cents,o.currency,o.state,o.provider,o.refunded_cents,o.provider_total_cents,o.provider_tax_cents,o.created_at,o.updated_at,p.title AS product_title".$buyerFields."
+          FROM commerce_orders o JOIN commerce_products p ON p.id=o.product_id".$buyerJoin." ORDER BY o.updated_at DESC LIMIT 100");
         $orders=$q->fetchAll(PDO::FETCH_ASSOC);
     }else{
         $q=$db->prepare("SELECT o.id,o.product_id,o.quantity,o.amount_cents,o.commission_cents,o.currency,o.state,o.provider,o.refunded_cents,o.created_at,p.title AS product_title

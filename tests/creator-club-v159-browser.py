@@ -169,7 +169,7 @@ def run():
                         expect(fan.locator('#azh-aw-drawer')).to_be_visible()
                         expect(fan.locator('#azh-aw-content')).to_contain_text('New Creator Club update')
                         fan.locator('#azh-aw-tab-history').click()
-                        expect(fan.locator('#azh-aw-content')).to_contain_text('Your recorded Creator Club activity')
+                        expect(fan.locator('#azh-aw-content')).to_contain_text('Your comments, replies, and Creator Club activity.')
                         fan.locator('#azh-aw-tab-brain').click()
                         expect(fan.locator('#azh-aw-content')).to_contain_text('Your club activity')
                         assert fan.locator('#azh-aw-content .azh-aw-assign').count() == 0

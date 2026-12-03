@@ -1,0 +1,83 @@
+AZHottie Studio v1.63.0 — Real Catalog & Account-Owned Stripe Checkout
+
+Storefront
+- Published products use real commerce/catalog records and normal product URLs.
+- The sample-enabled upgrade imports the eight starting products without
+  replacing existing products, edits, homepage design or order records. The
+  import also maps manually featured sample IDs to their stable product IDs.
+- Existing sample names, images and prices are retained as requested. Starter
+  stock begins at zero. Staff enters actual available stock and fulfillment
+  details before selling. Gift-card code generation/redemption is not added.
+- Database category/search/price sorting runs before pagination, reaching items
+  beyond the old 48-product cap. Shareable URLs and native GET forms work without
+  JavaScript. Load more appends the current query, with retry and duplicate guards.
+- Product detail pages have galleries, category links, descriptions, prices,
+  stock/shipping availability, related products and checkout navigation.
+
+Accounts and checkout
+- Guests browse. Checkout, carrier quote submission and new cash requests require
+  an active account. Both sign-in and signup preserve a validated local checkout
+  destination. External/open redirects and caller-supplied prices are rejected.
+- A checkout uses one product and quantity 1–10. Existing server pricing, stock
+  reservations, shipping selections and affiliate attribution remain authoritative.
+- Buyer identity is saved on the attempt and copied atomically to the paid order.
+  My orders reads only the current account's attempts/orders. Legacy unowned
+  records remain unowned. Private fulfillment contact is not exposed to others.
+- A Stripe return stays pending until a valid signed paid event is processed.
+  Duplicate events are acknowledged without duplicate orders or stock movement.
+- Payment confirmations, expiry, failures, refunds and disputes retain their
+  existing provider-verified handling. Pausing new checkout creation still
+  accepts signed events for already-issued sessions.
+
+Administration
+- Commerce → Products & inventory combines product, price, category, publication,
+  commission and inventory/shipping editing. Images support upload, cover choice
+  and removal. Existing cash settings and bundle tools remain in Commerce.
+- Product/catalog/stock edits commit together with revision checks. Creation
+  retries reuse a persisted receipt. A stale catalog save rolls back price and
+  stock changes rather than partially applying them.
+- Commerce → Shop categories creates/renames/orders/hides real category records.
+  Hiding blocks listing, product-page, media and checkout access. Homepage image
+  customization remains in the existing homepage editor.
+- Commerce → Stripe payments saves keys in protected storage/stripe-settings.php
+  using a temporary file and atomic replacement. Saved keys are never echoed in
+  the HTML or diagnostics. Blank fields retain saved credentials. Server
+  environment variables retain precedence. Live keys require the live toggle.
+- Configuration status reports saved settings and actual received webhook dates.
+  It does not claim that a real provider payment was tested. Existing Commerce
+  order cards expose the buyer account only to administrators.
+
+Upgrade and host setup
+- Schema 59→60 adds shop_categories, shop_admin_requests, buyer ownership columns
+  and buyer lookup indexes. The SQLite migration is transactional. MySQL applies
+  replay-safe DDL before the transactional data migration/import.
+- Preserve storage/config.php, stripe-settings.php, the database and uploaded
+  media. Do not run the installer again. The deployment archive excludes private
+  runtime state, all credentials, database files and test/provider fixtures.
+- Configure a public HTTPS base URL with its installation folder where used.
+- In Stripe, register the displayed commerce-stripe-webhook.php endpoint for
+  checkout.session.completed, checkout.session.async_payment_succeeded,
+  checkout.session.async_payment_failed, checkout.session.expired,
+  charge.refunded, charge.dispute.created and charge.dispute.closed.
+- Start with a TEST key and its TEST endpoint signing secret. Configure product
+  stock and shipping. Verify a real hosted TEST payment, cancellation, repeated
+  webhook and account-owned receipt. Then use a LIVE key/signing secret and
+  explicitly enable live payments. No real transaction is made by local tests.
+
+Automated acceptance
+- tests/shop-store.php covers conversion, preserved edits, category filtering,
+  catalog pagination, exact cents, admin revisions, retry receipts, guest denial,
+  buyer isolation, authoritative provider amounts, signed payment, duplicate
+  webhook handling, password revocation, hidden-category access and key redaction.
+- tests/shop-store-browser.py exercises real HTTP/PHP sessions and forms for
+  browsing, 55 filtered items, Load more retry, product edits/photos, Stripe
+  settings, signup/sign-in return, account checkout, payment/order ownership,
+  category management, drafts, admin paging, CSRF, four responsive widths and a
+  subdirectory installation. The Stripe network and events use marked disposable
+  fixture data; production has no HTTP test-transport switch.
+- Existing PHP, JavaScript, shipping/commerce and feed regressions remain in CI.
+
+Primary integration references
+https://docs.stripe.com/api/checkout/sessions/create
+https://docs.stripe.com/checkout/fulfillment
+https://docs.stripe.com/webhooks

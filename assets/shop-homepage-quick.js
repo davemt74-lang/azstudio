@@ -9,8 +9,8 @@ if(root){
   const result=await res.json().catch(()=>null);if(!res.ok||!result?.ok)throw Error(result?.error?.message||'Store setting unavailable.');return result.data;
  }
  const draw=()=>{if(!state)return;
-  for(const key of ['storeEnabled','sampleEnabled']){const btn=$('azh-toggle-'+key);btn.textContent=(state.published[key]?'Disable ':'Enable ')+(key==='storeEnabled'?'Ecommerce':'Sample Data');btn.dataset.enabled=state.published[key]?'true':'false';}
-  status('Store: '+(state.published.storeEnabled?'enabled':'disabled')+' · Sample catalog: '+(state.published.sampleEnabled?'enabled':'disabled')+'.');
+  for(const key of ['storeEnabled','sampleEnabled']){const btn=$('azh-toggle-'+key);btn.textContent=(state.published[key]?'Disable ':'Enable ')+(key==='storeEnabled'?'Ecommerce':'Preview Samples');btn.dataset.enabled=state.published[key]?'true':'false';}
+  status('Store: '+(state.published.storeEnabled?'enabled':'disabled')+' · Preview samples: '+(state.published.sampleEnabled?'enabled':'disabled')+'.');
  };
  const refresh=async()=>{state=await api('state');draw();};
  for(const key of ['storeEnabled','sampleEnabled'])$('azh-toggle-'+key).addEventListener('click',async()=>{

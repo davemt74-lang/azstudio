@@ -34,6 +34,7 @@ function az_upgrade_commerce_stripe_schema(PDO $db): void
             ['commerce_orders','provider_total_cents','BIGINT NOT NULL DEFAULT 0'],
             ['commerce_orders','provider_tax_cents','BIGINT NOT NULL DEFAULT 0'],
             ['commerce_orders','provider_payment_id','VARCHAR(128) NULL'],
+            ['commerce_orders','buyer_id',"$uid NULL"],
             ['commerce_live_features','promotion_id','CHAR(32) NULL']
         ] as [$table,$column,$definition]){
             // A crashed MySQL DDL is not transactional: each column is replay-safe.
@@ -43,6 +44,7 @@ function az_upgrade_commerce_stripe_schema(PDO $db): void
         $db->exec("CREATE TABLE IF NOT EXISTS commerce_checkout_attempts (
             id CHAR(32) PRIMARY KEY, attempt_key CHAR(64) NOT NULL UNIQUE,
             product_id CHAR(32) NOT NULL, promotion_id CHAR(32) NULL,
+            buyer_id $uid NULL,
             channel VARCHAR(12) NOT NULL, source_ref CHAR(32) NULL,
             quantity INTEGER NOT NULL, unit_cents BIGINT NOT NULL, amount_cents BIGINT NOT NULL,
             commission_bps INTEGER NOT NULL, currency CHAR(3) NOT NULL,
@@ -71,6 +73,10 @@ function az_stripe_config(): array
 {
     $config=az_config()['commerce']??[];
     if (!is_array($config))$config=[];
+    if (is_file(AZ_STORAGE . '/stripe-settings.php')) {
+        $saved = require AZ_STORAGE . '/stripe-settings.php';
+        if (is_array($saved)) $config = array_replace($config, $saved);
+    }
     $read=static function(string $env,string $key)use($config):string {
         $value=getenv($env);
         return is_string($value)&&$value!==''?$value:(string)($config[$key]??'');
@@ -84,10 +90,14 @@ function az_stripe_config(): array
         &&!isset($parts['query'])&&!isset($parts['fragment'])
         &&preg_match('/^(localhost|.*\.local)$/i',(string)$parts['host'])!==1;
     $live=str_starts_with($secret,'sk_live_');
-    $allowedLive=filter_var(getenv('AZH_STRIPE_ALLOW_LIVE')?:($config['stripe_allow_live']??false),FILTER_VALIDATE_BOOLEAN);
+    $liveSetting = getenv('AZH_STRIPE_ALLOW_LIVE');
+    $taxSetting = getenv('AZH_STRIPE_AUTOMATIC_TAX');
+    $allowedLive=filter_var($liveSetting !== false && $liveSetting !== '' ? $liveSetting : ($config['stripe_allow_live']??false),FILTER_VALIDATE_BOOLEAN);
+    $automaticTax=filter_var($taxSetting !== false && $taxSetting !== '' ? $taxSetting : ($config['stripe_automatic_tax']??false),FILTER_VALIDATE_BOOLEAN);
+    $enabled=filter_var($config['stripe_enabled']??true,FILTER_VALIDATE_BOOLEAN);
     return ['key'=>$secret,'webhook'=>$webhook,'base'=>$safe?$base:'',
-        'mode'=>$live?'live':'test',
-        'ready'=>(str_starts_with($secret,'sk_test_')||$live)&&strlen($secret)>=16
+        'mode'=>$live?'live':'test','allowLive'=>$allowedLive,'automaticTax'=>$automaticTax,'enabled'=>$enabled,
+        'ready'=>$enabled&&(str_starts_with($secret,'sk_test_')||$live)&&strlen($secret)>=16
             &&str_starts_with($webhook,'whsec_')&&strlen($webhook)>=12
             &&$safe && (!$live||$allowedLive)];
 }
@@ -183,6 +193,14 @@ function az_stripe_session_payload(array $attempt,array $product,array $config):
         'cancel_url'=>$return.'cancelled',
         'billing_address_collection'=>'auto',
     ];
+    if (!empty($attempt['buyer_id'])) {
+        $data['success_url'] = $config['base'] . '/shop-orders.php?checkout=' . $attempt['id'];
+        $resume = ['productId' => $attempt['product_id'], 'quantity' => $attempt['quantity'], 'channel' => $attempt['channel'], 'promotionId' => $attempt['promotion_id'] ?? ''];
+        if ($attempt['channel'] === 'video') $resume['videoId'] = $attempt['source_ref'];
+        if ($attempt['channel'] === 'live') $resume['roomId'] = $attempt['source_ref'];
+        $data['cancel_url'] = $config['base'] . '/' . az_shop_checkout_path($resume) . '&cancelled=1';
+        $data['metadata']['azh_buyer_id'] = (string)$attempt['buyer_id'];
+    }
     if(($attempt['fulfillment_method']??'none')==='shipping'){
         $fee=(int)$attempt['shipping_fee_cents'];
         $data['shipping_address_collection']=['allowed_countries'=>['US']];
@@ -194,17 +212,19 @@ function az_stripe_session_payload(array $attempt,array $product,array $config):
             'fixed_amount'=>['amount'=>$fee,'currency'=>'usd']]]];
     }
     $data['expires_at']=time()+1800; // 30 minutes; outstanding stock holds need a signed expiry event.
-    $autoTax=filter_var(getenv('AZH_STRIPE_AUTOMATIC_TAX')?:((az_config()['commerce']??[])['stripe_automatic_tax']??false),FILTER_VALIDATE_BOOLEAN);
+    $autoTax=$config['automaticTax']??false;
     if($autoTax)$data['automatic_tax']=['enabled'=>'true'];
     return $data;
 }
 /** Browser POST is CSRF-checked by the endpoint. Never accept caller-supplied prices. */
 function az_stripe_checkout_start(array $body): array
 {
+    $buyer = az_shop_buyer();
     $c=az_stripe_assert_ready();
     az_account_throttle('stripe-checkout',18,900);
     $id=az_text($body['productId']??'',32,'Product');
     $product=az_commerce_row($id);
+    if (az_schema_version(az_db()) >= 60) az_shop_product_available($id);
     if(!az_stripe_product_ready($product))throw new AzHttpError(409,'This product is not available for Stripe Checkout.','product_unavailable');
     $qty=az_integer($body['quantity']??1,1,10,'Quantity');
     if((int)$product['price_cents']*$qty>100000000)
@@ -218,7 +238,7 @@ function az_stripe_checkout_start(array $body): array
     $shippingFee=$needsQuote?0:($ship==='shipping'?az_fulfillment_shipping_fee($id,(int)$product['price_cents']*$qty):0);
     $identity=session_id();
     if($identity==='')throw new AzHttpError(403,'A browser session is required.','session_required');
-    $attemptKey=hash('sha256',$identity.'|'.$token);
+    $attemptKey=hash('sha256',$identity.'|'.$buyer['id'].'|'.$token);
     $lock=az_community_lock();
     try {
         $db=az_db();$db->beginTransaction();
@@ -226,7 +246,7 @@ function az_stripe_checkout_start(array $body): array
             $q=$db->prepare('SELECT * FROM commerce_checkout_attempts WHERE attempt_key=?');
             $q->execute([$attemptKey]);$old=$q->fetch();
             if($old){
-                if($old['product_id']!==$id||(int)$old['quantity']!==$qty
+                if((int)$old['buyer_id']!==(int)$buyer['id']||$old['product_id']!==$id||(int)$old['quantity']!==$qty
                     ||$old['promotion_id']!==$promotionId||$old['channel']!==$channel
                     ||$old['source_ref']!==$sourceRef)
                     throw new AzHttpError(409,'This checkout token was used for another cart.','token_reused');
@@ -243,11 +263,11 @@ function az_stripe_checkout_start(array $body): array
                 $commission=$attributed?(int)$product['commission_bps']:0;
                 $q=$db->prepare('INSERT INTO commerce_checkout_attempts(
                     id,attempt_key,product_id,promotion_id,channel,source_ref,quantity,unit_cents,amount_cents,
-                    commission_bps,currency,mode,shipping_fee_cents,fulfillment_method,created_at,updated_at
-                    ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
+                    commission_bps,currency,mode,shipping_fee_cents,fulfillment_method,created_at,updated_at,buyer_id
+                    ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
                 $q->execute([$attemptId,$attemptKey,$id,$promotionId,$channel,$sourceRef,$qty,
                     (int)$product['price_cents'],(int)$product['price_cents']*$qty,
-                    $commission,'USD',$mode,$shippingFee,$ship,$now,$now]);
+                    $commission,'USD',$mode,$shippingFee,$ship,$now,$now,(int)$buyer['id']]);
                 if($needsQuote){
                     $selected=az_customer_ship_select($db,$attemptId,$product,$stock,$qty,$body,$mode);
                     $shippingFee=(int)$selected['rateCents'];
@@ -303,7 +323,13 @@ function az_stripe_verify_signature(string $raw,string $header,string $secret,?i
 }
 function az_stripe_webhook_receive(string $raw,string $signature): array
 {
-    $c=az_stripe_assert_ready();
+    $c=az_stripe_config();
+    // Pausing new checkouts must not block confirmations or refunds for
+    // sessions that Stripe already created.
+    if ((!str_starts_with($c['key'],'sk_test_') && !str_starts_with($c['key'],'sk_live_'))
+        || !str_starts_with($c['webhook'],'whsec_') || strlen($c['webhook'])<12) {
+        throw new AzHttpError(503,'Stripe webhook signing configuration is unavailable.','checkout_unavailable');
+    }
     if(!az_stripe_verify_signature($raw,$signature,$c['webhook']))throw new AzHttpError(400,'Webhook signature invalid.','signature_invalid');
     $event=json_decode($raw,true);
     if(!is_array($event)||!is_string($event['id']??null)||!preg_match('/^evt_[A-Za-z0-9_]{4,120}$/D',$event['id'])
@@ -387,6 +413,7 @@ function az_stripe_apply_payment(PDO $db,array $session): void
         (int)$session['amount_total'],(int)$session['total_details']['amount_tax']]);
     // This entire payment, stock, shipping, and notification change commits or rolls back together.
     az_inventory_resolve($db,hash('sha256','stripe|'.$attempt['id']),'consumed');
+    if (!empty($attempt['buyer_id'])) $db->prepare('UPDATE commerce_orders SET buyer_id=? WHERE id=?')->execute([(int)$attempt['buyer_id'], $orderId]);
     az_fulfillment_create_shipment($db,$orderId,$attempt,$session,(string)$product['title']);
     az_customer_ship_inspect_address($db,$orderId,$attempt,$session,(string)$product['title'],(int)$product['owner_id']);
     $db->prepare("UPDATE commerce_checkout_attempts SET state='paid',updated_at=? WHERE id=?")->execute([az_now(),$attempt['id']]);

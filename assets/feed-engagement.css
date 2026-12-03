@@ -1,0 +1,52 @@
+.azh-engagement, .azh-engagement * { box-sizing: border-box; }
+.azh-engagement { margin-top: 18px; padding-top: 16px; border-top: 1px solid #eddee6; color: #503a48; font-size: 1rem; text-align: left; }
+.azh-engagement [hidden] { display: none !important; }
+.azh-engagement button, .azh-engagement select, .azh-engagement textarea { font: inherit; }
+.azh-engagement button { cursor: pointer; }
+.azh-engagement button:disabled { opacity: .55; cursor: wait; }
+.azh-engagement :focus-visible { outline: 3px solid #d86b9d; outline-offset: 3px; }
+.azh-engagement-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 18px; }
+.azh-like-button { display: inline-flex; align-items: center; gap: 9px; min-height: 42px; padding: 8px 14px; border: 1px solid #e5ceda; border-radius: 10px; background: #fff; color: #9f2b62; font-weight: 700 !important; font-size: .9375rem !important; }
+.azh-like-button[aria-pressed="true"] { background: #f9e7f0; border-color: #d697b6; }
+.azh-like-button [data-like-count] { min-width: 18px; color: #805a70; text-align: center; }
+.azh-comment-total { color: #8a7481; font-size: .875rem; }
+.azh-engagement-link, .azh-comment-action { border: 0; background: transparent; color: #a42e66; min-height: 36px; padding: 6px 0; font-size: .875rem !important; font-weight: 650; text-decoration: none; }
+.azh-engagement-status { margin: 9px 0; font-size: .875rem; line-height: 1.5; color: #876877; overflow-wrap: anywhere; }
+.azh-engagement-status:empty { display: none; }
+.azh-engagement-status[data-error="true"] { color: #a32d4c; }
+.azh-discussion { margin-top: 12px; }
+.azh-discussion > summary { color: #8b315d; cursor: pointer; padding: 8px 0; font-size: .9375rem; font-weight: 700; min-height: 40px; }
+.azh-comment-list { display: grid; gap: 16px; margin: 12px 0 18px; }
+.azh-comment-thread { min-width: 0; padding-bottom: 8px; border-bottom: 1px solid #f0e5eb; }
+.azh-comment { padding: 12px 0; min-width: 0; overflow-wrap: anywhere; }
+.azh-comment-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; margin-bottom: 7px; font-size: .875rem; }
+.azh-comment-heading strong { color: #624151; font-size: .9375rem; }
+.azh-comment-heading time, .azh-comment-heading > span { color: #967e8a; font-size: .875rem; }
+.azh-comment-body { margin: 0 0 6px; white-space: pre-wrap; line-height: 1.65; color: #5b4553; }
+.azh-comment-actions { display: flex; flex-wrap: wrap; gap: 16px; }
+.azh-comment-reply { margin-left: 22px; padding-left: 14px; border-left: 2px solid #eedce5; }
+.azh-comment-removed, .azh-comment-empty { color: #987d8a; font-size: .875rem; margin: 8px 0; }
+.azh-comment.is-highlighted { border-radius: 8px; outline: 2px solid #d78cad; outline-offset: 5px; }
+.azh-comment-compose { display: grid; gap: 8px; padding-top: 12px; }
+.azh-comment-compose label, .azh-comment-report label { display: grid; gap: 7px; font-size: .875rem; color: #7e596d; }
+.azh-comment-compose textarea, .azh-comment-report textarea, .azh-comment-report select, .azh-comment-retained { display: block; width: 100%; min-width: 0; min-height: 44px; padding: 10px 12px; background: #fff; color: #49313f; border: 1px solid #e0ccd7; border-radius: 9px; resize: vertical; font-size: 1rem; line-height: 1.6; }
+.azh-comment-compose > button, .azh-comment-submit { justify-self: start; min-height: 42px; padding: 9px 15px; border: 1px solid #ac2c68; border-radius: 9px; background: #ac2c68; color: #fff; font-size: .9375rem !important; font-weight: 700; }
+.azh-comment-context { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 9px; padding: 9px 12px; background: #fcf0f6; border-radius: 8px; color: #8f4268; font-size: .875rem; }
+.azh-comment-context button { border: 0; background: transparent; color: #95365f; font-size: .875rem; min-height: 30px; }
+.azh-comment-report { display: grid; gap: 12px; margin-top: 10px; padding: 14px; border: 1px solid #eddae4; border-radius: 10px; background: #fffbfd; }
+.azh-moderation-list { display: grid; gap: 18px; }
+.azh-moderation-card { padding: 24px; border: 1px solid #e8dbe3; border-radius: 14px; background: #fff; }
+.azh-moderation-card h2 { font-size: 1.15rem; margin: 10px 0; }
+.azh-moderation-card blockquote { margin: 14px 0; padding: 12px 15px; border-left: 3px solid #d58aaa; color: #614959; background: #fff8fc; white-space: pre-wrap; overflow-wrap: anywhere; }
+.azh-moderation-card p { overflow-wrap: anywhere; }
+.azh-moderation-meta { display: flex; flex-wrap: wrap; gap: 10px; font-size: .875rem; color: #8c7181; }
+.azh-moderation-actions { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+.azh-moderation-actions label { display: grid; gap: 7px; flex: 1 1 230px; font-size: .875rem; }
+.azh-moderation-actions input { width: 100%; min-height: 44px; padding: 9px 11px; border: 1px solid #e3cfda; border-radius: 9px; font: inherit; font-size: 1rem; }
+.azh-moderation-status { color: #955073; font-size: .875rem; }
+@media (max-width: 640px) {
+  .azh-comment-reply { margin-left: 12px; padding-left: 10px; }
+  .azh-comment-actions { gap: 13px; }
+  .azh-moderation-card { padding: 18px 15px; }
+  .azh-moderation-actions .azh-news-button { flex: 1; }
+}

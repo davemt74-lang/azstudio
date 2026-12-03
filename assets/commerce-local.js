@@ -100,6 +100,9 @@ async function localBegin(button){
 }
 document.addEventListener('click',e=>{
   const button=e.target.closest?.('[data-local-order]');
+  if (button && document.getElementById('azh-global-header')?.dataset.authenticated === 'false') {
+    e.preventDefault(); location.assign('shop-checkout.php?id=' + encodeURIComponent(button.dataset.productId)); return;
+  }
   if(button){e.preventDefault();void localBegin(button);}
   const statusButton=e.target.closest?.('[data-local-status]');
   if(statusButton){

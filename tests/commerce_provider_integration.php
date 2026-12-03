@@ -3,7 +3,7 @@ declare(strict_types=1);
 require_once __DIR__.'/../includes/bootstrap.php';
 if(!in_array('sqlite',PDO::getAvailableDrivers(),true)){fwrite(STDERR,"PDO SQLite missing\n");exit(2);}
 if(session_status()===PHP_SESSION_ACTIVE)session_write_close();
-session_id('fulfillment-fixture-session');session_start();
+session_id('fulfillment-fixture-session');session_start();$_SESSION['user_id']=3;$_SESSION['password_version']=1;
 $GLOBALS['az_config_cache']=['app_secret'=>str_repeat('A',64)];
 putenv('AZH_STRIPE_SECRET_KEY=sk_test_shipping_fixture_long_enough');
 putenv('AZH_STRIPE_WEBHOOK_SECRET=whsec_shipping_fixture_long_enough');

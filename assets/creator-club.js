@@ -21,6 +21,8 @@
     const opener = form.querySelector('[data-club-preview-open]');
     const close = form.querySelector('[data-club-preview-close]');
     const video = preview.querySelector('[data-preview-video]');
+    const photo = preview.querySelector('[data-preview-photo]');
+    let photoUrl = null;
     const mediaError = preview.querySelector('[data-preview-media-error]');
     const stopVideo = () => {
       video.pause();
@@ -43,6 +45,23 @@
       const timezone = String(fields.get('publishTimezone') || 'America/Phoenix');
       preview.querySelector('[data-preview-schedule]').textContent = local ? `Requested release: ${local.replace('T', ' at ')} · ${timezone}. Staff approval is required.` : 'Release after staff approval. No scheduled time selected.';
       stopVideo();
+      if (photoUrl) URL.revokeObjectURL(photoUrl);
+      photoUrl = null;
+      if (photo) {
+        const uploaded = form.querySelector('[data-club-photo]')?.files?.[0];
+        const existing = form.querySelector('.club-post-photo');
+        const removing = form.querySelector('[name="remove_photo"]')?.checked;
+        photo.hidden = true;
+        photo.removeAttribute('src');
+        if (uploaded) {
+          photoUrl = URL.createObjectURL(uploaded);
+          photo.src = photoUrl;
+          photo.hidden = false;
+        } else if (existing && !removing) {
+          photo.src = existing.src;
+          photo.hidden = false;
+        }
+      }
       mediaError.hidden = true;
       const media = form.querySelector('[data-club-media]');
       const selected = media.selectedOptions[0];
@@ -59,6 +78,8 @@
     });
     close.addEventListener('click', () => {
       stopVideo();
+      if (photoUrl) URL.revokeObjectURL(photoUrl);
+      photoUrl = null;
       preview.hidden = true;
       opener.focus();
     });
@@ -86,8 +107,11 @@
       if (form.hasAttribute('data-club-editor')) {
         const intent = event.submitter?.value === 'draft' ? 'draft' : 'submit';
         data.set('postIntent', intent);
-        if (intent === 'submit' && !String(data.get('body') || '').trim() && !data.get('media_id')) {
-          showError('Add an update or choose a private video before submitting. Your entries are still here.');
+        const uploadedPhoto = form.querySelector('[data-club-photo]')?.files?.[0];
+        const savedPhoto = form.querySelector('.club-post-photo:not([data-preview-photo])');
+        const hasPhoto = Boolean(uploadedPhoto || (savedPhoto && !form.querySelector('[name="remove_photo"]')?.checked));
+        if (intent === 'submit' && !String(data.get('body') || '').trim() && !data.get('media_id') && !hasPhoto) {
+          showError('Add an update, a photo, or a private video before submitting. Your entries are still here.');
           return;
         }
       }

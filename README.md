@@ -1,3 +1,25 @@
+# AZHottie Studio — v1.63.0
+
+**Real catalog and account-required Stripe checkout.** The eight sample items become normal editable products when upgrading an enabled sample storefront. Product pages, galleries, database category/search/price filters and Load more now work across the whole catalog. Guests can browse; sign-in or signup returns them to the selected checkout. Each Stripe checkout and confirmed order belongs to its customer account, with payment status, totals and shipping progress in **My orders**.
+
+**Commerce → Products & inventory** manages product details, prices, publication, stock and photos in one editor. **Shop categories** adds, renames, arranges and hides categories. **Stripe payments** stores protected server credentials, supports test/live configuration, pauses new checkouts and displays webhook setup/status. Existing creator affiliations, shipping, cash orders, refunds and fulfillment remain in Commerce. Staff order cards include the associated customer account.
+
+Schema **59 → 60** adds category records, buyer ownership and admin request receipts. Existing orders without a buyer remain unclaimed. Imported stock starts at zero until actual quantities are entered. If the previous shop did not enable samples, use **Products & inventory → Add starting products** once. See `docs/RELEASE_1_63_0.txt` and `UPGRADE.txt`.
+
+---
+
+# AZHottie Studio — v1.62.0
+
+**Member news feed and shared conversations.** Guests land on Shop, and signed-in accounts land on the news feed, including models and administrators. The former homepage is available under About. Public navigation removes Events, Classes and Appointments, and signed-in navigation removes the Classes and Appointments shortcuts.
+
+Administrators use **Content → News & posts** for social-style text, photo, video and product posts. The feed also includes eligible published interviews, Video Studio cuts, AI edits, model videos and Creator Club posts with source tags. **Load more** appends posts while preserving the selected filters. Club audiences, publication approvals and media permissions are checked against the original source.
+
+Members can like/unlike, comment, reply, and edit or delete their own comments. The feed, original video or Club page, and notification conversation page share one discussion. Comments and replies notify the post author and reply recipient through the existing bell. Private profile names remain private, and notification previews omit comment text. **Content → Community moderation** lets administrators review reports, hide/restore comments, dismiss reports and inspect staff history. Comments and moderation queues also use **Load more**.
+
+Schema **57 → 58 → 59** adds the feed, Club photos and engagement tables while retaining existing records. Preserve private storage and do not rerun the installer. See `docs/RELEASE_1_62_0.txt` and `UPGRADE.txt` for setup and testing.
+
+---
+
 # AZHottie Studio — v1.60.0
 
 **Creator Club feed, discovery and publishing.** **My Clubs** brings authorized updates together with All/Unread views, creator filters, explicit account-saved read status and older-update pagination. **Explore clubs** searches the displayed creator name or tagline, filters followed creators and continues beyond the first page. Individual Club pages expose older posts.
@@ -183,7 +205,9 @@ The schema stays at version 25. See docs/RELEASE_1_18.txt.
 
 A self-hosted PHP workspace for producing AZHottie content from the first brief through model assignments, filming, review, editing, and explicit publication. Existing interviews retain question cards, answer trims, and fades; production edits can omit cards or choose them per clip.
 
-The package includes a light public landing page, a public **Watch** feed, a signed-in member area, and a private production studio. Members can hold several roles, attend events and classes, and book professionals. Administrators manage the interview library, model profiles, questionnaire builder, recording room, editor, and finished-video library. Approved phones can upload footage and optionally supply a live camera view. Compatible local cameras and approved phone feeds can be selected during a continuous take while the host's microphone stays the same.
+The package includes a public **Shop** landing page, an **About** page, a public **Watch** feed, a signed-in **News feed**, and a private production studio. Members can hold several roles, attend events and classes, and book professionals. Administrators manage the interview library, model profiles, questionnaire builder, recording room, editor, and finished-video library. Approved phones can upload footage and optionally supply a live camera view. Compatible local cameras and approved phone feeds can be selected during a continuous take while the host's microphone stays the same.
+
+All account roles open the News feed after sign-in. Studio text, photo, video, and product posts join published interviews, model videos, and Creator Club posts with source tags. Club audience access is checked for each viewer. **Load more** appends older posts while preserving the selected source and search. Administrators publish studio posts from **Content → News & posts**. Models can share text, photos, and private videos through their existing Club review flow.
 
 Interviews, profiles, questionnaires, original recordings, review notes, edit settings, and explicitly saved finished videos are stored on your server. An administrator can publish a selected finished version to the public Watch feed, with its title, description, model credit, and cover. Saving or exporting a video does not publish it. Interviews, original takes, casting notes, member calendars, and appointment details remain private.
 
@@ -246,7 +270,11 @@ All paths below are relative to the folder where you installed the application.
 
 | Page | Purpose |
 |---|---|
-| `index.php` | Public AZHottie model-led membership landing page with the bright studio hero |
+| `index.php` | Public Shop landing page; signed-in accounts open the News feed |
+| `shop.php` | Storefront and product catalog for visitors and members |
+| `about.php` | AZHottie Studio stories, membership overview, and casting information |
+| `feed.php` | Signed-in News feed for members, models, and admins |
+| `news-admin.php` | Administrator social post composer, drafts, and publication controls |
 | `apply.php` | Public model casting form (editable questions/answers, no account required) |
 | `casting.php` | Admin-only casting CRM, lead stages, private notes and editable questionnaire |
 | `model-invite.php?token=…` | One-time invitation for an administrator-approved model account |

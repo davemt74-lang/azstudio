@@ -8,8 +8,9 @@ header('X-Content-Type-Options: nosniff');
 if (!az_is_installed()) {
     az_redirect('install.php');
 }
+$returnTo = az_shop_auth_return($_POST['return'] ?? $_GET['return'] ?? '');
 if ($signedIn = az_current_user()) {
-    az_redirect(az_account_home($signedIn));
+    az_redirect($returnTo ?: az_account_home($signedIn));
 }
 $error = '';
 $email = is_string($_POST['email'] ?? null) ? strtolower(trim($_POST['email'])) : '';
@@ -47,7 +48,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         $statement = az_db()->prepare('DELETE FROM auth_attempts WHERE attempt_key = ? OR window_started < ?');
         $statement->execute([$key, $now - 86400]);
         az_login_user($user);
-        az_redirect(az_account_home(az_account_user((int)$user['id'])));
+        az_redirect($returnTo ?: az_account_home(az_account_user((int)$user['id'])));
     } catch (AzHttpError $exception) {
         $error = $exception->getMessage();
         http_response_code($exception->status);
@@ -73,16 +74,17 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     <section class="auth-card">
         <p class="eyebrow">Welcome back</p>
         <h1>Welcome back.</h1>
-        <p>One account for events, classes, appointments, and your AZHottie roles.</p>
+        <p><?= $returnTo ? 'Sign in to continue your checkout.' : 'One account for shopping, creator updates and your AZHottie roles.' ?></p>
         <?php if ($error !== ''): ?><div class="notice error" role="alert"><?= az_h($error) ?></div><?php endif; ?>
         <?php if (isset($_GET['signed_out'])): ?><div class="notice">You are signed out. Your saved interviews are ready when you return.</div><?php endif; ?>
         <form method="post" action="<?= az_h(az_url('login.php')) ?>">
+            <input type="hidden" name="return" value="<?= az_h($returnTo) ?>">
             <input type="hidden" name="csrf" value="<?= az_h(az_csrf_token()) ?>">
             <div class="field"><label for="email">Email address</label><input id="email" name="email" type="email" value="<?= az_h($email) ?>" maxlength="254" autocomplete="username" required autofocus></div>
             <div class="field"><label for="password">Password</label><input id="password" name="password" type="password" maxlength="72" autocomplete="current-password" required></div>
             <button type="submit" class="button">Sign in</button>
         </form>
-        <p class="auth-actions">New here? <a href="<?= az_h(az_url('signup.php')) ?>">Create an account</a></p>
+        <p class="auth-actions">New here? <a href="<?= az_h(az_url('signup.php' . ($returnTo ? '?return=' . rawurlencode($returnTo) : ''))) ?>">Create an account</a></p>
     </section>
     <p class="auth-footnote">AZHottie Interview Studio · Your work stays with your account.</p>
 </main>
