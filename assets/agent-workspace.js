@@ -5,7 +5,7 @@ export function badgeLabel(count) {
 }
 export function safeAgentHref(href) {
   // Keep all activity and suggestion destinations on known, same-site workspace pages.
-  return typeof href==='string' && /^(?:feed-post|feed-moderation|commerce|publishing|creator-club|creator-clubs|creator-club-workspace|creator-club-admin|my-videos|my-work|user-submissions|productions|admin-studio|agent-chat|casting|account|live-director|calendar|appointments|my-editor)\.php(?:\?[A-Za-z0-9_=%&.-]{1,120})?$/.test(href)?href:null;
+  return typeof href==='string' && /^(?:shop-orders|shop-cart-order|shop-notifications|feed-post|feed-moderation|commerce|publishing|creator-club|creator-clubs|creator-club-workspace|creator-club-admin|my-videos|my-work|user-submissions|productions|admin-studio|agent-chat|casting|account|live-director|calendar|appointments|my-editor)\.php(?:\?[A-Za-z0-9_=%&.-]{1,120})?$/.test(href)?href:null;
 }
 export function validWorkAction(action) {
   if(!action || typeof action!=='object')return false;

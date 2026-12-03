@@ -1,4 +1,4 @@
-# Shop build acceptance — v1.65.0
+# Shop build acceptance — v1.66.0
 
 Scores apply to the software criteria and isolated automated checks below.
 All listed criteria must pass; 10/10 does not certify a merchant account or a
@@ -25,3 +25,15 @@ used, and an end-to-end test purchase on the deployed host. Existing products
 start with zero tracked stock when imported; no stock is inferred from samples.
 Product options use separate inventory and are opt-in. Cash fulfillment remains
 available for products without enabled options. Exchanges are like-for-like.
+
+
+Customer order notifications — 10/10 for the specified software criteria:
+verified source events and rollback; recipient ownership and bell boundaries;
+customer preferences; protected settings; authenticated SMTP/TLS/STARTTLS;
+persistent claims and overlap protection; duplicate/source/admin-POST safety;
+bounded pre-acceptance retries; post-DATA uncertainty and interrupted-send review;
+admin Send test/history and responsive Load more. Evidence:
+`tests/shop-notifications.php`, `tests/shop-mail-protocol.py`, and
+`tests/shop-notifications-browser.py`, alongside the existing commerce suites.
+Actual SMTP account/inbox delivery and installing the host cron remain deployment
+acceptance; no real customer email is sent by these tests.

@@ -5,3 +5,5 @@ body.azh-store-body{background:#faf7f9;color:#432c3c}
 
 .azh-cart-add{margin:10px 0}.azh-cart-quantity{display:flex;flex-wrap:wrap;gap:8px;align-items:end}.azh-cart-quantity label{display:grid;gap:5px;font-size:.9375rem}.azh-cart-quantity input{max-width:90px;min-height:44px;padding:9px;border:1px solid #dfc9d6;border-radius:8px;font:inherit}.azh-cart-header{display:inline-flex;align-items:center;min-height:40px;padding:5px 9px;color:#9c2f63;font-size:.9375rem}
 .azh-store-workspace fieldset{min-width:0;margin:16px 0;padding:16px;border:1px solid #dfc9d6;border-radius:9px}.azh-store-workspace fieldset label{display:grid;gap:6px;margin-bottom:12px}.azh-store-workspace fieldset input,.azh-store-workspace fieldset select,[data-cart-shipping-item] select{width:100%;min-width:0;min-height:44px;font:inherit;padding:9px;border:1px solid #dfc9d6;border-radius:8px}.azh-store-panel dl{overflow-wrap:anywhere}.azh-store-workspace button:disabled{opacity:.6;cursor:wait}
+
+.azh-store-order{overflow-wrap:anywhere}.azh-store-workspace code{white-space:pre-wrap;overflow-wrap:anywhere}.azh-store-order form label{display:block;min-width:0}

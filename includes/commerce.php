@@ -182,7 +182,7 @@ function az_commerce_dispatch(int $limit=60): array
                 $fresh->execute([$event['event_key']]);
                 if ($fresh->fetchColumn()===null) {
                     $actor=(int)$event['actor_id'];$recp=(int)$event['recipient_id'];
-                    az_agent_workspace_emit($actor,$recp,'commerce_'.$event['kind'],$event['title'],$event['detail'],$event['href'],$actor!==$recp || (int)$event['announce']===1);
+                    az_agent_workspace_emit($actor,$recp,'commerce_'.$event['kind'],$event['title'],$event['detail'],$event['href'],$actor!==$recp || (int)$event['announce']===1 || str_starts_with($event['kind'],'shop_'));
                     if ((int)$event['announce']===1)az_commerce_chat_append($recp,$event);
                     $db->prepare('UPDATE commerce_activity SET delivered_at=? WHERE event_key=? AND delivered_at IS NULL')->execute([az_now(),$event['event_key']]);
                     $delivered++;

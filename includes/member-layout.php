@@ -21,6 +21,7 @@ function az_render_member_nav_links(string $page, array $user): void
         ['shop.php', 'Shop', 'shop', '◇'],
         ['cart.php', 'Cart', 'cart', '▣'],
         ['shop-orders.php', 'My orders', 'shop-orders', '▣'],
+        ['shop-notifications.php', 'Order updates', 'shop-orders', '▣'],
         ['dashboard.php', 'Overview', 'dashboard', '⌂'],
         ['agent-chat.php', 'Agent chat', 'agent-chat', '✧'],
         ['user.php', 'My profile', 'user', '◌'],

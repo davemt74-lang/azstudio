@@ -395,6 +395,7 @@ function az_fulfillment_shipment_action(array $user,array $body): array
             $action==='ship'?$now:$r['shipped_at'],$action==='deliver'?$now:$r['delivered_at'],
             $now,$actor,$id,$revision]);
         if($q->rowCount()!==1)throw new AzHttpError(409,'Shipment changed.','revision_conflict');
+        az_shop_notify_shipment($id,$status,$action==='ship'?$tracking:$r['tracking_number']);
         az_commerce_queue_admins('shipment:'.$id.':'.$revision.':'.$action,$actor,'shipment_'.$action,
             'Shipment '.($action==='exception'?'needs attention':$status),
             $r['title'].' · Staff recorded a shipment state change. No carrier scan or label purchase was performed.',

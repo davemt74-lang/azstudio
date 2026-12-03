@@ -1,3 +1,11 @@
+# AZHottie Studio — v1.66.0
+
+**Customer order notifications.** Verified payments, shipments, delivery, refunds and returns reach the owning account bell and a private Order updates history. New cash requests retain their signed-in buyer. Customers control order emails; administrators configure protected SMTP settings and use Send test, attempt history and safe retry/resend controls. A private worker processes the queue while the browser is closed and holds uncertain sends for review.
+
+Schema **63 → 64** preserves existing orders. Configure **Shop email** and the host worker before expecting automatic email. SMTP acceptance is reported separately from inbox delivery. See `docs/RELEASE_1_66_0.txt`.
+
+---
+
 # AZHottie Studio — v1.65.0
 
 **Sizes, colors and stock per SKU.** Administrators add real product options, price overrides and inventory. Shoppers choose an option for cart or single checkout. Receipts retain each SKU; inspected returns and like-for-like exchanges update that same option. Schema **62 → 63** preserves existing product inventory until options are explicitly enabled. See `docs/RELEASE_1_65_0.txt`.

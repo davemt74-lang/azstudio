@@ -1,0 +1,14 @@
+<?php
+declare(strict_types=1);
+require_once __DIR__.'/includes/bootstrap.php';require_once __DIR__.'/includes/shop-store-view.php';
+header('Cache-Control: private, no-store');header('X-Content-Type-Options: nosniff');$user=az_current_user();if(!$user)az_redirect('login.php?return=shop-notifications.php');$error='';
+try{
+    if(($_SERVER['REQUEST_METHOD']??'GET')==='POST'){az_require_csrf();az_shop_order_preferences_save($user,['revision'=>$_POST['revision']??0,'emailEnabled'=>isset($_POST['emailEnabled'])]);az_redirect('shop-notifications.php?saved=1');}
+    $page=az_integer($_GET['page']??1,1,100000,'Page');
+}catch(AzHttpError $e){http_response_code($e->status);$error=$e->getMessage();$page=1;}
+$preferences=az_shop_order_preferences((int)$user['id']);$listing=az_shop_notifications_page($user,$page);
+az_shop_page_start('Order updates',$user,'shop-orders');
+?><h1>Order updates.</h1><p><a class="azh-store-button" href="shop-orders.php">My orders</a> <a class="azh-store-button" href="shop.php">Shop</a></p><?php if($error): ?><p class="azh-store-error" role="alert"><?=az_h($error)?></p><?php endif; ?><?php if(isset($_GET['saved'])): ?><p class="azh-store-success" role="status">Order email preference saved.</p><?php endif; ?>
+<section class="azh-store-panel"><h2>Order emails</h2><p>Payment, shipping, delivery and return updates also appear in your account bell. Email availability depends on the store's email setup.</p><form method="post"><input type="hidden" name="csrf" value="<?=az_h(az_csrf_token())?>"><input type="hidden" name="revision" value="<?=(int)$preferences['revision']?>"><label><input type="checkbox" name="emailEnabled"<?=$preferences['email_enabled']?' checked':''?>>Email me about my orders</label><button class="azh-store-button" type="submit">Save order email preference</button></form></section>
+<?php if(!$listing['items']): ?><p class="azh-store-note">New order updates will appear here. Earlier orders remain in My orders.</p><?php endif; ?><div data-store-append-list><?php foreach($listing['items'] as $item): ?><article class="azh-store-order" data-store-item="<?=az_h($item['id'])?>"><h2><?=az_h($item['title'])?></h2><p><?=az_h($item['detail'])?></p><p><time datetime="<?=az_h($item['created_at'])?>"><?=az_h((new DateTimeImmutable($item['created_at']))->setTimezone(new DateTimeZone('America/Phoenix'))->format('M j, Y g:i a'))?></time> · Email: <?=az_h(az_shop_mail_status_label($item['email_status']??'pending'))?></p><a class="azh-store-button" href="<?=az_h($item['href'])?>">View order</a></article><?php endforeach; ?></div><?php if($listing['hasMore']): ?><a class="azh-store-button" data-store-more href="shop-notifications.php?page=<?=$page+1?>">Load more</a><?php endif; ?><p data-store-load-status role="status"></p><script type="module" src="assets/shop-store.js?v=1.66.0"></script>
+<?php az_shop_page_end(); ?>
