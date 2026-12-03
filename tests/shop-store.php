@@ -49,7 +49,7 @@ try {
     $token = az_id();
     $payload = ['title' => 'Account purchase product', 'description' => 'A real catalog item', 'priceCents' => 1299, 'checkoutMode' => 'stripe', 'state' => 'active',
         'category' => 'apparel', 'tagline' => 'An original', 'catalogRevision' => 0, 'featured' => true, 'requestToken' => $token,
-        'fulfillmentSettings' => ['stockMode' => 'tracked', 'stockOnHand' => 3, 'stockRevision' => 0, 'shippingEnabled' => false]];
+        'fulfillmentSettings' => ['stockMode' => 'tracked', 'stockOnHand' => 2, 'stockRevision' => 0, 'shippingEnabled' => false]];
     $created = az_shop_admin_mutate($admin, 'product', $payload);
     store_ok(az_shop_admin_mutate($admin, 'product', $payload) === $created, 'A retried product creation returns its original product.');
     store_error(fn() => az_shop_admin_mutate($admin, 'product', array_replace($payload, ['title' => 'Different request'])), 409);
@@ -75,7 +75,9 @@ try {
     };
     $_SESSION = ['user_id' => 2, 'password_version' => 1]; $checkoutToken = az_id();
     $request = ['productId' => $created['id'], 'quantity' => 2, 'clientToken' => $checkoutToken, 'priceCents' => 1];
-    $checkout = az_stripe_checkout_start($request); az_stripe_checkout_start($request);
+    $checkout = az_stripe_checkout_start($request);
+    store_ok(!az_fulfillment_public(['id' => $created['id']])['inStock'], 'The first checkout holds the final available units.');
+    az_stripe_checkout_start($request);
     store_ok($calls === 1, 'Retrying the final held stock returns the same hosted session.');
     $attempt = $db->query('SELECT * FROM commerce_checkout_attempts')->fetch();
     store_ok((int)$attempt['buyer_id'] === 2 && (int)$attempt['amount_cents'] === 2598, 'Buyer identity and authoritative totals are saved on the attempt.');
