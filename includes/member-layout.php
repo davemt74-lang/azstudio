@@ -20,6 +20,7 @@ function az_render_member_nav_links(string $page, array $user): void
         ['feed.php', 'News feed', 'feed', '▤'],
         ['shop.php', 'Shop', 'shop', '◇'],
         ['cart.php', 'Cart', 'cart', '▣'],
+        ['wishlist.php', 'My wishlist', 'wishlist', '♡'],
         ['shop-orders.php', 'My orders', 'shop-orders', '▣'],
         ['shop-notifications.php', 'Order updates', 'shop-orders', '▣'],
         ['dashboard.php', 'Overview', 'dashboard', '⌂'],

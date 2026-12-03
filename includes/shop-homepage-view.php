@@ -1,8 +1,9 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/shop-wishlist-view.php';
 
 /** The published shop and unsaved admin preview share this exact markup. */
-function az_shop_homepage_render(array $layout, bool $preview=false, bool $isAdmin=false): string
+function az_shop_homepage_render(array $layout, bool $preview=false, bool $isAdmin=false, ?array $viewer=null): string
 {
     $layout=az_shop_homepage_normalize($layout);
     $all=az_is_installed()?az_shop_public_products():[];
@@ -143,7 +144,8 @@ $tag=$showCatalog?'a':'div'; ?>
 <?php if(!empty($p['demo'])): ?><button type="button" class="azh-demo-button" disabled>Demo only · Checkout unavailable</button><small>Example product. No order or payment can be placed.</small>
 <?php else: ?><?php if(!$preview): ?><a class="azh-shop-details" href="shop-product.php?id=<?= az_h($p['id']) ?>">View photos &amp; details</a><?php endif; ?>
 <?php if(!$p['fulfillment']['inStock']): ?><p>Out of stock · Checkout paused</p><?php elseif($p['fulfillment']['stockMode']==='made_to_order'): ?><p>Made to order · <?= (int)$p['fulfillment']['handlingDays'] ?>-day handling</p><?php elseif($p['fulfillment']['lowStock']): ?><p>Only <?= (int)$p['fulfillment']['available'] ?> left</p><?php endif; ?>
-<?php if ($serverCatalog): az_cart_add_form($p); ?><?php if ($p['fulfillment']['inStock'] && ($p['stripeReady'] || $p['checkoutUrl'])): ?><a class="azh-commerce-cta" href="shop-checkout.php?id=<?= az_h($p['id']) ?>"><?= az_current_user() ? 'Checkout' : 'Sign in to checkout' ?></a><?php elseif ($p['fulfillment']['inStock']): ?><p>Online payments coming soon.</p><?php endif; ?>
+<?php if ($serverCatalog): az_cart_add_form($p); ?><?php if ($p['fulfillment']['inStock'] && ($p['stripeReady'] || $p['checkoutUrl'])): ?><a class="azh-commerce-cta" href="shop-checkout.php?id=<?= az_h($p['id']) ?>"><?= $viewer ? 'Checkout' : 'Sign in to checkout' ?></a><?php elseif ($p['fulfillment']['inStock']): ?><p>Online payments coming soon.</p><?php endif; ?>
+<?php az_render_wishlist_save_buttons($p, $viewer); ?>
 <?php elseif($preview): ?><button type="button" class="azh-demo-button" disabled>Preview mode · Checkout disabled</button>
 <?php elseif($p['stripeReady'] && $p['fulfillment']['inStock'] && ($p['fulfillment']['shippingRate']!=='carrier' || $p['fulfillment']['carrierCheckoutAvailable'])): ?>
 <form data-stripe-checkout data-csrf="<?= az_h(az_csrf_token()) ?>" data-product-id="<?= az_h($p['id']) ?>" data-product-title="<?= az_h($p['title']) ?>" data-price-cents="<?= (int)$p['priceCents'] ?>" data-shipping-mode="<?= az_h($p['fulfillment']['shippingRate']) ?>" data-channel="shop"><button class="azh-commerce-cta" type="submit"><?= $p['fulfillment']['shippingRate']==='carrier'?'Choose Shipping & Checkout':($stripe['mode']==='test'?'Test Stripe Checkout':'Secure Stripe Checkout') ?></button><small role="status" aria-live="polite"></small></form>

@@ -206,7 +206,7 @@ def check(browser, base, app, ids):
     for context in [guest, admin_context, other_context]: context.close()
 
 
-def run():
+def run(include_nested=False):
     with tempfile.TemporaryDirectory(prefix='azh-shop-store-') as temp:
         root = Path(temp); app = root / 'www'; fixture.seed(app)
         result = subprocess.run(['php', str(ROOT / 'tests/fixtures/shop-store.php'), str(app)], capture_output=True, text=True, check=True)
@@ -229,6 +229,8 @@ def run():
                     browser = pw.chromium.launch(executable_path=executable, headless=True, args=['--no-sandbox'])
                     try:
                         check(browser, base, app, ids)
+                        if include_nested:
+                            check(browser, base + 'studio/', nested, nested_ids)
                         context = browser.new_context()
                         page = context.new_page()
                         page.goto(base + 'studio/shop.php?category=fitness&q=Catalog+item')
