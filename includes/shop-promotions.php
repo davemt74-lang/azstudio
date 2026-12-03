@@ -72,11 +72,11 @@ function az_sale_price(string $id,int $base,string $checkout='stripe',?array $co
 }
 function az_sale_product_row(array $row): array
 {
-    $price=az_sale_price($row['id'],(int)$row['price_cents'],$row['checkout_mode']);$row['regular_unit_cents']=$price['regularCents'];$row['price_cents']=$price['unitCents'];$row['sale']=$price['sale'];return $row;
+    $price=az_sale_price($row['id'],(int)$row['price_cents'],$row['checkout_mode']??'');$row['regular_unit_cents']=$price['regularCents'];$row['price_cents']=$price['unitCents'];$row['sale']=$price['sale'];return $row;
 }
 function az_sale_public_product(array $product): array
 {
-    $price=az_sale_price($product['id'],(int)$product['priceCents'],$product['checkoutMode']);$product['regularPriceCents']=$price['regularCents'];$product['priceCents']=$price['unitCents'];$product['sale']=$price['sale'];return $product;
+    $price=az_sale_price($product['id'],(int)$product['priceCents'],$product['checkoutMode']??'');$product['regularPriceCents']=$price['regularCents'];$product['priceCents']=$price['unitCents'];$product['sale']=$price['sale'];return $product;
 }
 function az_sale_assert_coupon(string $code,array $products): void
 {

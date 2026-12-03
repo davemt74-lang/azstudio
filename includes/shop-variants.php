@@ -61,8 +61,8 @@ function az_variant_product(array $product,string $variantId): array
 function az_variant_public_product(array $product): array
 {
     if(!az_variant_settings($product['id'])['enabled'])return az_sale_public_product($product);
-    $variants=az_variant_rows($product['id'],true);$available=0;$unlimited=false;$prices=[];$best=null;$context=az_schema_version(az_db())>=66?az_sale_context($product['id']):null;
-    foreach($variants as $v){$stock=az_variant_available($v);$available+=$stock??0;$unlimited=$unlimited||$stock===null;$quote=az_sale_price($product['id'],$v['price_cents']!==null?(int)$v['price_cents']:$product['priceCents'],$product['checkoutMode'],$context);$prices[]=$quote['unitCents'];if($best===null||$quote['unitCents']<$best['unitCents'])$best=$quote;}
+    $variants=az_variant_rows($product['id'],true);$available=0;$unlimited=false;$prices=[];$best=null;$context=az_schema_version(az_db())>=66&&($product['checkoutMode']??'')==='stripe'?az_sale_context($product['id']):null;
+    foreach($variants as $v){$stock=az_variant_available($v);$available+=$stock??0;$unlimited=$unlimited||$stock===null;$quote=az_sale_price($product['id'],$v['price_cents']!==null?(int)$v['price_cents']:$product['priceCents'],$product['checkoutMode']??'',$context);$prices[]=$quote['unitCents'];if($best===null||$quote['unitCents']<$best['unitCents'])$best=$quote;}
     $product['hasVariants']=true;$product['localEnabled']=false;$product['priceCents']=$prices?min($prices):$product['priceCents'];$product['priceFrom']=count(array_unique($prices))>1;
     $product['fulfillment']['available']=$unlimited?null:$available;$product['fulfillment']['inStock']=$unlimited||$available>0;$product['fulfillment']['lowStock']=false;
     $product['regularPriceCents']=$best['regularCents']??$product['priceCents'];$product['sale']=$best['sale']??null;
