@@ -127,7 +127,7 @@ def assert_collection_geometry(view, expected_width):
             const box=node.getBoundingClientRect();
             return {left:box.left,right:box.right,top:box.top,bottom:box.bottom,width:box.width,height:box.height};
         };
-        return {width:innerWidth,grid:bounds(grid),tiles:[...grid.querySelectorAll('[data-category-card]')].map(tile=>({
+        return {width:innerWidth,grid:bounds(grid),scrollWidth:grid.scrollWidth,overflowX:getComputedStyle(grid).overflowX,tiles:[...grid.querySelectorAll('[data-category-card]')].map(tile=>({
             ...bounds(tile),category:tile.dataset.categoryCard,image:tile.querySelector('img')?.src||''}))};
     }''')
     assert geometry['width'] == expected_width, geometry
@@ -137,9 +137,12 @@ def assert_collection_geometry(view, expected_width):
     for tile in tiles:
         assert tile['width'] > 0 and tile['height'] > 0, ('Collection tile has no area', expected_width, tile)
         assert (tile['left'] >= grid['left'] - tolerance
-                and tile['right'] <= grid['right'] + tolerance
+                and tile['right'] <= grid['left'] + geometry['scrollWidth'] + tolerance
                 and tile['top'] >= grid['top'] - tolerance
                 and tile['bottom'] <= grid['bottom'] + tolerance), ('Collection tile escapes its grid', expected_width, grid, tile)
+    assert len({round(tile['top']) for tile in tiles}) == 1, ('Collections must stay in one row', expected_width, tiles)
+    if geometry['scrollWidth'] > grid['width'] + tolerance:
+        assert geometry['overflowX'] in ['auto','scroll'], ('Overflowing collection tiles must be scrollable inside their row', geometry)
     # An aspect ratio combined with a minimum height must not enlarge tiles
     # beyond their allocated grid columns. Check real rendered boxes instead
     # of inferring the result from CSS declarations or document scroll width.

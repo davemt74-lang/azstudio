@@ -23,6 +23,6 @@ catch(AzHttpError $error){http_response_code($error->status);$shopError=$error->
 <?php az_render_universal_header('shop',$user,$installed); ?>
 <?php if($shopError): ?><main class="azh-store-workspace"><h1>Collection unavailable</h1><p><?=az_h($shopError)?></p><a href="shop.php">View all products</a></main><?php else: echo $renderedShop; endif; ?>
 <script type="module" src="assets/shop-store.js?v=1.73.0"></script>
-<script type="module" src="assets/shop-v156.js?v=1.73.0"></script><script src="assets/shop-v157.js?v=1.58.0" defer></script>
+<script type="module" src="assets/shop-v156.js?v=1.73.0"></script><script src="assets/shop-v157.js?v=1.73.0" defer></script>
 <?php if(!$preview): ?><script type="module" src="assets/commerce-checkout.js?v=1.73.0"></script><script type="module" src="assets/commerce-shipping-checkout.js?v=1.35.0"></script><script type="module" src="assets/commerce-local.js?v=1.73.0"></script><?php endif; ?>
 <script type="module" src="assets/shop-wishlists.js?v=1.73.0"></script><?php az_render_universal_footer(); ?></body></html>
