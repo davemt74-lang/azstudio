@@ -130,10 +130,6 @@ $applyUrl = $installed ? 'apply.php' : 'install.php';
 
   <section class="azh-home-outro" aria-labelledby="outro-title"><span class="azh-home-outro-mark" aria-hidden="true">✳</span><div><p class="azh-home-eyebrow">DON'T MISS THE NEXT MOMENT</p><h2 id="outro-title">The story is just <em>beginning.</em></h2></div><a class="azh-home-button azh-home-button-quiet" href="<?= az_h($watchUrl) ?>">See what's on <span aria-hidden="true">↗</span></a></section>
 </main>
-<footer class="azh-home-footer">
-  <div class="azh-home-footer-brand"><a href="index.php">AZHOTTIE<span>.</span></a><p>ARIZONA • ORIGINAL STORIES • REAL PERSONALITIES</p></div>
-  <nav aria-label="Footer navigation"><a href="shop.php">Shop</a><a href="<?= az_h($watchUrl) ?>">Watch</a><a href="<?= az_h($liveUrl) ?>">Live shows</a><a href="<?= az_h($applyUrl) ?>">Casting</a><a href="<?= az_h($memberUrl) ?>">Membership</a></nav>
-  <small>© <?= date('Y') ?> AZHottie Studio · Adults 18+</small>
-</footer>
+<?php az_render_universal_footer(); ?>
 </body>
 </html>

@@ -29,3 +29,11 @@ if (list && more && status) {
   });
 }
 document.querySelector('[data-store-sort]')?.addEventListener('change', event => event.target.form?.requestSubmit());
+
+// Reveal the active category horizontally without changing the page position.
+const categoryRow=document.querySelector('.azh-shop-header-categories .azh-shop-filters');
+const selectedCategory=categoryRow?.querySelector('[aria-current="page"]');
+if(selectedCategory&&categoryRow.scrollWidth>categoryRow.clientWidth){
+  const rowBox=categoryRow.getBoundingClientRect(),itemBox=selectedCategory.getBoundingClientRect();
+  categoryRow.scrollLeft+=itemBox.left-rowBox.left-(categoryRow.clientWidth-itemBox.width)/2;
+}

@@ -1,3 +1,15 @@
+1.73.0: interactive size/color choices, swatch colors, assigned SKU photos, size guides, personal wishlists and public model-profile wishlists. Additive schemas 69 → 70 → 71 preserve product IDs, stock, reservations and purchases. Upload the complete build, preserve private storage/config/database/uploads and refresh assets. Do not rerun installation. Existing options are reused; no sizes, colors, stock or measurements are invented. Model lists inherit profile visibility. See docs/RELEASE_1_73_0.txt.
+
+1.72.0: product badges with per-product styles and real promotion savings. Additive schema 68 → 69 stores badge settings. Upload all files, including shop-badges.css, shop-badges-admin.js, shop-badges.php and shop-badge-editor.php. Preserve private storage/config/database/uploads; do not rerun install.php. Existing products show automatic savings during active promotions; manual labels start empty. See docs/RELEASE_1_72_0.txt.
+
+1.71.2: simplified desktop header, direct feature links and no More/Join button. Upload all files and refresh assets; preserve private storage/config/database/uploads. No schema change. See docs/RELEASE_1_71_2.txt.
+
+1.71.1: Watch Episode / Watch Live / Model Casting row below the landing header image, single-line categories and overlay menus. Upload all files and preserve private storage/config/database/uploads. No additional migration. See docs/RELEASE_1_71_1.txt.
+
+1.71.0: shopping navigation, image-only category headers, universal four-column footer, public Privacy Policy/Terms and schema 68 category additions/display names. Set public email and social URLs in Platform Settings > Main page & footer; preserve storage/site-footer.php along with other runtime files. Product IDs, assignments, stock and orders remain. Preserve storage/config/uploads. Upload all files, refresh assets and test desktop/mobile shopping links. See docs/RELEASE_1_71_0.txt.
+
+1.70.0: dedicated category pages and admin header-image uploads. Additive schema 67 retains the catalog, inventory and orders. Preserve storage/config/uploads. Upload all files and test Shop categories > Upload category header image. See docs/RELEASE_1_70_0.txt.
+
 1.69.0: right-aligned header cart icon with a dropdown, live saved items and View cart. The full cart page remains. No new schema migration; preserve storage/config/uploads and upload all files, including the new header-cart assets and shop-cart-summary.php. See docs/RELEASE_1_69_0.txt.
 
 1.68.0: additive schema 66 adds scheduled shop sales, targets, audit history and purchased-item price snapshots. Preserve storage/config/uploads. See docs/RELEASE_1_68_0.txt. This full build includes notifications and coupons. Configure SMTP/cron if using email and validate configured Stripe test-mode checkout before live use.

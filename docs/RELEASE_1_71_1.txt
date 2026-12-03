@@ -1,0 +1,31 @@
+AZHottie Studio 1.71.1 — Landing hero links and overlay menus
+
+A three-column row beneath the large header image on the main index/shop
+landing page links to Watch Episode, Watch Live and Model Casting. The
+feature links follow the storefront hero. All three columns remain available
+on small screens, with
+stacked icons and labels, keyboard focus styles and no horizontal scrolling.
+
+Watch Episode opens the published video library. Model Casting opens the
+existing application page. Watch Live opens the live member player; guests
+sign in or create an account and then return to live.php. The sign-in message
+reflects live viewing rather than checkout. Existing live access requirements
+remain enforced. No automatic playback or live-status claim is added.
+
+Includes the universal footer, public policies and category/navigation changes
+from 1.71.0. No additional database migration. Upload the complete build over
+your installation, preserving storage, configuration, database and uploads.
+Do not rerun installation. Public email/social links remain editable in
+Admin Studio > Platform Settings > Main page & footer.
+
+Category links now use one non-wrapping row below the masthead and above shop
+content. Smaller viewports can scroll the category line horizontally; arriving
+at a category reveals its selected link without moving the page vertically.
+The older wrapping category filters are removed from the catalog body. Shop
+by Collection image cards also stay in one horizontal row with swipe/scroll
+access to every enabled collection.
+
+Public menus and mobile member sidebars open as fixed overlay drawers. The
+page stays in place, a backdrop covers the background, keyboard focus remains
+inside the drawer and Close menu, Escape, backdrop or a destination closes it.
+Desktop member sidebars keep their existing permanent layout.

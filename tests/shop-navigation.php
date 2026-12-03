@@ -1,0 +1,22 @@
+<?php
+declare(strict_types=1);
+require __DIR__.'/header-cart.php';
+$checks = 0; $_SESSION = ['user_id' => 1, 'password_version' => 1];
+$layout = az_shop_homepage_public();
+hc_ok(az_schema_version($db) === 71, 'Fresh installs include the shopping navigation upgrade.');
+$links = az_shop_primary_categories($layout);
+hc_ok(array_keys($links) === ['apparel', 'fitness', 'swim-beachwear', 'accessories', 'lifestyle', 'gifts'], 'The requested shopping categories have one deterministic navigation order.');
+hc_ok($links['lifestyle'] === 'Bedroom' && $links['gifts'] === 'Gifts' && $links['swim-beachwear'] === 'Swim & Beachwear', 'Primary category names match the shopping navigation.');
+hc_ok(az_shop_store_page($layout, ['category' => 'swim-beachwear'])['products'] === [], 'The new swim category is a real empty collection, without unrelated sample products.');
+$before = $db->query('SELECT product_id,category FROM commerce_product_catalog ORDER BY product_id')->fetchAll();
+$row = az_shop_category_details('lifestyle', false);
+az_shop_admin_mutate($admin, 'category', ['slug' => 'lifestyle', 'name' => 'Private custom bedroom', 'revision' => $row['revision'], 'active' => false, 'requestToken' => az_id()]);
+$db->exec('UPDATE studio_schema SET version=67 WHERE id=1'); az_upgrade_shop_navigation_schema($db);
+hc_ok(az_shop_category_details('lifestyle', false)['name'] === 'Private custom bedroom', 'Upgrade preserves an administrator-customized category name.');
+hc_ok(!isset(az_shop_primary_categories(az_shop_homepage_public())['lifestyle']), 'Hidden categories stay out of the primary navigation across upgrade.');
+hc_ok($db->query('SELECT product_id,category FROM commerce_product_catalog ORDER BY product_id')->fetchAll() === $before, 'Display-name changes do not reassign any products.');
+az_upgrade_shop_navigation_schema($db);
+hc_ok((int)$db->query("SELECT COUNT(*) FROM shop_categories WHERE slug='swim-beachwear'")->fetchColumn() === 1, 'Migration replay cannot duplicate the swim category.');
+$closed = az_shop_homepage_public(); $closed['storeEnabled'] = false;
+hc_ok(az_shop_primary_categories($closed) === [], 'A paused shop does not advertise active shopping-category destinations.');
+echo 'Primary shopping categories, migration, visibility and catalog preservation: '.$checks." checks passed.\n";

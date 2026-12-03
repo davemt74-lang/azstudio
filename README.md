@@ -1,3 +1,27 @@
+## v1.73.0 — Product variations and wishlists
+
+Product pages now offer clickable size/color choices, real option prices and stock, assigned photos, and an optional staff-written size guide. Configure these in **Products → Manage sizes, colors & stock**. Shoppers can save products and preferred options in **My wishlist**. Model accounts also have a separate **Model wishlist**, displayed on their model profile with a public full-list page and Load more. Model lists follow existing profile visibility; personal lists stay private. Additive schemas 69 → 70 → 71 preserve existing products, inventory and orders. See `docs/RELEASE_1_73_0.txt`.
+
+## v1.72.0 — Product tags and badges
+
+**Products → Edit → Product tags & badges** supports up to three labels such as Best Seller, New, Limited Edition, Exclusive or custom text. Choose circle, square, banner or rounded shapes, four colors, three sizes and any photo corner. Automatic On Sale / Save % badges follow real active promotions, including option-specific savings. The style preview is clearly marked as a sample. Badges appear on featured products, catalog cards, product pages and related products. Additive schema 68 → 69 preserves the catalog and orders. See `docs/RELEASE_1_72_0.txt`.
+
+## v1.71.2 — Simplified desktop header
+
+The desktop masthead shows Watch Episode, Live, Model Casting, Sign In and the cart icon. Categories use the row below; More and Join AZHottie are removed from the header. Signed-in account controls and the feature row beneath the hero remain. See `docs/RELEASE_1_71_2.txt`.
+
+## v1.71.1 — Three-column header feature row
+
+Watch Episode, Watch Live and Model Casting now sit beneath the main landing page’s large header image in three responsive columns. Categories use one line below the masthead, and mobile menus overlay the content without pushing it down. Guest live viewers return to the live player after sign-in or account creation. See `docs/RELEASE_1_71_1.txt`.
+
+## v1.71.0 — Shopping navigation, shared footer and policies
+
+Primary shopping links now lead to Clothing, Fitness, Swim & Beachwear, Accessories, Bedroom and Gifts. Category headers show a full-width image with the text/breadcrumb strip removed. Admin header uploads and the cart dropdown remain available. Schema 67 → 68 preserves product assignments and adds the real Swim & Beachwear category. The shared four-column footer includes account, category and AZHottie feature links, Privacy Policy and Terms of Service. **Platform Settings > Main page & footer** manages the public email, about text and social profile URLs. Add your public contact email before launch. See `docs/RELEASE_1_71_0.txt`.
+
+## v1.70.0 — Category pages and header images
+
+Collection/category links open a dedicated page with a full-width header image and filtered products. Category pages omit the Explore the Collection heading and search/sort row. **Shop categories** includes header-image upload, replacement, removal and description controls. Category filters and Load more remain. Schema 66 → 67 preserves the existing catalog and orders. See `docs/RELEASE_1_70_0.txt`.
+
 ## v1.69.0 — Header shopping cart
 
 One right-aligned shopping cart icon opens a dropdown with real items, quantities and the current subtotal for guests and members. View cart keeps the full page for editing and checkout. The public text Cart link is removed. See `docs/RELEASE_1_69_0.txt`.

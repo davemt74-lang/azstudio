@@ -9,14 +9,15 @@
    document.addEventListener('keydown',event=>{if(event.key==='Escape'&&menu)menu.open=false});
    // The shared sidebar script is also used on public pages viewed while logged in.
    if(document.querySelector('.azh-floating-sidebar')){
-     const script=document.createElement('script');script.src='assets/member-layout.js?v=1.57.1';script.defer=true;document.head.append(script);
+     const script=document.createElement('script');script.src='assets/member-layout.js?v=1.73.0';script.defer=true;document.head.append(script);
    }
-   return;
+   if(!header.querySelector('#azh-global-navigation'))return;
  }
  const toggle=header.querySelector('.azh-global-header__menu-toggle');
- const close=()=>{header.dataset.menuOpen='false';toggle?.setAttribute('aria-expanded','false');};
- toggle?.addEventListener('click',()=>{const open=header.dataset.menuOpen!=='true';header.dataset.menuOpen=String(open);toggle.setAttribute('aria-expanded',String(open));});
+ const panel=header.querySelector('#azh-global-navigation');
+ const drawer=window.azMountNavigationDrawer?.({panel,toggle,query:'(max-width:850px)',title:'AZHottie menu',onChange:open=>{header.dataset.menuOpen=String(open);}});
+ const close=()=>{drawer?.close(false);header.dataset.menuOpen='false';toggle?.setAttribute('aria-expanded','false');};
  document.addEventListener('keydown',event=>{if(event.key==='Escape')close();});
  document.addEventListener('click',event=>{if(!header.contains(event.target))close();});
- window.addEventListener('resize',()=>{if(window.innerWidth>1240)close();});
+ window.addEventListener('resize',()=>{if(window.innerWidth>850)close();});
 })();

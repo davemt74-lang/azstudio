@@ -1,0 +1,45 @@
+AZHottie Studio 1.73.0 — Product variations and wishlists
+
+Products > Manage sizes, colors & stock reuses the existing per-SKU inventory
+and pricing backend. Each option can now have a six-digit swatch color and a
+photo selected from that product's own uploaded photos. The settings form has
+an optional size guide. No measurements, stock or product options are seeded
+automatically. Blank swatches retain a text-only color choice.
+
+Product pages progressively enhance the existing size/color selector into
+clickable choices. Choosing an option updates its real price, stock message,
+SKU, photo, sale label and checkout link. Invalid combinations cannot be added;
+changing color clears an incompatible size. Sold-out choices remain visible,
+can be wished for, and cannot be added to the cart. The selected SKU continues
+through the existing account-owned checkout and immutable order snapshots.
+Native selects and forms remain available without JavaScript.
+
+My wishlist is available from the account menu and universal footer. Any active
+member can save public products and optional preferred sizes/colors. Personal
+wishlists are private to their owner. Save controls work on catalog cards and
+product pages. Owners can edit notes/preferences and remove entries. Lists
+hold up to 200 entries and use Load more rather than numbered pagination.
+
+Model accounts have a separate Model wishlist, added explicitly from a product
+page. It appears on the model's member profile with a six-product preview and
+a full model-wishlist.php?user=ID page. Notes and preferred options on this list
+are shared with the profile's audience. Public profiles allow guest viewing;
+members-only/private profiles retain their existing visibility. No personal
+wishlist is made public and no profile visibility is changed automatically.
+
+Current public product/category eligibility is checked during every wishlist
+read. Removed products, hidden collections, archived preferred options and
+inactive/non-model accounts do not appear on public lists. Owners retain a
+removable placeholder for unavailable saved items. Saved items do not reserve
+stock; current prices and availability apply when shopping.
+
+All mutations use authenticated ownership, CSRF protection, revision checks
+and idempotent requests. Text is escaped. Swatch/photo/guide changes share
+the existing SKU/settings transaction. A photo from another product is rejected;
+deleting an assigned photo restores the main-product fallback. Size guides can
+change during existing reservations without switching inventory modes.
+
+Schema 69 -> 70 adds option presentation/size-guide tables. Schema 70 -> 71
+adds wishlist, item and request-receipt tables. Both are additive and replay-safe.
+Upload the full build; preserve storage, configuration, database and uploads.
+Do not rerun install.php. Refresh cached assets after upgrading.

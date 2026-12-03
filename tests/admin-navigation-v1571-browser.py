@@ -29,16 +29,20 @@ def run():
             errors = []
             page.on('pageerror', lambda error: errors.append(str(error)))
             page.set_content(fixture(), wait_until='domcontentloaded')
-            for asset in ['style.css', 'universal-header.css', 'member-layout.css']:
+            for asset in ['style.css', 'universal-header.css', 'member-layout.css', 'navigation-drawer.css']:
                 page.add_style_tag(path=str(ROOT / 'assets' / asset))
+            page.add_script_tag(path=str(ROOT / 'assets/navigation-drawer.js'))
             page.add_script_tag(path=str(ROOT / 'assets/member-layout.js'))
             groups = page.locator('.azh-side-group')
             assert groups.count() == 5
             assert page.locator('#azh-side-navigation').count() == 1
             if width <= 850:
                 assert not page.locator('.azh-member-sidebar').is_visible()
+                content_top = page.locator('.azh-member-canvas').bounding_box()['y']
                 page.locator('#azh-member-menu-button').click()
                 assert page.locator('.azh-member-sidebar').is_visible()
+                assert page.locator('.azh-member-sidebar').evaluate('(e)=>getComputedStyle(e).position') == 'fixed'
+                assert page.locator('.azh-member-canvas').bounding_box()['y'] == content_top
             assert page.locator('[data-side-group="commerce"]').get_attribute('open') is not None
             assert page.get_by_role('link', name='Shop Homepage Editor', exact=True).is_visible()
             account = page.locator('[data-side-group="account"] > summary')

@@ -1,0 +1,35 @@
+#azh-global-header[data-shopping-navigation="true"] .azh-global-header__nav{order:2;gap:clamp(8px,1.1vw,20px)}
+#azh-global-header[data-shopping-navigation="true"] .azh-nav-link{font-size:14px;padding:10px 9px}
+#azh-global-header[data-authenticated="true"][data-shopping-navigation="true"] .azh-global-header__nav{display:flex!important}
+#azh-global-header[data-shopping-navigation="true"] .azh-account-menu__name{max-width:90px}
+@media(min-width:851px){
+  #azh-global-header[data-shopping-navigation="true"] .azh-nav-link--mobile{display:none!important}
+  #azh-global-header[data-shopping-navigation="true"] .azh-global-header__menu-toggle{display:none!important}
+  #azh-global-header[data-shopping-navigation="true"] .azh-global-header__nav{display:flex!important;position:static;inset:auto;width:auto;height:auto;flex-direction:row;align-items:center;justify-content:flex-end;padding:0;border:0;box-shadow:none;background:transparent}
+}
+@media(max-width:850px){
+  #azh-global-header[data-shopping-navigation="true"] .azh-global-header__nav{display:none!important;gap:3px}
+  #azh-global-header[data-shopping-navigation="true"][data-menu-open="true"] .azh-global-header__nav{display:flex!important}
+  #azh-global-header[data-shopping-navigation="true"] .azh-nav-link{padding:10px 14px;font-size:14px}
+  #azh-global-header[data-shopping-navigation="true"] .azh-global-header__menu-toggle{order:0;flex:none}
+}
+@media(max-width:500px){
+  #azh-global-header[data-authenticated="true"][data-shopping-navigation="true"] .azh-menu-label{display:none}
+  #azh-global-header[data-authenticated="true"][data-shopping-navigation="true"] .azh-global-header__menu-toggle{width:36px;min-height:40px;padding:6px;justify-content:center}
+}
+
+/* One category line directly beneath the shared header rows. */
+#azh-shop .azh-shop-header-categories{width:100%;padding:0 clamp(12px,2vw,32px);background:#fff;border-bottom:1px solid #eadfe6}
+#azh-shop .azh-shop-header-categories .azh-shop-filters{display:flex;flex-wrap:nowrap;gap:0;margin:0;padding:0;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+#azh-shop .azh-shop-header-categories .azh-shop-filters::-webkit-scrollbar{display:none}
+#azh-shop .azh-shop-header-categories .azh-shop-filters :is(a,button){display:inline-flex;align-items:center;justify-content:center;flex:1 0 auto;min-height:48px;margin:0;padding:11px 12px;white-space:nowrap;font:600 .875rem/1.4 Inter,Arial,Helvetica,sans-serif;text-decoration:none;background:#fff;color:#725263;border:0;border-bottom:2px solid transparent;border-radius:0}
+#azh-shop .azh-shop-header-categories .azh-shop-filters :is(a,button):hover{background:#fff5f9;color:#9d2b5e}
+#azh-shop .azh-shop-header-categories .azh-shop-filters .is-current{background:#fff4f8;border-bottom-color:#b8316c;color:#a1275b}
+#azh-shop .azh-shop-header-categories :focus-visible{outline:3px solid #c4487f;outline-offset:-4px}
+@media(max-width:600px){#azh-shop .azh-shop-header-categories{padding-inline:10px}#azh-shop .azh-shop-header-categories .azh-shop-filters :is(a,button){min-height:46px;padding-inline:13px}}
+
+/* Collection image cards also remain in one swipeable row. */
+#azh-shop .azh-category-grid{display:grid;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(155px,1fr);gap:12px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding-bottom:4px}
+#azh-shop .azh-category-grid::-webkit-scrollbar{display:none}
+#azh-shop .azh-category-grid .azh-category-tile{min-width:0}
+@media(max-width:600px){#azh-shop .azh-category-grid{grid-auto-columns:155px}}

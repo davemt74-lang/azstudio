@@ -75,7 +75,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     <section class="auth-card">
         <p class="eyebrow">Welcome back</p>
         <h1>Welcome back.</h1>
-        <p><?= $returnTo ? 'Sign in to continue your checkout.' : 'One account for shopping, creator updates and your AZHottie roles.' ?></p>
+        <p><?= $returnTo === 'live.php' ? 'Sign in to watch AZHottie live.' : ($returnTo ? 'Sign in to continue your checkout.' : 'One account for shopping, creator updates and your AZHottie roles.') ?></p>
         <?php if ($error !== ''): ?><div class="notice error" role="alert"><?= az_h($error) ?></div><?php endif; ?>
         <?php if (isset($_GET['signed_out'])): ?><div class="notice">You are signed out. Your saved interviews are ready when you return.</div><?php endif; ?>
         <form method="post" action="<?= az_h(az_url('login.php')) ?>">
@@ -89,5 +89,5 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     </section>
     <p class="auth-footnote">AZHottie Interview Studio · Your work stays with your account.</p>
 </main>
-</body>
+<?php az_render_universal_footer(); ?></body>
 </html>

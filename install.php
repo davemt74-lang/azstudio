@@ -198,5 +198,5 @@ if ($locked) {
 const databaseChoice = document.getElementById('database-driver');
 if (databaseChoice) databaseChoice.addEventListener('change', () => { document.getElementById('mysql-settings').hidden = databaseChoice.value !== 'mysql'; });
 </script>
-</body>
+<?php az_render_universal_footer(); ?></body>
 </html>

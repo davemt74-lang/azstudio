@@ -1,0 +1,32 @@
+AZHottie Studio 1.70.0 — Category pages and header images
+
+Collection cards, category filters and product category links now navigate to
+shop-category.php?category=... with the selected category name, header image,
+optional description and its real products. The image spans the full page
+width. Category pages omit the Explore the Collection heading and search/sort
+row. Category filters and Load more remain. Old shop.php?category links work.
+Unknown, hidden and store-disabled categories return an unavailable page.
+
+Admin Studio > Commerce > Shop categories already manages category names,
+URLs, visibility and order. It now includes Category page header with:
+  - Category description and image description.
+  - Upload category header image (JPEG, PNG or WebP, maximum 4 MB).
+  - Current header preview, replacement upload and Remove header image.
+  - Save header text and View category page.
+Recommended image size: 1600 x 600 px. Saves appear on the category page
+immediately. Create a new category first, then add its header. Removing an
+uploaded image returns to the existing collection artwork and retains text.
+Homepage design continues to control the homepage collection-card artwork.
+
+Image type/dimensions and admin permissions are checked on the server. Files
+are stored privately and served only for a visible category, with an admin
+preview exception. Hidden categories do not leak images to members or guests.
+Stale header, visibility and name edits share the category revision and cannot
+overwrite each other. Replacement/removal retires the previous image URL.
+
+Schema 66 -> 67 adds a category-header table and preserves category IDs, product
+assignments, stock, carts, orders and payment settings. Back up before upload.
+Deploy the complete azhottie-studio directory contents over the existing app,
+preserving storage/config.php, databases, uploads and private media. Do not
+rerun install.php. Check a category card, search, Load more and an admin image
+upload on the deployed host, including its PHP upload limits.

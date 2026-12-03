@@ -41,5 +41,5 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         </form>
     </section>
 </main>
-</body>
+<?php az_render_universal_footer(); ?></body>
 </html>

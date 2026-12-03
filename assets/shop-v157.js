@@ -18,7 +18,9 @@
     cancelAnimationFrame(heightFrame);
     heightFrame=requestAnimationFrame(()=>{
       // scrollHeight is at least the old viewport height and cannot shrink.
-      const height=Math.max(1,Math.ceil(root.getBoundingClientRect().bottom+scrollY));
+      const footer=document.getElementById('azh-global-footer');
+      const bottom=Math.max(root.getBoundingClientRect().bottom,footer?.getBoundingClientRect().bottom||0);
+      const height=Math.max(1,Math.ceil(bottom+scrollY));
       if(height!==lastHeight){
         lastHeight=height;
         window.parent.postMessage({type:'azh-shop-preview-height',height},location.origin);
@@ -27,7 +29,11 @@
   }
   const observer=typeof ResizeObserver==='function'?new ResizeObserver(reportHeight):null;
   function observeRoot(){
+    // The parent owns scrolling, so measure intrinsic content rather than a
+    // minimum height tied to the iframe viewport being resized.
+    if(embedded)root.style.minHeight='0';
     observer?.disconnect();observer?.observe(root);
+    const footer=document.getElementById('azh-global-footer');if(footer)observer?.observe(footer);
     reportHeight();
   }
   function renderedMain(html){

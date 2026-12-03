@@ -1,0 +1,16 @@
+AZHottie Studio 1.71.2 — Simplified desktop header
+
+The public and shopping desktop masthead now shows Watch Episode, Live,
+Model Casting and Sign In, followed by the existing right-aligned cart icon.
+Categories use the single-line navigation below the masthead. More and the
+Join AZHottie header button are removed; About remains available in the footer.
+
+Signed-in shoppers keep their account menu and notifications in place of the
+Sign In link. Existing member/admin workspace navigation remains role-scoped.
+Mobile menus retain Shop/category links and show the three feature destinations
+directly, without More or Join. The mobile overlay applies at 850px and below;
+the shorter desktop menu remains visible on tablet and small desktop widths.
+
+The three-column landing links remain beneath the hero image. No schema change.
+Upload the complete build, preserving storage/config/database/uploads, and
+refresh cached assets. Do not rerun installation.

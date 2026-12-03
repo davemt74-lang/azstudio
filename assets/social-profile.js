@@ -1,4 +1,8 @@
 const root=document.getElementById('social-profile');
+if(root){
+ const updateTabs=()=>{const hash=location.hash||'#social-posts';for(const link of root.querySelectorAll('.social-tabs a')){if(link.getAttribute('href')===hash)link.setAttribute('aria-current','location');else link.removeAttribute('aria-current');}};
+ window.addEventListener('hashchange',updateTabs);updateTabs();
+}
 if(root?.dataset.owner==='true'){
  const message=document.getElementById('social-upload-feedback');
  for(const input of root.querySelectorAll('input[data-image-kind]'))input.addEventListener('change',async()=>{

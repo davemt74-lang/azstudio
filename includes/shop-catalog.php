@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/shop-badges.php';
 /** AZHottie 1.56 storefront merchandising: separate from charging and inventory. */
 function az_shop_category_defaults(): array
 {
@@ -122,6 +123,7 @@ function az_shop_public_products(?array $productIds=null): array
                 'category'=>isset($categories[$row['category']])?$row['category']:'other',
                 'url'=>'shop-product.php?id='.$row['component_id']];
     }
+    $badgeConfigs = az_shop_badge_configs($ids);
     foreach($products as &$product){
         $id=$product['id'];$c=$catalog[$id]??az_shop_catalog_default();
         $category=array_key_exists($c['category'],$categories)?$c['category']:'other';
@@ -130,6 +132,7 @@ function az_shop_public_products(?array $productIds=null): array
         $product['images']=$images[$id]??[];
         $product['recommendation']=$recommendations[$id]??null;
         $product['bundleContents']=$components[$id]??[];
+        $product['badgeSettings']=$badgeConfigs[$id]??az_shop_badge_defaults();
     }unset($product);
     usort($products,static fn(array $a,array $b):int=>(int)$b['featured']<=>(int)$a['featured']);
     return $products;

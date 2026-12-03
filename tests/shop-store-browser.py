@@ -107,7 +107,7 @@ def check(browser, base, app, ids):
 
     page.get_by_role('link', name='Sign in to checkout', exact=True).click()
     expect(page).to_have_url(__import__('re').compile(r'/login.php\?return='))
-    page.get_by_role('link', name='Create an account', exact=True).click()
+    page.locator('main').get_by_role('link', name='Create an account', exact=True).click()
     page.get_by_label('Display name', exact=True).fill('Store shopper')
     page.get_by_label('Email address', exact=True).fill('new-shopper@example.invalid')
     page.get_by_label('Password', exact=True).fill('acceptance-shopper-password')
