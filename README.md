@@ -1,3 +1,15 @@
+## v1.74.0 — private model wishlist gifts
+
+Models can opt into gifts in **My model wishlist → Private gift delivery**. Add a private US delivery address, choose preferred sizes/colors, and set each wish’s requested quantity. Members can buy gifts with an optional name/message. **My gifts** shows sent/received orders and lets the recipient record received quantities. Wishlist and gift history use Load more.
+
+Gift payments use the existing account-owned Stripe checkout, exact SKU stock holds, coupons, signed webhooks, fulfillment and notifications. Destination snapshots are encrypted. Buyers and public profiles never receive the recipient’s delivery name, address, phone, carrier tracking number or shipping labels. Staff retain their existing fulfillment access. Test gifts never count toward public live purchase totals.
+
+**Tax limitation:** gift checkout is unavailable while Stripe automatic tax is enabled. This version does not substitute the giver’s billing address or change merchant tax settings. Private recipient tax calculation is a remaining integration before gifts can work with automatic tax. Normal shopping checkout is unchanged.
+
+Pending checkouts reserve wish quantity until verified failure/expiry or provider-confirmed cancellation. Cancel pending gifts before changing the recipient address. Paid orders keep their original destination snapshot. Confirm real Stripe test-mode checkout and webhook delivery in your installation before enabling live gift payments.
+
+Validation: 45 gift integrity/privacy checks, 57 PHP suites, 484 JavaScript checks, and browser acceptance on disposable root/subfolder installations. Payment providers are simulated in automated acceptance; no real charge or email is sent by the tests.
+
 ## v1.73.0 — Product variations and wishlists
 
 Product pages now offer clickable size/color choices, real option prices and stock, assigned photos, and an optional staff-written size guide. Configure these in **Products → Manage sizes, colors & stock**. Shoppers can save products and preferred options in **My wishlist**. Model accounts also have a separate **Model wishlist**, displayed on their model profile with a public full-list page and Load more. Model lists follow existing profile visibility; personal lists stay private. Additive schemas 69 → 70 → 71 preserve existing products, inventory and orders. See `docs/RELEASE_1_73_0.txt`.

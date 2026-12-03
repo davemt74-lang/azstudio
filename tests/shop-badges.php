@@ -21,7 +21,7 @@ function badge_body(string $id,array $changes=[]):array {
 }
 function badge_sale(array $changes=[]):array { global $admin;return az_shop_admin_mutate($admin,'sale',array_replace(['title'=>'Badge sale','description'=>'Real promotion fixture','kind'=>'percent','valueAmount'=>2000,'scope'=>'store','state'=>'published','showBanner'=>false,'showFeed'=>false,'requestToken'=>az_id()],$changes)); }
 function badge_sale_edit(string $id,array $changes):void { $s=az_sale_row($id);badge_sale(array_replace(['id'=>$id,'revision'=>(int)$s['revision'],'title'=>$s['title'],'kind'=>$s['kind'],'valueAmount'=>(int)$s['value_amount'],'scope'=>$s['scope'],'state'=>$s['state'],'startsEpoch'=>$s['starts_epoch']===null?null:(int)$s['starts_epoch'],'endsEpoch'=>$s['ends_epoch']===null?null:(int)$s['ends_epoch']],$changes)); }
-badge_ok(az_schema_version($db)===71,'Fresh installations include product badge storage.');
+badge_ok(az_schema_version($db)===72,'Fresh installations include product badge storage.');
 $config=az_shop_badge_defaults();$config['position']='bottom-right';$config['items']=[['type'=>'best-seller','shape'=>'circle','color'=>'gold'],['type'=>'exclusive','shape'=>'square','color'=>'ink'],['type'=>'custom','text'=>'<b>VIP</b>','shape'=>'banner','color'=>'white']];
 $body=['title'=>'Badge product','description'=>'Product badge acceptance','priceCents'=>10000,'checkoutMode'=>'stripe','state'=>'active','category'=>'apparel','catalogRevision'=>0,'requestToken'=>az_id(),'badges'=>$config,'fulfillmentSettings'=>['stockMode'=>'unlimited','stockOnHand'=>0,'stockRevision'=>0,'shippingEnabled'=>false]];
 $created=az_shop_admin_mutate($admin,'product',$body);$id=$created['id'];

@@ -148,9 +148,10 @@ function az_shop_return_merchandise_cents(array $case): int
 function az_shop_single_cancel(string $id): void
 {
     $buyer=az_shop_buyer();if(!az_valid_id($id))throw new AzHttpError(404,'Checkout unavailable.','not_found');
-    $q=az_db()->prepare('SELECT * FROM commerce_checkout_attempts WHERE id=? AND buyer_id=? AND NOT EXISTS(SELECT 1 FROM shop_cart_checkout_items i WHERE i.attempt_id=commerce_checkout_attempts.id)');$q->execute([$id,$buyer['id']]);if(!$q->fetch())throw new AzHttpError(404,'Checkout unavailable.','not_found');
+    $gift=az_gift_row($id);$owner=$gift&&(int)$gift['recipient_id']===(int)$buyer['id']?(int)$gift['giver_id']:(int)$buyer['id'];
+    $q=az_db()->prepare('SELECT * FROM commerce_checkout_attempts WHERE id=? AND buyer_id=? AND NOT EXISTS(SELECT 1 FROM shop_cart_checkout_items i WHERE i.attempt_id=commerce_checkout_attempts.id)');$q->execute([$id,$owner]);if(!$q->fetch())throw new AzHttpError(404,'Checkout unavailable.','not_found');
     $operation=az_provider_operation_lock('single-checkout',$id);try{
-        $q->execute([$id,$buyer['id']]);$attempt=$q->fetch();if(!in_array($attempt['state'],['creating','open'],true))return;
+        $q->execute([$id,$owner]);$attempt=$q->fetch();if(!in_array($attempt['state'],['creating','open'],true))return;
         $cfg=az_stripe_config();if($attempt['mode']!==$cfg['mode'])throw new AzHttpError(409,'Restore this checkout’s Stripe mode before cancelling.','mode_changed');
         $p=az_db()->prepare('SELECT * FROM shop_single_checkout_payloads WHERE attempt_id=?');$p->execute([$id]);$saved=$p->fetch();
         if(!$attempt['session_id']&&(!$saved||(int)$saved['provider_requested']!==0))throw new AzHttpError(409,'Recover the original Stripe session before cancelling this uncertain checkout.','checkout_needs_review');

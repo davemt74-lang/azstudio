@@ -33,9 +33,13 @@ function az_render_wishlist_cards(array $listing, bool $owner, string $kind, ?ar
     <?php if (!$product['fulfillment']['inStock']): ?><p class="azh-wishlist-stock">Currently sold out</p><?php endif; ?>
     <?php if ($row['note']!==''): ?><p class="azh-wishlist-note"><?=nl2br(az_h($row['note']))?></p><?php endif; ?>
     <a class="azh-store-button" href="<?=az_h(az_url($url))?>">View product</a>
+    <?php if($kind==='model'&&az_schema_version(az_db())>=72):$progress=az_gift_progress($row['id']);?><p class="azh-gift-progress"><?=max(0,(int)$row['requested_quantity'])?> requested · <?=$progress['purchased']?> purchased · <?=$progress['received']?> received</p>
+    <?php try{$giftContext=az_gift_wish($row['id'],$viewer);$ownGift=$viewer&&(int)$viewer['id']===(int)$giftContext['model']['id'];$test=az_stripe_config()['mode']==='test';$current=$test?az_gift_progress($row['id'],'test'):$progress;
+    if(!$ownGift&&az_gift_ready($giftContext,az_stripe_config())&&$current['held']+$current['purchased']<(int)$row['requested_quantity']):?><a class="azh-store-button azh-store-button-primary" href="<?=az_h(az_url('gift-checkout.php?wish='.$row['id']))?>">Buy a gift<?=$test?' (test)':''?></a><?php endif;}catch(AzHttpError $e){if(!in_array($e->status,[404,409],true))throw $e;}endif;?>
     <?php if ($owner): ?><details class="azh-wishlist-edit"><summary>Edit preferences</summary><form method="post" action="<?=az_h(az_url('wishlist.php?list='.$kind))?>" class="azh-wishlist-edit-form">
     <?php az_shop_form_hidden('update'); ?><input type="hidden" name="list" value="<?=az_h($kind)?>"><input type="hidden" name="id" value="<?=az_h($row['id'])?>"><input type="hidden" name="revision" value="<?=(int)$row['revision']?>">
     <?php if (!empty($product['hasVariants'])): ?><label>Preferred size / color<select name="variantId" aria-label="Preferred size / color"><option value="">Any size / color</option><?php foreach (az_variant_rows($product['id'],true) as $variant): ?><option value="<?=az_h($variant['id'])?>"<?=$row['variant_key']===$variant['id']?' selected':''?>><?=az_h(az_variant_label($variant))?><?=az_variant_available($variant)===0?' · Sold out':''?></option><?php endforeach; ?></select></label><?php endif; ?>
+    <?php if($kind==='model'&&az_schema_version(az_db())>=72):?><label>Requested quantity<input type="number" name="requestedQuantity" min="0" max="99" value="<?=(int)$row['requested_quantity']?>" required></label><?php endif;?>
     <label><?=$kind==='model'?'Public note':'Private note'?><textarea name="note" rows="3" maxlength="280"><?=az_h($row['note'])?></textarea></label>
     <button class="azh-store-button" type="submit">Save preferences</button></form></details><?php endif; ?>
     </div>

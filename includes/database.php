@@ -103,6 +103,7 @@ function az_db(): PDO
     if (function_exists('az_upgrade_shop_badges_schema') && az_schema_version($GLOBALS['az_database']) >= 68) { az_upgrade_shop_badges_schema($GLOBALS['az_database']); }
     if (function_exists('az_upgrade_shop_option_style_schema') && az_schema_version($GLOBALS['az_database']) >= 69) { az_upgrade_shop_option_style_schema($GLOBALS['az_database']); }
     if (function_exists('az_upgrade_shop_wishlists_schema') && az_schema_version($GLOBALS['az_database']) >= 70) { az_upgrade_shop_wishlists_schema($GLOBALS['az_database']); }
+    if (function_exists('az_upgrade_shop_gifts_schema')) az_upgrade_shop_gifts_schema($GLOBALS['az_database']);
     return $GLOBALS['az_database'];
 }
 
@@ -206,6 +207,7 @@ function az_create_schema(PDO $db): void
     if (function_exists('az_upgrade_shop_badges_schema') && az_schema_version($db) >= 68) { az_upgrade_shop_badges_schema($db); }
     if (function_exists('az_upgrade_shop_option_style_schema') && az_schema_version($db) >= 69) { az_upgrade_shop_option_style_schema($db); }
     if (function_exists('az_upgrade_shop_wishlists_schema') && az_schema_version($db) >= 70) { az_upgrade_shop_wishlists_schema($db); }
+    if (function_exists('az_upgrade_shop_gifts_schema')) az_upgrade_shop_gifts_schema($db);
 }
 
 

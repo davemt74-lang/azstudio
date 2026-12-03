@@ -174,7 +174,7 @@ function az_render_member_layout_close(bool $withAgent = true): void
     <?php endif; ?>
   </div>
 </div>
-<script defer src="assets/member-layout.js?v=1.73.0"></script>
+<script defer src="assets/member-layout.js?v=1.74.0"></script>
 <?php if ($withAgent): ?>
 <link rel="stylesheet" href="assets/agent-chat.css?v=1.29.2">
 <script type="module" src="assets/agent-chat.js?v=1.29.2"></script>

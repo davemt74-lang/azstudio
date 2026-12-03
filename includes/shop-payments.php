@@ -76,6 +76,7 @@ function az_shop_buyer_orders(array $actor, string $attempt = '', int $page = 1)
     $q = az_db()->prepare($sql); $q->execute($args); $rows = $q->fetchAll();
     $sales=az_sale_snapshots(array_column($rows,'id'));foreach($rows as &$row)$row=array_merge($row,$sales[$row['id']]??[]);unset($row);
     if ($attempt !== '' && !$rows) throw new AzHttpError(404, 'This checkout is unavailable.', 'not_found');
+    foreach($rows as &$row)if($gift=az_gift_row($row['id'])){$row['carrier']=null;$row['tracking_number']=null;$row['gift_recipient']=$gift['recipient_label'];}unset($row);
     $more = count($rows) > 20;
     return ['orders' => array_slice($rows, 0, 20), 'hasMore' => $more, 'page' => $page];
 }

@@ -251,7 +251,7 @@ function az_customer_ship_inspect_address(PDO $db,string $orderId,array $attempt
 {
     $selection=az_customer_ship_selection($attempt['id']);
     if(!$selection)return;
-    $actual=az_fulfillment_shipping_address($stripeSession);
+    $actual=az_gift_shipping_address($attempt,$stripeSession);
     if(az_customer_ship_address_matched($attempt['id'],$actual))return;
     $db->prepare("UPDATE commerce_shipments SET status='exception',revision=revision+1,updated_at=? WHERE order_id=?")
        ->execute([az_now(),$orderId]);

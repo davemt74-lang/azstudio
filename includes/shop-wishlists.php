@@ -69,10 +69,11 @@ function az_wishlist_mutate(array $actor, string $action, array $body): array
     $variantId = az_text($body['variantId'] ?? '', 32, 'Preferred option');
     $note = az_text($body['note'] ?? '', 1120, 'Wishlist note');
     if (!mb_check_encoding($note, 'UTF-8') || mb_strlen($note) > 280 || preg_match('/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/u', $note)) throw new AzHttpError(400, 'Use a wishlist note of up to 280 characters.', 'invalid_wishlist_note');
-    $fingerprint = hash('sha256', json_encode([$kind,$action,$id,$revision,$productId,$variantId,$note], JSON_THROW_ON_ERROR));
+    $requested = az_integer($body['requestedQuantity'] ?? 1, 0, 99, 'Requested quantity');
+    $fingerprint = hash('sha256', json_encode([$kind,$action,$id,$revision,$productId,$variantId,$note,$requested], JSON_THROW_ON_ERROR));
     $lock = az_community_lock();
     try {
-        return az_creator_club_write(az_db(), function () use ($actor,$kind,$action,$token,$id,$revision,$productId,$variantId,$note,$fingerprint): array {
+        return az_creator_club_write(az_db(), function () use ($actor,$kind,$action,$token,$id,$revision,$productId,$variantId,$note,$requested,$fingerprint): array {
             $db = az_db();
             $q = $db->prepare('SELECT * FROM shop_wishlist_requests WHERE user_id=? AND request_token=?'); $q->execute([$actor['id'],$token]);
             if ($receipt = $q->fetch()) {
@@ -87,6 +88,7 @@ function az_wishlist_mutate(array $actor, string $action, array $body): array
                 if (!$item) throw new AzHttpError(404, 'Saved item unavailable.', 'wishlist_item_unavailable');
                 if ((int)$item['revision'] !== $revision) throw new AzHttpError(409, 'This saved item changed. Reload before editing it.', 'revision_conflict');
             }
+            if ($item && $kind==='model') az_gift_assert_wish_edit($item,$action,$variantId,$requested);
             if ($action === 'remove') {
                 $db->prepare('DELETE FROM shop_wishlist_items WHERE id=? AND wishlist_id=?')->execute([$id,$list['id']]);
                 $result = ['id'=>$id,'list'=>$kind,'removed'=>true];
@@ -110,6 +112,7 @@ function az_wishlist_mutate(array $actor, string $action, array $body): array
                         $savedId = $id;
                         $db->prepare('UPDATE shop_wishlist_items SET variant_key=?,note=?,revision=revision+1,updated_at=? WHERE id=? AND wishlist_id=?')->execute([$variantId,$note,az_now(),$id,$list['id']]);
                     }
+                    if(az_schema_version($db)>=72&&$kind==='model')$db->prepare('UPDATE shop_wishlist_items SET requested_quantity=? WHERE id=?')->execute([$requested,$savedId]);
                     $result = ['id'=>$savedId,'list'=>$kind,'alreadySaved'=>false];
                 }
             }

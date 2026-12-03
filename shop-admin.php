@@ -60,7 +60,7 @@ if ($error && $_POST && ($_POST['action'] ?? '') === 'product') {
     $values['featured'] = isset($_POST['featured']); $values['shippingEnabled'] = isset($_POST['shippingEnabled']);
 }
 az_shop_page_start('Products', $user, 'shop-admin', true);
-?><link rel="stylesheet" href="assets/shop-badges.css?v=1.73.0"><h1>Products.</h1><p>Manage the catalog, photos, prices, badges and stock shoppers see.</p><?php az_shop_admin_navigation('shop-admin.php'); ?>
+?><link rel="stylesheet" href="assets/shop-badges.css?v=1.74.0"><h1>Products.</h1><p>Manage the catalog, photos, prices, badges and stock shoppers see.</p><?php az_shop_admin_navigation('shop-admin.php'); ?>
 <?php if ($error): ?><p class="azh-store-error" role="alert"><?= az_h($error) ?></p><?php endif; ?>
 <?php if (isset($_GET['saved'])): ?><p class="azh-store-success" role="status">Catalog updated.</p><?php endif; ?>
 <p class="azh-store-note">Set actual stock, shipping details and Stripe settings before taking orders. Starting products are ready to edit and begin with zero stock.</p>
@@ -99,6 +99,6 @@ az_shop_page_start('Products', $user, 'shop-admin', true);
 <div class="azh-store-list" data-store-append-list><?php foreach ($listing['products'] as $product): $images = az_shop_image_rows($product['id']); $stock = az_variant_public_product(['id'=>$product['id'],'priceCents'=>(int)$product['price_cents'],'fulfillment'=>az_fulfillment_public($product)])['fulfillment']; ?><article class="azh-store-product" data-store-item="<?= az_h($product['id']) ?>"><?php if ($images): ?><img src="<?= az_h($images[0]['src']) ?>" alt="<?= az_h($images[0]['alt']) ?>"><?php else: ?><span>AZHottie</span><?php endif; ?><div><h3><?= az_h($product['title']) ?></h3><p>$<?= number_format((int)$product['price_cents'] / 100, 2) ?> · <?= az_h(az_shop_categories()[$product['category']] ?? 'Other') ?></p><p class="azh-store-meta"><?= az_h(ucfirst($product['state'])) ?> · <?= $stock['inStock'] ? 'In stock' : 'Out of stock' ?></p></div><div class="azh-store-actions"><a class="azh-store-button" href="shop-admin.php?edit=<?= az_h($product['id']) ?>#product-editor">Edit</a><?php if ($product['state'] === 'active'): ?><a class="azh-store-button" href="shop-product.php?id=<?= az_h($product['id']) ?>">View</a><?php endif; ?></div></article><?php endforeach; ?></div>
 <?php if ($listing['hasMore']): ?><div class="azh-store-more"><a class="azh-store-button" data-store-more href="shop-admin.php?<?= az_h(http_build_query(['q' => $listing['search'], 'category' => $listing['category'], 'state' => $listing['state'], 'page' => $listing['page'] + 1])) ?>">Load more</a></div><?php endif; ?><p data-store-load-status role="status"></p></section>
 <details class="azh-store-panel"><summary>Starting catalog</summary><p>Import the eight starting products once. Existing imported products keep your edits and stock values.</p><form method="post"><?php az_shop_form_hidden('starters'); ?><button class="azh-store-button" type="submit">Add starting products</button></form></details>
-<script type="module" src="assets/shop-store.js?v=1.73.0"></script>
-<script type="module" src="assets/shop-badges-admin.js?v=1.73.0"></script>
+<script type="module" src="assets/shop-store.js?v=1.74.0"></script>
+<script type="module" src="assets/shop-badges-admin.js?v=1.74.0"></script>
 <?php az_shop_page_end(true); ?>

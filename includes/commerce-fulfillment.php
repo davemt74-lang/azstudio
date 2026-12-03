@@ -295,7 +295,7 @@ function az_fulfillment_shipping_address(array $session): array
 function az_fulfillment_create_shipment(PDO $db,string $orderId,array $attempt,array $session,string $title): void
 {
     if(($attempt['fulfillment_method']??'none')!=='shipping')return;
-    $address=az_fulfillment_shipping_address($session);
+    $address=az_gift_shipping_address($attempt,$session);
     $fee=(int)$attempt['shipping_fee_cents'];
     $now=az_now();
     $db->prepare("INSERT INTO commerce_shipments(order_id,contact_ciphertext,product_title,shipping_fee_cents,status,created_at,updated_at)
