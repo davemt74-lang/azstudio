@@ -59,7 +59,7 @@ function az_cart_checkout_items(string $id): array
 {
     $q=az_db()->prepare('SELECT a.*,i.checkout_id,i.cart_line_id,i.line_revision,i.variant_id,i.title,i.sku,i.order_id,i.tax_cents,i.discount_cents,i.total_cents FROM shop_cart_checkout_items i JOIN commerce_checkout_attempts a ON a.id=i.attempt_id WHERE i.checkout_id=? ORDER BY i.attempt_id');$q->execute([$id]);return $q->fetchAll();
 }
-function az_cart_prepare(array $cart): array
+function az_cart_prepare(array $cart,bool $withCoupon=true): array
 {
     $q=az_db()->prepare('SELECT * FROM shop_cart_lines WHERE cart_id=? ORDER BY id LIMIT 51');$q->execute([$cart['id']]);$lines=$q->fetchAll();
     if(!$lines)throw new AzHttpError(400,'Add an item to your cart first.','empty_cart');
@@ -75,7 +75,8 @@ function az_cart_prepare(array $cart): array
         $items[]=['line'=>$line,'public'=>$p,'product'=>$product,'stock'=>$stock,'amount'=>$amount];
     }
     if($total>95000000)throw new AzHttpError(400,'This cart exceeds the payment limit.','amount_limit');
-    return ['items'=>$items,'subtotal'=>$total,'fingerprint'=>hash('sha256',json_encode([(int)$cart['revision'],$fingerprint],JSON_THROW_ON_ERROR))];
+    $coupon=$withCoupon?az_coupon_quote(az_cart_coupon_code($cart['id']),$total,$cart['user_id']!==null?(int)$cart['user_id']:null,az_stripe_config()['mode']):['code'=>'','discountCents'=>0,'revision'=>0];
+    return ['items'=>$items,'subtotal'=>$total,'coupon'=>$coupon,'discountCents'=>$coupon['discountCents'],'fingerprint'=>hash('sha256',json_encode([(int)$cart['revision'],$fingerprint,[$coupon['code'],$coupon['revision'],$coupon['discountCents']]],JSON_THROW_ON_ERROR))];
 }
 
 function az_cart_checkout_start(array $body): array
@@ -96,6 +97,7 @@ function az_cart_checkout_start(array $body): array
         // The parent, every item snapshot and every stock hold commit together.
         az_db()->prepare("INSERT INTO shop_cart_checkouts(id,cart_id,buyer_id,request_key,client_token,cart_revision,fingerprint,mode,amount_cents,shipping_cents,payload_json,expires_epoch,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,0,'{}',?,?,?)")
             ->execute([$id,$cart['id'],$buyer['id'],$key,$token,$cart['revision'],$prepared['fingerprint'],$cfg['mode'],$prepared['subtotal'],$expires,$now,$now]);
+        if(az_schema_version(az_db())>=65)az_db()->prepare('UPDATE shop_cart_checkouts SET provider_requested=0 WHERE id=?')->execute([$id]);
         foreach($prepared['items'] as $item){
             $line=$item['line'];$p=$item['public'];$stock=$item['stock'];$attempt=az_id();$ship=(int)$stock['shipping_enabled']===1;
             $fee=$ship&&$stock['shipping_rate']!=='carrier'?az_fulfillment_shipping_fee($p['id'],$item['amount']):0;
@@ -124,6 +126,7 @@ function az_cart_checkout_start(array $body): array
             $payload['shipping_options']=[['shipping_rate_data'=>['type'=>'fixed_amount','display_name'=>'Shipping for your items','fixed_amount'=>['amount'=>$shipping,'currency'=>'usd']]]];
         }
         if($cfg['automaticTax'])$payload['automatic_tax']=['enabled'=>'true'];
+        $payload=az_coupon_payload($payload,az_coupon_reserve('cart',$id,$prepared['coupon']['code'],$prepared['subtotal'],(int)$buyer['id'],$cfg['mode'],$expires));
         az_db()->prepare('UPDATE shop_cart_checkouts SET shipping_cents=?,payload_json=? WHERE id=?')->execute([$shipping,json_encode($payload,JSON_THROW_ON_ERROR),$id]);
         return az_cart_checkout_row($id,(int)$buyer['id']);
     });}finally{flock($lock,LOCK_UN);fclose($lock);}
@@ -131,6 +134,12 @@ function az_cart_checkout_start(array $body): array
     if($checkout['state']==='open')return ['checkoutUrl'=>$checkout['redirect_url'],'id'=>$checkout['id']];
     if($checkout['state']!=='creating')throw new AzHttpError(409,'This checkout already finished.','checkout_finished');
     if(time()>strtotime($checkout['created_at'])+23*3600)throw new AzHttpError(409,'This older checkout needs provider reconciliation before it can be retried.','checkout_needs_review');
+    $operation=az_provider_operation_lock('cart-checkout',$checkout['id']);try{
+    $checkout=az_cart_checkout_row($checkout['id'],(int)$buyer['id']);
+    if($checkout['state']==='open')return ['checkoutUrl'=>$checkout['redirect_url'],'id'=>$checkout['id']];
+    if($checkout['state']!=='creating')throw new AzHttpError(409,'This checkout already finished.','checkout_finished');
+    az_coupon_provider_ready('cart',$checkout['id'],$cfg);
+    if(az_schema_version(az_db())>=65)az_db()->prepare('UPDATE shop_cart_checkouts SET provider_requested=1 WHERE id=?')->execute([$checkout['id']]);
     $remote=az_stripe_create_remote(json_decode($checkout['payload_json'],true,64,JSON_THROW_ON_ERROR),$checkout['id'],$cfg['key']);
     $sid=$remote['id']??'';$url=$remote['url']??'';
     if(!is_string($sid)||!preg_match('/\Acs_(?:test_)?[A-Za-z0-9_]{8,}\z/D',$sid)||!is_string($url)||strlen($url)>4000||!preg_match('~\Ahttps://checkout\.stripe\.com/[^\s]*\z~D',$url))throw new AzHttpError(502,'Unexpected Stripe checkout response. Retry the same request.','provider_unavailable');
@@ -143,6 +152,7 @@ function az_cart_checkout_start(array $body): array
         });
     }finally{flock($lock,LOCK_UN);fclose($lock);}
     return ['checkoutUrl'=>$url,'id'=>$checkout['id']];
+    }finally{flock($operation,LOCK_UN);fclose($operation);}
 }
 
 function az_cart_payment_claim(PDO $db,string $pi,string $kind,string $source): void
@@ -162,6 +172,7 @@ function az_cart_session_row(array $session,bool $bindSignedSession=false): arra
         ||!is_int($details['amount_tax']??null)||!is_int($details['amount_discount']??null)||!is_int($session['amount_total']??null)
         ||$details['amount_tax']<0||$details['amount_discount']<0||$session['amount_total']!==(int)$row['amount_cents']+(int)$row['shipping_cents']+$details['amount_tax']-$details['amount_discount']
         ||($session['currency']??'')!=='usd'||($session['livemode']??null)!==($row['mode']==='live'))throw new AzHttpError(409,'Stripe cart totals or identity did not match.','checkout_mismatch');
+    az_coupon_verify_session('cart',$row['id'],$session);
     // A signed provider event can recover an uncertain creation even after the
     // idempotency retry window. Never release a hold based on a browser return.
     if($row['session_id']===null){az_db()->prepare('UPDATE shop_cart_checkouts SET session_id=?,updated_at=? WHERE id=? AND session_id IS NULL')->execute([$sid,az_now(),$row['id']]);$row['session_id']=$sid;}
@@ -213,6 +224,7 @@ function az_cart_apply_payment(PDO $db,array $session): void
         $db->prepare('DELETE FROM shop_cart_lines WHERE id=? AND cart_id=? AND revision=? AND quantity=?')->execute([$item['cart_line_id'],$parent['cart_id'],$item['line_revision'],$item['quantity']]);
     }
     $db->prepare("UPDATE shop_cart_checkouts SET state='paid',payment_intent=?,tax_cents=?,total_cents=?,updated_at=? WHERE id=?")->execute([$pi,$session['total_details']['amount_tax'],$session['amount_total'],az_now(),$parent['id']]);
+    az_coupon_resolve('cart',$parent['id'],'redeemed');
     $db->prepare('UPDATE shop_carts SET revision=revision+1,updated_at=? WHERE id=?')->execute([az_now(),$parent['cart_id']]);
     az_commerce_queue_admins('cart-paid:'.$parent['id'],(int)$product['owner_id'],'stripe_paid','Verified cart payment',count($items).' product orders are ready for fulfillment.',true);
     az_shop_notify_cart($parent['id'],'paid','confirmed','Payment confirmed','Your payment of $'.number_format($session['amount_total']/100,2).' USD is confirmed for '.count($items).' products. Each item has its own fulfillment status.');
@@ -228,13 +240,18 @@ function az_cart_close_checkout(PDO $db,array $parent,string $state): void
         $db->prepare('UPDATE commerce_checkout_attempts SET state=?,updated_at=? WHERE id=?')->execute([$state,az_now(),$item['id']]);
     }
     $db->prepare('UPDATE shop_cart_checkouts SET state=?,redirect_url=NULL,updated_at=? WHERE id=?')->execute([$state,az_now(),$parent['id']]);
+    az_coupon_resolve('cart',$parent['id'],'released');
 }
 
 function az_cart_checkout_cancel(string $id): void
 {
-    $buyer=az_shop_buyer();$parent=az_cart_checkout_row($id,(int)$buyer['id']);$cfg=az_stripe_config();
+    $buyer=az_shop_buyer();az_cart_checkout_row($id,(int)$buyer['id']);$operation=az_provider_operation_lock('cart-checkout',$id);try{
+    $parent=az_cart_checkout_row($id,(int)$buyer['id']);$cfg=az_stripe_config();
     if($parent['mode']!==$cfg['mode'])throw new AzHttpError(409,'Restore the matching Stripe mode to reconcile this checkout.','mode_changed');
     if(!in_array($parent['state'],['creating','open'],true))return;
+    if(!$parent['session_id']&&isset($parent['provider_requested'])&&(int)$parent['provider_requested']===0){
+        $lock=az_community_lock();try{az_creator_club_write(az_db(),function()use($id):array{az_cart_close_checkout(az_db(),az_cart_checkout_row($id),'expired');return [];});}finally{flock($lock,LOCK_UN);fclose($lock);}return;
+    }
     if(!$parent['session_id'])throw new AzHttpError(409,'Retry the original checkout to recover its provider session before cancelling.','checkout_needs_review');
     // GET first makes a retry after an uncertain expire request safe.
     $remote=az_provider_stripe_request('GET','/checkout/sessions/'.$parent['session_id'],[],$cfg);
@@ -242,4 +259,5 @@ function az_cart_checkout_cancel(string $id): void
     if(($remote['status']??'')==='open')$remote=az_provider_stripe_request('POST','/checkout/sessions/'.$parent['session_id'].'/expire',[],$cfg,'azh-cart-expire-'.$id);
     if(($remote['id']??'')!==$parent['session_id']||($remote['status']??'')!=='expired'||($remote['metadata']['azh_cart_checkout_id']??'')!==$id||($remote['livemode']??null)!==($parent['mode']==='live'))throw new AzHttpError(409,'Stripe has not confirmed cancellation. Your stock hold remains protected.','checkout_not_expired');
     $lock=az_community_lock();try{az_creator_club_write(az_db(),function()use($id):array{az_cart_close_checkout(az_db(),az_cart_checkout_row($id),'expired');return [];});}finally{flock($lock,LOCK_UN);fclose($lock);}
+    }finally{flock($operation,LOCK_UN);fclose($operation);}
 }

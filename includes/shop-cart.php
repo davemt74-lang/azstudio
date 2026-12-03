@@ -96,6 +96,7 @@ function az_cart_merge_after_login(): void
                 az_db()->prepare('INSERT INTO shop_cart_requests(cart_id,token,fingerprint,result_json,created_at) VALUES(?,?,?,?,?)')->execute([$cart['id'],$receipt['token'],$receipt['fingerprint'],$receipt['result_json'],$receipt['created_at']]);
             }
             az_db()->prepare('UPDATE shop_carts SET revision=revision+1,updated_at=? WHERE id=?')->execute([az_now(),$cart['id']]);
+            if(az_schema_version(az_db())>=65&&az_cart_coupon_code($cart['id'])===''&&($code=az_cart_coupon_code($guest['id']))!=='')az_db()->prepare('INSERT INTO shop_cart_coupons(cart_id,code,updated_at) VALUES(?,?,?)')->execute([$cart['id'],$code,az_now()]);
             az_db()->prepare("UPDATE shop_carts SET state='merged',guest_hash=NULL,revision=revision+1,updated_at=? WHERE id=?")->execute([az_now(),$guest['id']]);
             az_cart_cookie_set(''); return [];
         });

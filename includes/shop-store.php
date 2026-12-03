@@ -224,6 +224,7 @@ function az_shop_admin_mutate(array $actor, string $action, array $body): array
         if ($action === 'product') $result = az_shop_admin_product_save($fresh, $body);
         elseif ($action === 'category') $result = az_shop_category_save($body);
         elseif ($action === 'starters') $result = az_shop_import_starters($db, (int)$fresh['id']);
+        elseif ($action === 'coupon') $result = az_coupon_save($fresh, $body);
         else throw new AzHttpError(400, 'Choose a valid catalog action.', 'invalid_action');
         $db->prepare('INSERT INTO shop_admin_requests(actor_id,request_token,fingerprint,result_json,created_at) VALUES(?,?,?,?,?)')
             ->execute([$fresh['id'], $token, $fingerprint, json_encode($result, JSON_THROW_ON_ERROR), az_now()]);

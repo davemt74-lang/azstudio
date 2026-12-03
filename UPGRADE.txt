@@ -1,3 +1,5 @@
+1.67.0: additive schema 65 adds coupon rules/usage, saved single-checkout payloads and refund snapshots. Preserve storage, config and uploads. See docs/RELEASE_1_67_0.txt. Stripe keys need coupon-create permission. Coupons apply to paid Stripe merchandise and must leave at least $0.50 before shipping/tax. Existing open checkouts keep their saved terms.
+
 AZHottie Studio v1.66.0 — Customer order updates
 -----------------------------------------------
 Schema 63 → 64 upgrades automatically. Preserve storage/config/database/media. Configure SMTP in Shop email and add the private five-minute mail worker; the existing hourly CLI has a small fallback. Email stays paused until configured. No historical order ownership is inferred. See docs/RELEASE_1_66_0.txt for setup, outcomes and retry behavior.

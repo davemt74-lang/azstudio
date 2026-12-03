@@ -11,7 +11,8 @@ try {
         if($action==='checkout'&&function_exists('az_cart_checkout_start')){
             if(!$user)az_redirect('login.php?return=cart.php');
             $result=az_cart_checkout_start($_POST);header('Location: '.$result['checkoutUrl'],true,303);exit;
-        }elseif($action==='cancelCheckout'&&function_exists('az_cart_checkout_cancel'))az_cart_checkout_cancel(az_text($_POST['checkoutId']??'',32,'Checkout'));
+        }elseif(in_array($action,['applyCoupon','removeCoupon'],true))az_cart_coupon_mutate($action,$_POST);
+        elseif($action==='cancelCheckout'&&function_exists('az_cart_checkout_cancel'))az_cart_checkout_cancel(az_text($_POST['checkoutId']??'',32,'Checkout'));
         else az_cart_mutate($action,$_POST);
         az_redirect('cart.php?saved=1');
     }
@@ -30,7 +31,7 @@ az_shop_page_start('Your cart',$user,'cart');
 <div class="azh-store-actions"><?php if(!$open): ?><form method="post" class="azh-cart-quantity"><?php az_shop_form_hidden('set'); ?><input type="hidden" name="revision" value="<?=$view['revision']?>"><input type="hidden" name="lineId" value="<?=az_h($item['id'])?>"><label>Quantity<input type="number" name="quantity" min="1" max="99" value="<?=$item['quantity']?>" required></label><button class="azh-store-button" type="submit">Update</button></form><form method="post"><?php az_shop_form_hidden('remove'); ?><input type="hidden" name="revision" value="<?=$view['revision']?>"><input type="hidden" name="lineId" value="<?=az_h($item['id'])?>"><button class="azh-store-button" type="submit">Remove</button></form><?php else: ?><span>Quantity <?=$item['quantity']?></span><?php endif; ?></div></article><?php endforeach; ?></div>
 <?php if($view['hasMore']): ?><a class="azh-store-button" data-store-more href="cart.php?page=<?=$page+1?>">Load more</a><?php endif; ?><p data-store-load-status role="status"></p>
 <?php if($view['items']): ?><section class="azh-store-panel"><h2><?= $view['hasMore'] ? 'Items on this page' : 'Items subtotal' ?> · $<?=number_format($view['totalCents']/100,2)?> USD</h2><p>Prices, stock, shipping and tax are reviewed before payment. Items in the cart are not reserved until checkout.</p>
-<?php if(!$user): ?><a class="azh-store-button azh-store-button-primary" href="login.php?return=cart.php">Sign in to checkout</a><p>New here? <a href="signup.php?return=cart.php">Create an account</a> and keep these items.</p>
+<?php az_cart_coupon_form($cart,$open); if(!$user): ?><a class="azh-store-button azh-store-button-primary" href="login.php?return=cart.php">Sign in to checkout</a><p>New here? <a href="signup.php?return=cart.php">Create an account</a> and keep these items.</p>
 <?php elseif(!$open): az_cart_checkout_form($cart); endif; ?></section><?php endif; ?>
-<script type="module" src="assets/shop-store.js?v=1.66.0"></script>
+<script type="module" src="assets/shop-store.js?v=1.67.0"></script>
 <?php az_shop_page_end(); ?>

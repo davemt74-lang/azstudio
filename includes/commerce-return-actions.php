@@ -77,10 +77,11 @@ function az_return_admin_transition(array $user,array $body): array
             // Do not disburse money. This establishes an administrative hold.
             $state='refund_approved';
             $changes['refund_baseline_cents']=(int)$row['refunded_cents'];
+            if(az_schema_version($db)>=65){$expected=az_shop_return_merchandise_cents($row);if($expected>(int)$row['amount_cents']-(int)$row['refunded_cents'])throw new AzHttpError(409,'This return exceeds the remaining merchandise payment.','refund_balance_low');$changes['approved_merchandise_cents']=$expected;}
         }elseif($action==='confirm_refund'){
             if($before!=='refund_approved'||$row['kind']!=='refund')
                 throw new AzHttpError(409,'A refund must be approved before reconciliation.','invalid_transition');
-            $expected=intdiv((int)$row['amount_cents']*(int)$row['quantity'],(int)$row['order_quantity']);
+            $expected=az_shop_return_merchandise_cents($row);
             $baseline=(int)$row['refund_baseline_cents'];
             $q=$db->prepare('SELECT state,refunded_cents FROM commerce_orders WHERE id=?');
             $q->execute([$row['order_id']]);$order=$q->fetch(PDO::FETCH_ASSOC);

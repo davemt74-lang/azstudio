@@ -1,0 +1,47 @@
+AZHottie Studio 1.67.0 — Coupons
+
+Admin > Shop > Coupons creates and edits percentage or fixed-dollar codes,
+minimum items subtotals, inclusive start/exclusive end times, total uses and
+per-account uses. Schedule inputs are Phoenix, Arizona (MST, UTC-7). Codes are
+case-insensitive, normalized to uppercase and retain their identity/history.
+Draft, active, paused and archived states are supported. History uses Load more.
+
+Guests can apply/remove a code in the cart. The saved code follows sign-in when
+the account cart does not already have one. A signed-in customer can preview a
+code on Buy now checkout. One code applies to Stripe merchandise; external and
+cash checkout do not take these coupons. Shipping and tax are separate. A code
+must leave at least $0.50 USD in items; zero-payment/free orders are not handled
+by this paid Stripe flow. Percent calculations floor to whole cents.
+
+Checkout reservations atomically reserve inventory and a coupon use. Open
+checkouts count toward limits. Only verified paid events redeem the use; signed
+expiry/failure or provider-confirmed cancellation releases it. A browser return
+does not release or redeem anything. Refunds retain the redeemed use. Test and
+live Stripe usage are counted independently. Changes/pauses affect new checkout
+requests; saved checkout terms and provider request payloads remain identical
+on retries. Do not manually delete a reservation to work around an uncertain
+payment. Use the saved checkout's recovery/cancellation controls.
+
+The server creates an exact, one-checkout Stripe amount-off coupon with a stable
+idempotency key. Signed session totals must match the saved discount. Cart
+orders use the actual provider line allocation. Single orders and affiliate
+estimates recognize net merchandise. Owned receipts show the code/discount;
+single receipts separately record actual gross provider refunds. Return refund
+approval snapshots the net amount, with the last returned unit receiving any
+rounding penny. No refund or payout occurs just by submitting/approving a return.
+
+New single checkouts save their original provider payload. Cancellation verifies
+and expires the original provider session before releasing stock/coupon use.
+When setup failed before any payment-session request was recorded, cancellation
+can release the unrequested reservation safely. Uncertain requests retain their
+holds and require recovery of the original session; they are not guessed away.
+
+Schema 65 is additive and preserves existing orders, shipments, catalog and
+notification queues. Existing runtime storage/configuration remains on upload.
+The Stripe key must be allowed to create coupons as well as Checkout Sessions.
+No new production credentials or external messages are included in this ZIP.
+
+Validation includes coupon rule/quota/recovery/refund fixtures, real native
+admin/customer browser forms, signed isolated Stripe events, Load more and
+1440/768/390/320 px layouts. Fixture providers do not charge cards. Run one
+Stripe test-mode checkout with your configured keys/webhook before live use.

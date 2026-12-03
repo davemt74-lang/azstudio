@@ -16,7 +16,7 @@ function az_provider_refund_status(array $user,string $id):?array{
 }
 function az_provider_refund_amount(array $case):int{
  if((int)$case['order_quantity']<1)throw new AzHttpError(409,'Refund quantity invalid.','invalid_refund_amount');
- $cents=intdiv((int)$case['amount_cents']*(int)$case['quantity'],(int)$case['order_quantity']);
+ $cents=az_shop_return_merchandise_cents($case);
  if($cents<1||$cents>10000000)throw new AzHttpError(409,'Approved merchandise refund outside limits.','invalid_refund_amount');
  return $cents;
 }
@@ -50,6 +50,7 @@ function az_provider_refund_initiate(array $user,array $body):array{
    if($r['provider']!=='stripe'||!in_array($r['order_state'],['paid','partially_refunded'],true))
     throw new AzHttpError(409,'Eligible paid Stripe order required.','provider_refund_ineligible');
    $amount=az_provider_refund_amount($r);
+   if($amount>(int)$r['amount_cents']-(int)$r['refunded_cents'])throw new AzHttpError(409,'The merchandise refund exceeds the remaining paid items.','refund_balance_low');
    if($amount!==$expected||$amount>$policy['refundMaxCents'])
     throw new AzHttpError(403,'Refund amount differs or exceeds limit.','refund_amount_rejected');
    if((int)$r['provider_total_cents']-(int)$r['refunded_cents']<$amount)
