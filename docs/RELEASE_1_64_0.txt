@@ -1,0 +1,55 @@
+AZHottie Studio v1.64.0 — Cart and multi-product payments
+=======================================================
+
+Guests can add products, update quantities and remove items. Account carts are
+private and saved independently. Sign-in/signup merges the guest cart without
+discarding duplicates or replaying a prior add. The cart has up to 50 different
+items; merged oversized carts must be reviewed before payment.
+
+One Stripe Checkout pays for the whole cart. Current prices, availability,
+inventory revisions and quantities are rechecked before all item snapshots and
+stock reservations commit together. Cart changes are held during checkout.
+Continue payment or Cancel checkout reconciles the same provider session.
+An uncertain creation offers Retry original checkout with its saved idempotency
+key. Stock is released only after signed failure/expiry or verified cancellation.
+
+Shipping fees are summed separately for each product, using its configured
+flat/free policy or selected live carrier quote. Carrier quantities remain at
+most 10 per item. Shared destination, current product settings, quote expiry and
+session ownership are validated. Quotes require JavaScript; flat/free checkout
+works through native forms. The customer reviews final shipping and tax at
+Stripe. Rates and addresses are never saved in browser local storage.
+
+Only signed Stripe events confirm payment. The exact provider session line
+items must match saved quantities, prices, item metadata, discounts and taxes.
+Each item gets its own existing commerce order and fulfillment/return controls,
+sharing the real payment intent. Unique payment claims prevent reuse by other
+cart or single-product checkouts. Item totals equal the provider payment total.
+Buyer receipts show grouped totals and separate fulfillment and tracking.
+
+Staff-authorized item refunds follow the existing approval/provider workflow.
+Signed refund objects with matching saved return metadata allocate to that item.
+Other Dashboard refunds appear in Cart payments for exact staff allocation across
+merchandise, shipping and tax. The group refund total is always retained; item
+revenue is held for review rather than guessing an allocation. Allocation only
+records an existing signed refund and sends no provider money movement.
+Disputes hold all item orders sharing the payment.
+
+Schema 60 -> 61 -> 62 adds cart, snapshots, payment claims and refund allocations.
+Existing single-product orders retain ownership and unique payment claims.
+The former unique provider-payment index becomes a nonunique lookup index;
+shop_payment_claims supplies the single purchase ownership constraint.
+MySQL DDL is replay-safe; SQLite migration is transactional.
+
+Preserve storage/config/database/media on upload. Do not rerun installation.
+Keep Stripe in test mode for acceptance. Confirm webhook delivery, a real test
+checkout, shipping settings and returns in your deployment before live use.
+
+Software acceptance: guest/account boundaries, real login merge, CSRF, stale
+revisions/prices, native cart mutations, owned receipts, one payment/multiple
+item orders, signed amount/line proof, duplicate events, item refund allocation,
+disputes, uncertain requests, cancellation and mobile widths 1440/768/390/320.
+Provider tests use isolated transports and signed fixtures, not real charges.
+
+tests/shop-cart.php and tests/shop-cart-browser.py run in CI alongside the
+existing PHP, SQLite, Node, responsive commerce and deployment regressions.

@@ -70,6 +70,7 @@ function az_shop_buyer_orders(array $actor, string $attempt = '', int $page = 1)
     if (az_db()->getAttribute(PDO::ATTR_DRIVER_NAME) !== 'mysql') {
         $sql = str_replace("CONCAT('stripe:',a.id)", "('stripe:' || a.id)", $sql);
     }
+    if(az_schema_version(az_db())>=62)$sql=str_replace('WHERE '.$where,'WHERE '.$where.' AND NOT EXISTS(SELECT 1 FROM shop_cart_checkout_items ci WHERE ci.attempt_id=a.id)',$sql);
     $q = az_db()->prepare($sql); $q->execute($args); $rows = $q->fetchAll();
     if ($attempt !== '' && !$rows) throw new AzHttpError(404, 'This checkout is unavailable.', 'not_found');
     $more = count($rows) > 20;

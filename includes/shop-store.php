@@ -189,8 +189,10 @@ function az_shop_auth_return(mixed $value): string
 {
     if (!is_string($value) || strlen($value) > 800 || preg_match('/[\x00-\x20\\\\]/', $value)) return '';
     $url = parse_url($value);
-    if (!is_array($url) || array_diff(array_keys($url), ['path', 'query']) || !in_array($url['path'] ?? '', ['shop-checkout.php', 'shop-orders.php'], true)) return '';
+    if (!is_array($url) || array_diff(array_keys($url), ['path', 'query']) || !in_array($url['path'] ?? '', ['shop-checkout.php', 'shop-orders.php', 'cart.php','shop-cart-order.php'], true)) return '';
     parse_str($url['query'] ?? '', $query);
+    if($url['path']==='shop-cart-order.php')return isset($query['id'])&&is_string($query['id'])&&az_valid_id($query['id'])?'shop-cart-order.php?id='.$query['id']:'';
+    if ($url['path'] === 'cart.php') return 'cart.php';
     if ($url['path'] === 'shop-orders.php') {
         return isset($query['checkout']) && is_string($query['checkout']) && az_valid_id($query['checkout']) ? 'shop-orders.php?checkout=' . $query['checkout'] : 'shop-orders.php';
     }

@@ -60,6 +60,11 @@ function az_provider_refund_initiate(array $user,array $body):array{
    $pi=(string)($r['provider_payment_id']??'');
    if(!preg_match('/^pi_[A-Za-z0-9_]{6,}$/D',$pi))
     throw new AzHttpError(409,'Verified original Stripe payment required.','payment_intent_missing');
+   if($cart=az_cart_for_payment($pi)){
+    if($cart['mode']!==$cfg['mode']||$cart['state']==='refund_review')throw new AzHttpError(409,'Review this payment before requesting another refund.','refund_review');
+    $q=$db->prepare("SELECT COALESCE(SUM(amount_cents),0) FROM commerce_provider_refunds WHERE payment_intent_id=? AND status IN ('pending','needs_review','provider_pending')");$q->execute([$pi]);
+    if((int)$cart['total_cents']-(int)$cart['refunded_cents']-(int)$q->fetchColumn()<$amount)throw new AzHttpError(409,'Other item refunds already use the remaining payment balance.','refund_balance_low');
+   }
    $key='azh-refund-'.$id;$now=az_now();
    $db->prepare("INSERT INTO commerce_provider_refunds(return_id,order_id,payment_intent_id,amount_cents,idempotency_key,mode,status,initiated_by,created_at,updated_at) VALUES(?,?,?,?,?,?,'pending',?,?,?)")
     ->execute([$id,$r['order_id'],$pi,$amount,$key,$cfg['mode'],(int)$user['id'],$now,$now]);
@@ -82,7 +87,7 @@ function az_provider_refund_initiate(array $user,array $body):array{
    throw new AzHttpError(409,'Stripe refund result is uncertain. Reconcile the existing request; do not issue a second refund.','refund_outcome_unknown');
   }
   return az_commerce_returns_lock_write(static function(PDO $db)use($id,$validated,$request):array{
-   $db->prepare("UPDATE commerce_provider_refunds SET stripe_refund_id=?,status='provider_pending',updated_at=? WHERE return_id=?")
+   $db->prepare("UPDATE commerce_provider_refunds SET stripe_refund_id=?,status='provider_pending',updated_at=? WHERE return_id=? AND status<>'ledger_verified'")
      ->execute([$validated['id'],az_now(),$id]);
    // A provider API response is not a signed webhook. Await signed charge.refunded
    // containing this exact refund object and private return metadata.
@@ -113,7 +118,7 @@ function az_provider_refund_reconcile(array $user,array $body):array{
   if(count($matches)>1)throw new AzHttpError(409,'Multiple matching refunds need manual investigation.','refund_reconcile_ambiguous');
   if(!$matches)return ['status'=>'needs_review','notice'=>'No verified match in Stripe; no second refund was sent.'];
   return az_commerce_returns_lock_write(static function(PDO $db)use($id,$matches,$r):array{
-   $db->prepare("UPDATE commerce_provider_refunds SET stripe_refund_id=?,status='provider_pending',updated_at=? WHERE return_id=?")
+   $db->prepare("UPDATE commerce_provider_refunds SET stripe_refund_id=?,status='provider_pending',updated_at=? WHERE return_id=? AND status<>'ledger_verified'")
     ->execute([$matches[0]['id'],az_now(),$id]);
    // Read-only reconciliation verifies provider metadata; ledger status still
    // depends on a subsequent signed matching refund event.
