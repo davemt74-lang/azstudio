@@ -9,6 +9,7 @@ declare(strict_types=1);
 function az_render_universal_header(string $current, ?array $user = null, bool $installed = true): void
 {
     $admin = $user !== null && az_has_role($user, 'admin');
+    if($current==='cart')$current='shop';
     $liveEditor = $user !== null && az_has_role($user, 'editor');
     $team = $user !== null && ($admin || $liveEditor || az_has_role($user, 'model') || az_has_role($user, 'professional'));
     $current = in_array($current, ['shop-admin','shop-categories','shop-payments','shop-orders','index','about','shop-admin','shop-categories','shop-payments','shop-orders','feed','feed-moderation','news-admin','watch','dashboard','agent-chat','calendar','classes','appointments','account','user','settings','accounts','my-work','my-media','my-videos','my-editor','my-camera','productions','director','library','interview','editor','profiles','questionnaires','videos','user-submissions','admin','login','signup','install','phone','apply','casting','admin-studio','live-director','live-productions','live','live-shows','commerce','shop','shop-homepage-editor','creator-club-admin','creator-clubs','creator-club','creator-club-workspace','creator-analytics','publishing'], true) ? $current : 'index';
@@ -36,6 +37,7 @@ function az_render_universal_header(string $current, ?array $user = null, bool $
     <?php endif; ?>
     <a class="azh-global-header__brand" href="<?= $signedIn ? 'feed.php' : 'index.php' ?>" aria-label="AZHottie <?= $signedIn ? 'news feed' : 'home' ?>">AZHOTTIE<span aria-hidden="true">.</span></a>
     <?php if ($signedIn): ?>
+      <a class="azh-header-cart" href="<?=az_h(az_url('cart.php'))?>" aria-label="Shopping cart" title="Shopping cart"><svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 3h2l3 12h11l2-9H6"/><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></svg></a>
       <?php if (az_agent_activity_available($user)): ?>
       <button type="button" id="azh-aw-bell" class="azh-aw-bell" aria-label="Open agent notifications" aria-controls="azh-aw-drawer" aria-expanded="false" title="Agent notifications">
         <svg viewBox="0 0 24 24" aria-hidden="true" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>
@@ -61,6 +63,7 @@ function az_render_universal_header(string $current, ?array $user = null, bool $
       <nav id="azh-global-navigation" class="azh-global-header__nav" aria-label="AZHottie navigation">
       <?= $item('index.php', 'Shop', $current === 'shop' || $current === 'index') ?>
       <?= $item('about.php', 'About', $current === 'about') ?>
+      <?= $item('cart.php', 'Cart') ?>
       <?php if ($installed): ?>
       <?= $item('watch.php', 'Watch', $current === 'watch') ?>
       <?= $item('live-shows.php', 'Live shows', $current === 'live-shows') ?>

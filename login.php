@@ -48,6 +48,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         $statement = az_db()->prepare('DELETE FROM auth_attempts WHERE attempt_key = ? OR window_started < ?');
         $statement->execute([$key, $now - 86400]);
         az_login_user($user);
+        az_cart_merge_after_login();
         az_redirect($returnTo ?: az_account_home(az_account_user((int)$user['id'])));
     } catch (AzHttpError $exception) {
         $error = $exception->getMessage();

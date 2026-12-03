@@ -13,7 +13,7 @@ $stripe=az_stripe_public_status();
 ?><!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#fffafc">
 <title><?= $p?az_h($p['title']).' · ':'' ?>Shop · AZHottie</title><link rel="icon" href="assets/favicon.svg"><link rel="stylesheet" href="assets/style.css">
 <link rel="stylesheet" href="assets/universal-header.css?v=1.18.1"><link rel="stylesheet" href="assets/commerce.css?v=1.36.0">
-<link rel="stylesheet" href="assets/commerce-local.css?v=1.32.0"><link rel="stylesheet" href="assets/commerce-shipping-checkout.css?v=1.35.0"><link rel="stylesheet" href="assets/shop-store.css?v=1.63.0"><link rel="stylesheet" href="assets/shop-v156.css?v=1.56.0"><link rel="stylesheet" href="assets/shop-v157.css?v=1.58.0"></head>
+<link rel="stylesheet" href="assets/commerce-local.css?v=1.32.0"><link rel="stylesheet" href="assets/commerce-shipping-checkout.css?v=1.35.0"><link rel="stylesheet" href="assets/shop-store.css?v=1.64.0"><link rel="stylesheet" href="assets/shop-v156.css?v=1.56.0"><link rel="stylesheet" href="assets/shop-v157.css?v=1.58.0"></head>
 <body data-page="shop" data-local-csrf="<?= az_h(az_csrf_token()) ?>"><?php az_render_universal_header('shop',$user); ?>
 <main class="azh-commerce azh-commerce-public azh-shop" id="azh-shop"><p class="azh-shop-crumb"><a href="shop.php">← All products</a></p>
 <?php if(!$p): ?><section class="azh-shop-empty"><h1>Product unavailable</h1><p>This product may have been removed or is no longer available for purchase.</p><a href="shop.php">Return to shop</a></section>
@@ -51,6 +51,7 @@ $stripe=az_stripe_public_status();
  · <?= (int)$p['fulfillment']['handlingDays'] ?>-day handling</p>
 <?php endif; ?>
 </div>
+<?php az_cart_add_form($p); ?>
 <?php if($p['fulfillment']['inStock'] && ($p['stripeReady'] || $p['checkoutUrl'])): ?>
 <a class="azh-commerce-cta" href="shop-checkout.php?id=<?=az_h($p['id'])?>"><?= $user ? 'Checkout' : 'Sign in to checkout' ?></a>
 <?php elseif($p['fulfillment']['inStock']): ?><p>Online payments are temporarily unavailable.</p><?php endif; ?>
@@ -65,6 +66,6 @@ data-channel="shop" data-csrf="<?= az_h(az_csrf_token()) ?>">Pay with cash · Pi
 <?php if($item['images']): ?><img src="<?= az_h($item['images'][0]['src']) ?>" alt="<?= az_h($item['images'][0]['alt']) ?>" loading="lazy"><?php else: ?><span class="azh-shop-card-placeholder" aria-hidden="true">✳</span><?php endif; ?>
 <strong><?= az_h($item['title']) ?></strong><small>$<?= number_format($item['priceCents']/100,2) ?> USD</small></a><?php endforeach; ?></div></section><?php endif; ?>
 <?php endif; ?>
-</main><script type="module" src="assets/shop-v156.js?v=1.63.0"></script>
-<script type="module" src="assets/commerce-checkout.js?v=1.63.0"></script><script type="module" src="assets/commerce-shipping-checkout.js?v=1.35.0"></script>
-<script type="module" src="assets/commerce-local.js?v=1.63.0"></script></body></html>
+</main><script type="module" src="assets/shop-v156.js?v=1.64.0"></script>
+<script type="module" src="assets/commerce-checkout.js?v=1.64.0"></script><script type="module" src="assets/commerce-shipping-checkout.js?v=1.35.0"></script>
+<script type="module" src="assets/commerce-local.js?v=1.64.0"></script></body></html>

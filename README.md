@@ -1,3 +1,11 @@
+# AZHottie Studio — v1.64.0
+
+**Guest carts and one payment for multiple products.** Saved carts merge through sign-in/signup. Quantities, prices, inventory and shipping are rechecked before Stripe Checkout. Buyer receipts group the payment while admin fulfills and refunds each item separately. Dashboard refunds have an explicit allocation review in **Cart payments**. Cart and order screens support phones and Load more.
+
+Schema **60 → 61 → 62** preserves existing orders and adds cart snapshots and unique purchase ownership of Stripe payments. See `docs/RELEASE_1_64_0.txt` for setup and acceptance.
+
+---
+
 # AZHottie Studio — v1.63.0
 
 **Real catalog and account-required Stripe checkout.** The eight sample items become normal editable products when upgrading an enabled sample storefront. Product pages, galleries, database category/search/price filters and Load more now work across the whole catalog. Guests can browse; sign-in or signup returns them to the selected checkout. Each Stripe checkout and confirmed order belongs to its customer account, with payment status, totals and shipping progress in **My orders**.

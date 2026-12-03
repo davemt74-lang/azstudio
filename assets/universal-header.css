@@ -1,4 +1,6 @@
 /* AZHottie universal header, shared across public, member and studio pages. */
+#azh-global-header .azh-header-cart{order:2;display:inline-flex;align-items:center;justify-content:center;flex:0 0 36px;min-height:40px;color:#ab285e;border-radius:8px}
+#azh-global-header .azh-header-cart:hover{background:#fdf0f5}
 #azh-global-header,
 #azh-global-header * { box-sizing: border-box; }
 #azh-global-header {

@@ -13,7 +13,7 @@ if(($_SERVER['REQUEST_METHOD']??'GET')==='POST'){
     try{
         az_require_csrf();$lock=az_community_lock();
         $user=az_create_member(['name'=>$name,'email'=>$email,'password'=>$_POST['password']??null,'roles'=>$chosen,'adultConfirmed'=>$_POST['adultConfirmed']??false]);
-        az_login_user($user);flock($lock,LOCK_UN);fclose($lock);$lock=null;az_redirect($returnTo?:az_account_home($user));
+        az_login_user($user);flock($lock,LOCK_UN);fclose($lock);$lock=null;az_cart_merge_after_login();az_redirect($returnTo?:az_account_home($user));
     }catch(AzHttpError $exception){$error=$exception->getMessage();http_response_code($exception->status);}
     catch(Throwable $exception){az_log_exception($exception);$error='Your account could not be created. Please try again.';http_response_code(500);}
     finally{if(is_resource($lock)){flock($lock,LOCK_UN);fclose($lock);}}

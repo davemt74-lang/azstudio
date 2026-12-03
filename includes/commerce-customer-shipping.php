@@ -134,7 +134,7 @@ function az_customer_ship_quote_public(array $quote): array
 }
 function az_customer_ship_quote(array $body): array
 {
-    az_account_throttle('carrier-checkout-quote',8,900);
+    az_account_throttle('carrier-checkout-quote',80,900);
     $carrier=az_carrier_require_config();
     $stripe=az_stripe_assert_ready();
     if(!az_customer_ship_ready())throw new AzHttpError(503,'Shipping rates need matching test or live merchant accounts.','carrier_checkout_unavailable');

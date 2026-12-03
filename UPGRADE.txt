@@ -1,3 +1,7 @@
+AZHottie Studio v1.64.0 — Cart checkout
+--------------------------------------
+Schema 60 → 61 → 62 upgrades automatically. Preserve private storage and database. Keep the existing Stripe webhook endpoint. Checkout session line items are read back from Stripe before signed payment creates item orders. Cart payments contains refund allocation review. Test with test keys and actual configured stock/shipping before accepting payments. See docs/RELEASE_1_64_0.txt.
+
 AZHottie Studio v1.63.0 — Catalog & Account-Owned Stripe Checkout
 Back up code, database, configuration and private media. Upload the complete application over the existing installation. Preserve storage/config.php, storage/stripe-settings.php, database files and uploads. Do NOT rerun install.php.
 Automatic migration 59→60 adds editable categories, buyer ownership on checkout/order records, lookup indexes and retry receipts for catalog changes. Existing payments, stock, orders and creator affiliations remain. Historical orders without a buyer are not assigned to whichever customer logs in.

@@ -19,6 +19,7 @@ function az_render_member_nav_links(string $page, array $user): void
     $links = [
         ['feed.php', 'News feed', 'feed', '▤'],
         ['shop.php', 'Shop', 'shop', '◇'],
+        ['cart.php', 'Cart', 'cart', '▣'],
         ['shop-orders.php', 'My orders', 'shop-orders', '▣'],
         ['dashboard.php', 'Overview', 'dashboard', '⌂'],
         ['agent-chat.php', 'Agent chat', 'agent-chat', '✧'],

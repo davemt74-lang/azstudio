@@ -348,7 +348,11 @@ function az_stripe_webhook_receive(string $raw,string $signature): array
             if($check->fetchColumn()){
                 $db->commit();return ['duplicate'=>true,'processed'=>false];
             }
-            if(in_array($type,['checkout.session.completed','checkout.session.async_payment_succeeded'],true)){
+            if(isset($obj['metadata']['azh_cart_checkout_id'])&&in_array($type,['checkout.session.completed','checkout.session.async_payment_succeeded','checkout.session.async_payment_failed','checkout.session.expired'],true)){
+                if(in_array($type,['checkout.session.completed','checkout.session.async_payment_succeeded'],true))az_cart_apply_payment($db,$obj);
+                else az_cart_close_checkout($db,az_cart_session_row($obj),$type==='checkout.session.expired'?'expired':'failed');
+                $recognized=true;
+            }elseif(in_array($type,['checkout.session.completed','checkout.session.async_payment_succeeded'],true)){
                 az_stripe_apply_payment($db,$obj);$recognized=true;
             }elseif($type==='checkout.session.async_payment_failed'){
                 az_stripe_apply_failure($db,$obj);$recognized=true;
@@ -406,6 +410,7 @@ function az_stripe_apply_payment(PDO $db,array $session): void
     $q=$db->prepare('SELECT owner_id,title FROM commerce_products WHERE id=?');$q->execute([$attempt['product_id']]);$product=$q->fetch();
     if(!$product)throw new AzHttpError(409,'Original checkout product no longer exists.','product_missing');
     $orderId=az_id();
+    if(az_schema_version($db)>=62)az_cart_payment_claim($db,$pi,'single',$orderId);
     $db->prepare("INSERT INTO commerce_orders(id,external_reference,product_id,promotion_id,quantity,amount_cents,currency,commission_bps,commission_cents,state,evidence_reference,recorded_by,created_at,paid_at,updated_at,provider,refunded_cents,provider_payment_id,provider_total_cents,provider_tax_cents)
         VALUES(?,?,?,?,?,?,?,?,?,'paid',?,?,?,?,?,'stripe',0,?,?,?)")
       ->execute([$orderId,$reference,$attempt['product_id'],$attempt['promotion_id'],(int)$attempt['quantity'],
@@ -442,6 +447,7 @@ function az_stripe_apply_expiry(PDO $db,array $session): void
 }
 function az_stripe_apply_refund(PDO $db,array $charge): void
 {
+    if($cart=az_cart_for_payment($charge['payment_intent']??null)){az_cart_apply_refund($db,$cart,$charge);return;}
     $paymentId=$charge['payment_intent']??'';
     $refunded=$charge['amount_refunded']??null;
     if(!is_string($paymentId)||!preg_match('/^pi_[A-Za-z0-9_]{6,}$/D',$paymentId)
@@ -474,6 +480,7 @@ function az_stripe_apply_refund(PDO $db,array $charge): void
 }
 function az_stripe_apply_dispute(PDO $db,array $dispute): void
 {
+    if($cart=az_cart_for_payment($dispute['payment_intent']??null)){az_cart_apply_dispute($db,$cart,$dispute,false);return;}
     $paymentId=$dispute['payment_intent']??null;
     if(!is_string($paymentId)||!preg_match('/^pi_[A-Za-z0-9_]{6,}$/D',$paymentId))return;
     $q=$db->prepare("SELECT o.*,p.title,p.owner_id,m.model_id FROM commerce_orders o
@@ -495,6 +502,7 @@ function az_stripe_apply_dispute(PDO $db,array $dispute): void
 /** Resolve a Stripe dispute using only provider-signed terminal outcomes. */
 function az_stripe_apply_dispute_closed(PDO $db,array $dispute): void
 {
+    if($cart=az_cart_for_payment($dispute['payment_intent']??null)){az_cart_apply_dispute($db,$cart,$dispute,true);return;}
     $paymentId=$dispute['payment_intent']??null;
     if(!is_string($paymentId)||!preg_match('/^pi_[A-Za-z0-9_]{6,}$/D',$paymentId))return;
     $q=$db->prepare("SELECT o.*,p.owner_id,p.title,m.model_id FROM commerce_orders o
