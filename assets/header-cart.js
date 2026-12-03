@@ -114,7 +114,7 @@
 
   closeButton.hidden = false;
   toggle.setAttribute('aria-expanded', String(menu.open));
-  menu.addEventListener('toggle', () => {
+  function syncOpenState() {
     toggle.setAttribute('aria-expanded', String(menu.open));
     if (!menu.open) { ++generation; controller?.abort(); reset(); return; }
     const account = document.getElementById('azh-account-menu');
@@ -124,7 +124,8 @@
       header.querySelector('[aria-controls="azh-global-navigation"]')?.setAttribute('aria-expanded', 'false');
     }
     load();
-  });
+  }
+  menu.addEventListener('toggle', syncOpenState);
   closeButton.addEventListener('click', () => close(true));
   retry.addEventListener('click', load);
   document.addEventListener('click', event => { if (menu.open && !menu.contains(event.target)) close(); });
@@ -134,4 +135,6 @@
   window.addEventListener('pageshow', event => { if (event.persisted && menu.open) load(); });
   window.addEventListener('focus', () => { if (menu.open) load(); });
   document.addEventListener('visibilitychange', () => { if (menu.open && !document.hidden) load(); });
+  // Native details can be opened before this deferred script finishes loading.
+  if (menu.open) syncOpenState();
 })();

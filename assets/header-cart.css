@@ -31,6 +31,7 @@
 #azh-global-header .azh-cart-menu__actions .azh-cart-menu__checkout:hover{background:#8d2052}
 #azh-global-header .azh-cart-menu__retry{margin:0 0 14px}
 @media(max-width:640px){#azh-global-header .azh-header-actions{gap:6px}#azh-global-header .azh-header-actions .azh-account-menu__panel{right:-50px}}
+@media(max-width:500px){#azh-global-header .azh-header-actions .azh-account-menu__name{display:none}}
 @media(max-width:390px){
   #azh-global-header[data-authenticated="false"] .azh-global-header__inner{gap:8px;padding-inline:8px}
   #azh-global-header[data-authenticated="false"] .azh-global-header__brand{font-size:17px;letter-spacing:.025em}

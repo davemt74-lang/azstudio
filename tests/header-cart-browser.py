@@ -18,7 +18,7 @@ def open_cart(page):
 
 
 def responsive(page, signed_in):
-    for width, height in [(1440, 900), (768, 900), (390, 844), (320, 568), (667, 375)]:
+    for width, height in [(1440, 900), (768, 900), (430, 932), (414, 896), (390, 844), (320, 568), (667, 375)]:
         page.set_viewport_size({'width': width, 'height': height})
         if page.locator('#azh-header-cart').get_attribute('open') is None:
             open_cart(page)
