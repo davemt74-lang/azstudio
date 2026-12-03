@@ -196,6 +196,7 @@ function az_stripe_session_payload(array $attempt,array $product,array $config):
     if (!empty($attempt['buyer_id'])) {
         $data['success_url'] = $config['base'] . '/shop-orders.php?checkout=' . $attempt['id'];
         $resume = ['productId' => $attempt['product_id'], 'quantity' => $attempt['quantity'], 'channel' => $attempt['channel'], 'promotionId' => $attempt['promotion_id'] ?? ''];
+        if($option=az_variant_attempt($attempt['id']))$resume['variantId']=$option['variant_id'];
         if ($attempt['channel'] === 'video') $resume['videoId'] = $attempt['source_ref'];
         if ($attempt['channel'] === 'live') $resume['roomId'] = $attempt['source_ref'];
         $data['cancel_url'] = $config['base'] . '/' . az_shop_checkout_path($resume) . '&cancelled=1';
@@ -226,6 +227,8 @@ function az_stripe_checkout_start(array $body): array
     $product=az_commerce_row($id);
     if (az_schema_version(az_db()) >= 60) az_shop_product_available($id);
     if(!az_stripe_product_ready($product))throw new AzHttpError(409,'This product is not available for Stripe Checkout.','product_unavailable');
+    $variantId=az_text($body['variantId']??'',32,'Product option');
+    [$product,$variant]=az_variant_product($product,$variantId);
     $qty=az_integer($body['quantity']??1,1,10,'Quantity');
     if((int)$product['price_cents']*$qty>100000000)
         throw new AzHttpError(400,'Order exceeds the checkout limit.','invalid_quantity');
@@ -246,6 +249,7 @@ function az_stripe_checkout_start(array $body): array
             $q=$db->prepare('SELECT * FROM commerce_checkout_attempts WHERE attempt_key=?');
             $q->execute([$attemptKey]);$old=$q->fetch();
             if($old){
+                if((az_variant_attempt($old['id'])['variant_id']??'')!==$variantId)throw new AzHttpError(409,'This checkout token was used for another product option.','attempt_mismatch');
                 if((int)$old['buyer_id']!==(int)$buyer['id']||$old['product_id']!==$id||(int)$old['quantity']!==$qty
                     ||$old['promotion_id']!==$promotionId||$old['channel']!==$channel
                     ||$old['source_ref']!==$sourceRef)
@@ -274,7 +278,10 @@ function az_stripe_checkout_start(array $body): array
                     $db->prepare('UPDATE commerce_checkout_attempts SET shipping_fee_cents=? WHERE id=?')
                        ->execute([$shippingFee,$attemptId]);
                 }
-                az_inventory_reserve($db,$id,$qty,hash('sha256','stripe|'.$attemptId),'stripe',null,$attemptId);
+                if($variant){
+                    az_variant_reserve($variant['id'],$qty,$attemptId);
+                    $db->prepare('INSERT INTO shop_variant_attempts(attempt_id,variant_id,title,sku) VALUES(?,?,?,?)')->execute([$attemptId,$variant['id'],$product['title'],$variant['sku']]);
+                }else az_inventory_reserve($db,$id,$qty,hash('sha256','stripe|'.$attemptId),'stripe',null,$attemptId);
                 $q=$db->prepare('SELECT * FROM commerce_checkout_attempts WHERE id=?');$q->execute([$attemptId]);
                 $attempt=$q->fetch();
             }
@@ -350,7 +357,7 @@ function az_stripe_webhook_receive(string $raw,string $signature): array
             }
             if(isset($obj['metadata']['azh_cart_checkout_id'])&&in_array($type,['checkout.session.completed','checkout.session.async_payment_succeeded','checkout.session.async_payment_failed','checkout.session.expired'],true)){
                 if(in_array($type,['checkout.session.completed','checkout.session.async_payment_succeeded'],true))az_cart_apply_payment($db,$obj);
-                else az_cart_close_checkout($db,az_cart_session_row($obj),$type==='checkout.session.expired'?'expired':'failed');
+                else az_cart_close_checkout($db,az_cart_session_row($obj,true),$type==='checkout.session.expired'?'expired':'failed');
                 $recognized=true;
             }elseif(in_array($type,['checkout.session.completed','checkout.session.async_payment_succeeded'],true)){
                 az_stripe_apply_payment($db,$obj);$recognized=true;
@@ -409,6 +416,7 @@ function az_stripe_apply_payment(PDO $db,array $session): void
     $price=(int)$attempt['amount_cents'];$commission=intdiv($price*(int)$attempt['commission_bps'],10000);
     $q=$db->prepare('SELECT owner_id,title FROM commerce_products WHERE id=?');$q->execute([$attempt['product_id']]);$product=$q->fetch();
     if(!$product)throw new AzHttpError(409,'Original checkout product no longer exists.','product_missing');
+    $option=az_variant_attempt($attempt['id']);if($option)$product['title']=$option['title'];
     $orderId=az_id();
     if(az_schema_version($db)>=62)az_cart_payment_claim($db,$pi,'single',$orderId);
     $db->prepare("INSERT INTO commerce_orders(id,external_reference,product_id,promotion_id,quantity,amount_cents,currency,commission_bps,commission_cents,state,evidence_reference,recorded_by,created_at,paid_at,updated_at,provider,refunded_cents,provider_payment_id,provider_total_cents,provider_tax_cents)
@@ -417,7 +425,7 @@ function az_stripe_apply_payment(PDO $db,array $session): void
         $price,'USD',(int)$attempt['commission_bps'],$commission,$pi,(int)$product['owner_id'],az_now(),az_now(),az_now(),$pi,
         (int)$session['amount_total'],(int)$session['total_details']['amount_tax']]);
     // This entire payment, stock, shipping, and notification change commits or rolls back together.
-    az_inventory_resolve($db,hash('sha256','stripe|'.$attempt['id']),'consumed');
+    if($option)az_variant_resolve($attempt['id'],'consumed');else az_inventory_resolve($db,hash('sha256','stripe|'.$attempt['id']),'consumed');
     if (!empty($attempt['buyer_id'])) $db->prepare('UPDATE commerce_orders SET buyer_id=? WHERE id=?')->execute([(int)$attempt['buyer_id'], $orderId]);
     az_fulfillment_create_shipment($db,$orderId,$attempt,$session,(string)$product['title']);
     az_customer_ship_inspect_address($db,$orderId,$attempt,$session,(string)$product['title'],(int)$product['owner_id']);
@@ -436,14 +444,14 @@ function az_stripe_apply_failure(PDO $db,array $session): void
     $r=az_stripe_attempt_for_session($db,$session);
     $q=$db->prepare("UPDATE commerce_checkout_attempts SET state='failed',redirect_url=NULL,updated_at=? WHERE id=? AND state='open'");
     $q->execute([az_now(),$r['id']]);
-    if($q->rowCount()===1)az_inventory_resolve($db,hash('sha256','stripe|'.$r['id']),'released');
+    if($q->rowCount()===1){if(az_variant_attempt($r['id']))az_variant_resolve($r['id'],'released');else az_inventory_resolve($db,hash('sha256','stripe|'.$r['id']),'released');}
 }
 function az_stripe_apply_expiry(PDO $db,array $session): void
 {
     $r=az_stripe_attempt_for_session($db,$session);
     $q=$db->prepare("UPDATE commerce_checkout_attempts SET state='expired',redirect_url=NULL,updated_at=? WHERE id=? AND state='open'");
     $q->execute([az_now(),$r['id']]);
-    if($q->rowCount()===1)az_inventory_resolve($db,hash('sha256','stripe|'.$r['id']),'released');
+    if($q->rowCount()===1){if(az_variant_attempt($r['id']))az_variant_resolve($r['id'],'released');else az_inventory_resolve($db,hash('sha256','stripe|'.$r['id']),'released');}
 }
 function az_stripe_apply_refund(PDO $db,array $charge): void
 {

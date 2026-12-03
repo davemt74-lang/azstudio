@@ -140,13 +140,15 @@ function az_customer_ship_quote(array $body): array
     if(!az_customer_ship_ready())throw new AzHttpError(503,'Shipping rates need matching test or live merchant accounts.','carrier_checkout_unavailable');
     $product=az_commerce_row(az_text($body['productId']??'',32,'Product'));
     if(!az_stripe_product_ready($product))throw new AzHttpError(409,'Product is not checkout-ready.','product_unavailable');
+    [$product,$variant]=az_variant_product($product,az_text($body['variantId']??'',32,'Product option'));
     $fulfillment=az_fulfillment_row($product['id']);
     if((int)$fulfillment['shipping_enabled']!==1||$fulfillment['shipping_rate']!=='carrier')
         throw new AzHttpError(409,'This product does not offer live carrier rates.','carrier_not_enabled');
     $qty=az_integer($body['quantity']??1,1,10,'Quantity');
+    if($variant&&az_variant_available($variant)!==null&&$qty>az_variant_available($variant))throw new AzHttpError(409,'Not enough stock for this option.','insufficient_stock');
     if((int)$product['price_cents']*$qty>95000000)
         throw new AzHttpError(400,'Cart exceeds the supported payment limit.','invalid_quantity');
-    if($fulfillment['stock_mode']==='tracked'
+    if(!$variant&&$fulfillment['stock_mode']==='tracked'
         &&(int)$fulfillment['on_hand']-(int)$fulfillment['reserved']<$qty)
         throw new AzHttpError(409,'Not enough stock for this quantity.','insufficient_stock');
     $address=az_customer_ship_address($body);
@@ -161,7 +163,7 @@ function az_customer_ship_quote(array $body): array
         $q->execute([$requestKey]);$existing=$q->fetch(PDO::FETCH_ASSOC);
         if($existing){
             if($existing['session_binding']!==$session||$existing['product_id']!==$product['id']
-                ||(int)$existing['quantity']!==$qty||$existing['address_hash']!==$hash)
+                ||(int)$existing['quantity']!==$qty||$existing['address_hash']!==$hash||($existing['variant_id']??null)!==($variant['id']??null))
                 throw new AzHttpError(409,'Quote token was used with different shipping details.','quote_token_reused');
             if(strtotime($existing['expires_at'])<=time())
                 throw new AzHttpError(409,'This carrier rate quote expired. Request fresh rates.','quote_expired');
@@ -194,6 +196,7 @@ function az_customer_ship_quote(array $body): array
             (int)$fulfillment['revision'],(int)$product['price_cents'],$carrier['mode'],
             $providerId,az_local_encrypt($address),$hash,
             json_encode($rates,JSON_THROW_ON_ERROR),$now,$expires]);
+        if($variant)az_db()->prepare('UPDATE commerce_customer_shipping_quotes SET variant_id=?,variant_revision=? WHERE id=?')->execute([$variant['id'],$variant['revision'],$id]);
         return az_customer_ship_quote_public(az_customer_ship_quote_row($id));
     }finally{flock($lock,LOCK_UN);fclose($lock);}
 }
@@ -203,6 +206,8 @@ function az_customer_ship_select(PDO $db,string $attemptId,array $product,array 
 {
     if(!az_customer_ship_ready())throw new AzHttpError(503,'Carrier checkout is not configured.','carrier_checkout_unavailable');
     $quote=az_customer_ship_quote_row(az_text($body['shippingQuoteId']??'',32,'Shipping quote'));
+    $variantId=az_text($body['variantId']??'',32,'Product option');
+    if(($quote['variant_id']??'')!==$variantId||($variantId!==''&&(int)($quote['variant_revision']??0)!==(int)az_variant_row($variantId)['revision']))throw new AzHttpError(409,'Product option changed. Get fresh shipping rates.','quote_expired_or_changed');
     $rateId=az_text($body['shippingRateId']??'',100,'Carrier rate ID');
     if(!preg_match('/^rate_[A-Za-z0-9_]{6,}$/D',$rateId))
         throw new AzHttpError(400,'Invalid carrier rate.','rate_invalid');

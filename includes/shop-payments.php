@@ -71,6 +71,7 @@ function az_shop_buyer_orders(array $actor, string $attempt = '', int $page = 1)
         $sql = str_replace("CONCAT('stripe:',a.id)", "('stripe:' || a.id)", $sql);
     }
     if(az_schema_version(az_db())>=62)$sql=str_replace('WHERE '.$where,'WHERE '.$where.' AND NOT EXISTS(SELECT 1 FROM shop_cart_checkout_items ci WHERE ci.attempt_id=a.id)',$sql);
+    if(az_schema_version(az_db())>=63){$sql=str_replace('p.title,o.id AS order_id','COALESCE(va.title,p.title) AS title,o.id AS order_id',$sql);$sql=str_replace('LEFT JOIN commerce_orders o','LEFT JOIN shop_variant_attempts va ON va.attempt_id=a.id LEFT JOIN commerce_orders o',$sql);}
     $q = az_db()->prepare($sql); $q->execute($args); $rows = $q->fetchAll();
     if ($attempt !== '' && !$rows) throw new AzHttpError(404, 'This checkout is unavailable.', 'not_found');
     $more = count($rows) > 20;

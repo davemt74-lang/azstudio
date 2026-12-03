@@ -1,0 +1,50 @@
+AZHottie Studio v1.65.0 — Product sizes, colors and SKU inventory
+===============================================================
+
+Products & inventory -> Manage sizes, colors & stock opens the option editor.
+Create up to 100 size/color combinations, each with a unique option SKU,
+optional USD price override, tracked/made-to-order/unlimited stock, and active
+or archived status. A stock adjustment reason is required. Blank price overrides
+follow the product price. New tracked options begin with zero stock.
+
+Enable options after creating at least one active combination. Parent product
+inventory remains separate; disabling options restores the original inventory.
+Changing this setting is blocked while product checkouts or option stock holds
+are open. SKU, size and color identity become fixed after checkout; archive an
+old combination and add another rather than changing the physical item identity
+under a saved purchase. Price, stock and availability remain editable.
+
+Public shop and product pages display the lowest active option price and From
+when prices differ. Database price sorting uses the same option minimum. Buyers
+choose a real combination before adding it to the cart or using single checkout.
+Two options of the same product remain separate cart items. Guest cart/sign-in
+behavior is unchanged. Sold-out choices are disabled and enforced by the server.
+
+Each option has a separate reservation ledger. Cart and existing single-product
+Stripe Checkout consume/release the chosen SKU without touching parent stock.
+Current price, stock, option revision, active state and product ownership are
+validated. Carrier quotes bind the exact option and price as well as the current
+product parcel settings and destination. Existing video/live attribution stays
+in the single-product checkout path when a buyer chooses options there.
+Cash pickup/delivery currently applies to products without enabled options.
+
+Receipts, shipments, admin order cards and returns retain the purchased option
+and SKU snapshot. Physically inspected goods restock the same option. Existing
+like-for-like exchanges reserve and consume that same SKU; they do not change
+the purchased size/color or create a new charge.
+
+Schema 62 -> 63 adds option settings, SKU stock, reservation/event records and
+single-checkout option snapshots. Carrier quote records gain optional option
+identity/revision. Existing products remain without options until staff enable
+them. MySQL DDL is replay-safe; SQLite migration is transactional.
+
+Preserve storage/database/config/media when uploading. Do not reinstall. Keep
+Stripe in test mode until deployed checkout/webhook and actual shipping/stock
+acceptance is complete. Software tests use isolated provider transports, not
+real charges or a merchant account.
+
+Acceptance includes role/CSRF boundaries, duplicate combinations/SKUs, stale
+edits, guest option carts, live price review, independent stock holds, immutable
+SKU identity, signed cart/single payments, option-bound shipping quotes, exact
+return restocking, like-for-like exchange dispatch and 320px/mobile layouts.
+tests/shop-variants.php and tests/shop-variants-browser.py run in hosted CI.

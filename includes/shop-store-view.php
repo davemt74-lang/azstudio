@@ -5,7 +5,7 @@ require_once __DIR__ . '/member-layout.php';
 
 function az_shop_page_start(string $title, ?array $user, string $route, bool $workspace = false): void
 {
-    ?><!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title><?= az_h($title) ?> · AZHottie</title><link rel="stylesheet" href="assets/style.css"><link rel="stylesheet" href="assets/universal-header.css?v=1.18.1"><link rel="stylesheet" href="assets/member-layout.css?v=1.57.1"><link rel="stylesheet" href="assets/shop-store.css?v=1.64.0"></head><body class="azh-store-body" data-page="<?= az_h($route) ?>"><?php
+    ?><!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title><?= az_h($title) ?> · AZHottie</title><link rel="stylesheet" href="assets/style.css"><link rel="stylesheet" href="assets/universal-header.css?v=1.18.1"><link rel="stylesheet" href="assets/member-layout.css?v=1.57.1"><link rel="stylesheet" href="assets/shop-store.css?v=1.65.0"></head><body class="azh-store-body" data-page="<?= az_h($route) ?>"><?php
     az_render_universal_header($route, $user);
     if ($workspace) az_render_member_layout_open($route, $user);
     ?><main class="azh-store-workspace" id="main-content"><?php

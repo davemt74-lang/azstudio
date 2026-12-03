@@ -1,3 +1,9 @@
+# AZHottie Studio — v1.65.0
+
+**Sizes, colors and stock per SKU.** Administrators add real product options, price overrides and inventory. Shoppers choose an option for cart or single checkout. Receipts retain each SKU; inspected returns and like-for-like exchanges update that same option. Schema **62 → 63** preserves existing product inventory until options are explicitly enabled. See `docs/RELEASE_1_65_0.txt`.
+
+---
+
 # AZHottie Studio — v1.64.0
 
 **Guest carts and one payment for multiple products.** Saved carts merge through sign-in/signup. Quantities, prices, inventory and shipping are rechecked before Stripe Checkout. Buyer receipts group the payment while admin fulfills and refunds each item separately. Dashboard refunds have an explicit allocation review in **Cart payments**. Cart and order screens support phones and Load more.

@@ -18,7 +18,9 @@ async function azCheckoutStart(form,extra={}){
   form.dataset.submitting='1';
   if(button)button.disabled=true;
   const quantityInput = form.elements?.quantity;
+  const variantInput = form.elements?.variantId;
   if (quantityInput) quantityInput.disabled = true;
+  if (variantInput) variantInput.disabled = true;
   if(status)status.textContent='Creating your secure Stripe Checkout…';
   try{
     const quantity=Number(extra.quantity||form.elements?.quantity?.value||form.dataset.quantity||1);
@@ -28,7 +30,7 @@ async function azCheckoutStart(form,extra={}){
     const body={
       productId:form.dataset.productId,channel:form.dataset.channel||'shop',
       videoId:form.dataset.videoId||'',promotionId:form.dataset.promotionId||'',
-      roomId:form.dataset.roomId||'',quantity,clientToken:token
+      roomId:form.dataset.roomId||'',variantId:form.elements?.variantId?.value||form.dataset.variantId||'',quantity,clientToken:token
     };
     if(form.dataset.shippingMode==='carrier'){
       if(!extra.shippingQuoteId||!extra.shippingRateId)
@@ -44,6 +46,7 @@ async function azCheckoutStart(form,extra={}){
       const login = new URL(answer.loginUrl, document.baseURI);
       if (login.origin === location.origin && login.pathname.endsWith('/login.php')) { location.assign(login.href); return; }
     }
+    if(answer?.error?.code==='variant_required'){location.assign(azCheckoutPage(form,quantity).href);return;}
     if(!res.ok||!answer?.ok)
       throw new Error(answer?.error?.message||'Unable to create checkout.');
     const destination=new URL(answer.data?.checkoutUrl||'');
@@ -55,20 +58,29 @@ async function azCheckoutStart(form,extra={}){
     form.dataset.submitting='0';
     if(button)button.disabled=false;
     if(quantityInput)quantityInput.disabled=false;
+    if(variantInput)variantInput.disabled=false;
     throw error;
   }
 }
 window.azCheckoutStart=azCheckoutStart;
-function azCheckoutRequireLogin(form, quantity) {
-  if (document.getElementById('azh-global-header')?.dataset.authenticated !== 'false') return false;
+function azCheckoutPage(form, quantity) {
   const checkout = new URL('shop-checkout.php', document.baseURI);
   checkout.searchParams.set('id', form.dataset.productId);
   checkout.searchParams.set('quantity', String(quantity || form.elements?.quantity?.value || form.dataset.quantity || 1));
-  for (const key of ['channel','videoId','promotionId','roomId']) if(form.dataset[key]) checkout.searchParams.set(key, form.dataset[key]);
-  location.assign(checkout.href);
+  for (const key of ['channel','videoId','promotionId','roomId','variantId']) if(form.dataset[key]) checkout.searchParams.set(key, form.dataset[key]);
+  return checkout;
+}
+function azCheckoutRequireLogin(form, quantity) {
+  if (document.getElementById('azh-global-header')?.dataset.authenticated !== 'false') return false;
+  location.assign(azCheckoutPage(form,quantity).href);
   return true;
 }
 for(const form of checkoutButtons){
+  const options=form.elements?.variantId;
+  if(options){
+    const update=()=>{const choice=options.selectedOptions[0];form.dataset.variantId=choice?.value||'';form.dataset.priceCents=choice?.dataset.cents||form.dataset.priceCents;form.dataset.productTitle=choice?.dataset.title||form.dataset.productTitle;delete form.dataset.checkoutToken;const quantity=form.elements?.quantity;if(quantity)quantity.max=String(Math.min(10,Number(choice?.dataset.available||10)));};
+    options.addEventListener('change',update);update();
+  }
   form.elements?.quantity?.addEventListener('input', () => {
     if (form.dataset.submitting !== '1') delete form.dataset.checkoutToken;
   });
@@ -76,8 +88,10 @@ for(const form of checkoutButtons){
     event.preventDefault();
     if(form.dataset.submitting==='1')return;
     if (azCheckoutRequireLogin(form)) return;
+    if(form.dataset.hasVariants==='1'&&!form.elements?.variantId?.value){location.assign(azCheckoutPage(form).href);return;}
     if (form.elements?.quantity) form.dataset.quantity = form.elements.quantity.value;
     if(form.dataset.shippingMode==='carrier'){
+      if(!form.elements?.variantId&&form.dataset.hasVariants==='1'){location.assign(azCheckoutPage(form).href);return;}
       if(typeof window.azShippingModalOpen==='function')
         window.azShippingModalOpen(form);
       else{

@@ -81,6 +81,7 @@ function az_cart_prepare(array $cart): array
 function az_cart_checkout_start(array $body): array
 {
     $buyer=az_shop_buyer();$cfg=az_stripe_assert_ready();$token=az_text($body['clientToken']??$body['requestToken']??'',32,'Checkout token');
+    az_account_throttle('stripe-cart-checkout',18,900);
     if(!az_valid_id($token))throw new AzHttpError(400,'Refresh the cart before checking out.','invalid_token');
     $lock=az_community_lock();
     try{$checkout=az_creator_club_write(az_db(),function()use($buyer,$body,$token,$cfg):array{
@@ -102,7 +103,8 @@ function az_cart_checkout_start(array $body): array
                 ->execute([$attempt,hash('sha256','cart|'.$id.'|'.$line['id']),$p['id'],$line['quantity'],$p['priceCents'],$item['amount'],$cfg['mode'],$fee,$ship?'shipping':'none',$buyer['id'],$now,$now]);
             if($ship&&$stock['shipping_rate']==='carrier'){
                 $selection=$body['quotes'][$line['id']]??null;if(!is_array($selection))throw new AzHttpError(409,'Choose a current shipping rate for '.$p['title'].'.','shipping_required');
-                $selected=az_customer_ship_select(az_db(),$attempt,$item['product'],$stock,(int)$line['quantity'],['shippingQuoteId'=>$selection['quoteId']??'','shippingRateId'=>$selection['rateId']??''],$cfg['mode']);$fee=(int)$selected['rateCents'];
+                $quoteProduct=$item['product'];$quoteProduct['price_cents']=$p['priceCents'];
+                $selected=az_customer_ship_select(az_db(),$attempt,$quoteProduct,$stock,(int)$line['quantity'],['shippingQuoteId'=>$selection['quoteId']??'','shippingRateId'=>$selection['rateId']??'','variantId'=>$line['variant_key']],$cfg['mode']);$fee=(int)$selected['rateCents'];
                 $record=az_customer_ship_selection($attempt);
                 if($shippingAddressHash!==null&&!hash_equals($shippingAddressHash,$record['address_hash']))throw new AzHttpError(409,'All cart shipping rates must use the same destination.','address_changed');
                 $shippingAddressHash=$record['address_hash'];az_db()->prepare('UPDATE commerce_checkout_attempts SET shipping_fee_cents=? WHERE id=?')->execute([$fee,$attempt]);
@@ -150,15 +152,19 @@ function az_cart_payment_claim(PDO $db,string $pi,string $kind,string $source): 
     $db->prepare('INSERT INTO shop_payment_claims(payment_intent,kind,source_id) VALUES(?,?,?)')->execute([$pi,$kind,$source]);
 }
 
-function az_cart_session_row(array $session): array
+function az_cart_session_row(array $session,bool $bindSignedSession=false): array
 {
     $id=$session['metadata']['azh_cart_checkout_id']??'';$row=az_cart_checkout_row(is_string($id)?$id:'');
     $details=$session['total_details']??[];
-    if(($session['id']??'')!==$row['session_id']||($session['client_reference_id']??'')!==$row['id']||($session['mode']??'')!=='payment'
+    $sid=$session['id']??'';
+    if(!is_string($sid)||!preg_match('/\Acs_[A-Za-z0-9_]{8,}\z/D',$sid)||($row['session_id']!==null&&$sid!==$row['session_id'])||($row['session_id']===null&&(!$bindSignedSession||$row['state']!=='creating'))||($session['client_reference_id']??'')!==$row['id']||($session['mode']??'')!=='payment'
         ||($session['amount_subtotal']??null)!==(int)$row['amount_cents']||($details['amount_shipping']??null)!==(int)$row['shipping_cents']
         ||!is_int($details['amount_tax']??null)||!is_int($details['amount_discount']??null)||!is_int($session['amount_total']??null)
         ||$details['amount_tax']<0||$details['amount_discount']<0||$session['amount_total']!==(int)$row['amount_cents']+(int)$row['shipping_cents']+$details['amount_tax']-$details['amount_discount']
         ||($session['currency']??'')!=='usd'||($session['livemode']??null)!==($row['mode']==='live'))throw new AzHttpError(409,'Stripe cart totals or identity did not match.','checkout_mismatch');
+    // A signed provider event can recover an uncertain creation even after the
+    // idempotency retry window. Never release a hold based on a browser return.
+    if($row['session_id']===null){az_db()->prepare('UPDATE shop_cart_checkouts SET session_id=?,updated_at=? WHERE id=? AND session_id IS NULL')->execute([$sid,az_now(),$row['id']]);$row['session_id']=$sid;}
     return $row;
 }
 
@@ -174,7 +180,7 @@ function az_cart_allocate(int $amount,array $weights): array
 
 function az_cart_apply_payment(PDO $db,array $session): void
 {
-    $parent=az_cart_session_row($session);if(($session['payment_status']??'')!=='paid')return;
+    $parent=az_cart_session_row($session,true);if(($session['payment_status']??'')!=='paid')return;
     $pi=$session['payment_intent']??'';if(!is_string($pi)||!preg_match('/\Api_[A-Za-z0-9_]{6,}\z/D',$pi))throw new AzHttpError(409,'Stripe payment identity missing.','payment_missing');
     if($parent['payment_intent']!==null){if($parent['payment_intent']!==$pi)throw new AzHttpError(409,'Payment identity changed.','payment_reused');return;}
     if(!in_array($parent['state'],['creating','open'],true))throw new AzHttpError(409,'Payment arrived after this checkout closed. Review the provider record.','checkout_closed');

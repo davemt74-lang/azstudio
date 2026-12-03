@@ -47,6 +47,7 @@ function az_local_create_order(array $body): array
 {
     az_account_throttle('cash-order',6,3600);
     $product=az_commerce_row(az_text($body['productId']??'',32,'Product'));
+    if(az_variant_settings($product['id'])['enabled'])throw new AzHttpError(409,'Choose this product option at Stripe Checkout.','variant_checkout_required');
     $s=az_local_options($product['id']);
     if($product['state']!=='active'||!$s['available'])
         throw new AzHttpError(409,'This product is not offered for cash pickup or delivery.','local_product_unavailable');

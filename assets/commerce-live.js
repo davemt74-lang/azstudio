@@ -57,6 +57,7 @@ if(container){
       form.hidden=!item.stripeReady||!item.fulfillment?.inStock||(liveCarrier&&!item.fulfillment?.carrierCheckoutAvailable);
       form.dataset.shippingMode=item.fulfillment?.shippingRate||'flat';
       form.dataset.productTitle=item.title;form.dataset.priceCents=String(item.priceCents);
+      form.dataset.hasVariants=item.hasVariants?'1':'0';
       form.querySelector('button[type=submit]').textContent=liveCarrier?'Choose Shipping & Checkout':'Secure Stripe Checkout';
       form.dataset.checkoutToken='';
       cashButton.dataset.localEnabled=item.localEnabled&&item.fulfillment?.inStock?'1':'0';
