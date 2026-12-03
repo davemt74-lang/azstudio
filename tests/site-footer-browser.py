@@ -113,6 +113,8 @@ def journey(browser, base, app, ids):
     store.sql(app, "UPDATE shop_categories SET active=0 WHERE slug='fitness'")
     page.goto(base+'shop.php')
     expect(page.locator('#azh-global-footer').get_by_role('link', name='Fitness', exact=True)).to_have_count(0)
+    # Restore catalog visibility for the shared runner's independent nested smoke check.
+    store.sql(app, "UPDATE shop_categories SET active=1 WHERE slug='fitness'")
     assert not errors, errors
     guest.close(); admin_context.close()
     print('Universal footer, public policies, admin settings/CSRF/revisions, roles and mobile widths: PASS', base, flush=True)
