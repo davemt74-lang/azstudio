@@ -34,7 +34,7 @@
 @media(max-width:390px){
   #azh-global-header[data-authenticated="false"] .azh-global-header__inner{gap:8px;padding-inline:8px}
   #azh-global-header[data-authenticated="false"] .azh-global-header__brand{font-size:17px;letter-spacing:.025em}
-  #azh-global-header .azh-cart-menu__panel{width:calc(100vw - 16px);padding:16px}
+  #azh-global-header .azh-cart-menu__panel{width:calc(100vw - 32px);padding:16px}
   #azh-global-header .azh-header-actions{gap:5px}
 }
 @media(max-height:650px){
