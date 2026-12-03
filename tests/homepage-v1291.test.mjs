@@ -28,10 +28,10 @@ test('About preserves audience, membership and casting routes with install fallb
   assert.match(page, /\$member \? 'dashboard\.php' : 'signup\.php'/);
   assert.match(page, /\$installed \? 'watch\.php' : 'install\.php'/);
   assert.match(page, /az_render_universal_header\('about', \$member, \$installed\)/);
-  const footer = page.match(/<nav aria-label="Footer navigation">([^\n]*)<\/nav>/);
-  assert.ok(footer);
-  assert.match(footer[1], /href="shop\.php">Shop/);
-  assert.doesNotMatch(footer[1], />(?:Events|Classes|Appointments)</);
+  assert.match(page, /az_render_universal_footer\(\)/);
+  const footer = file('includes/site-footer.php');
+  assert.match(footer, /'shop\.php' => 'Shop all'/);
+  assert.doesNotMatch(footer, /'(?:calendar|classes|appointments)\.php'/);
   assert.doesNotMatch(page, /href="admin(?:-studio)?\.php"/);
 });
 
@@ -67,6 +67,6 @@ test('The landing and existing shop URLs both render the storefront', () => {
     assert.equal(result.status, 0, result.stderr || result.stdout);
     assert.match(result.stdout, /<title>Shop · AZHottie<\/title>/);
     assert.match(result.stdout, /href="index\.php" aria-current="page">Shop<\/a>/);
-    assert.match(result.stdout, /href="about\.php">About<\/a>/);
+    assert.match(result.stdout, /href="[^"]*about\.php">About AZHottie<\/a>/);
   }
 });

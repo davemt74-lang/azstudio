@@ -1,19 +1,15 @@
 .azh-shop-v157 .azh-shop-category-hero{max-width:none;padding:0;margin:0;display:flex;flex-direction:column;order:-1;background:#fbf0f5;border-bottom:1px solid #ecdce4}
-.azh-shop-category-copy{width:min(100%,1500px);margin:0 auto;padding:28px clamp(18px,3vw,50px) 32px;order:1;min-width:0}
-.azh-shop-category-copy nav{display:flex;align-items:center;flex-wrap:wrap;gap:10px;color:#725965;font-size:13px;margin-bottom:16px;overflow-wrap:anywhere}
-.azh-shop-category-copy nav a{color:#a32660;text-underline-offset:3px}
-.azh-shop-category-copy .azh-shop-kicker{margin:0 0 12px}
-.azh-shop-category-copy h1{font-size:clamp(32px,4vw,52px);line-height:1.05;letter-spacing:-.045em;color:#2d202a;font-weight:800;margin:0;overflow-wrap:anywhere}
-.azh-shop-category-description{font-size:16px;color:#6b5260;line-height:1.7;margin:14px 0 0;max-width:760px;overflow-wrap:anywhere}
+.azh-category-sr-only{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
 .azh-shop-category-photo{width:100%;height:clamp(220px,28vw,420px);flex:none;order:0;position:relative;background:#f1dee8}
 .azh-shop-category-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center}
 .azh-category-products-meta{margin:0 0 12px;color:#725965;font-size:13px;white-space:nowrap}
 .azh-category-admin-columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start}
 .azh-category-admin-header{border-left:1px solid #eadde4;padding-left:28px;min-width:0}
 .azh-category-admin-header h3{margin:0 0 10px;font-size:18px}
+.azh-category-admin-header .azh-store-form{grid-template-columns:1fr}
 .azh-category-admin-header img{display:block;width:100%;max-width:400px;aspect-ratio:2.7;object-fit:cover;border-radius:10px;margin-bottom:14px;border:1px solid #eadde4}
 .azh-category-admin-header p{font-size:13px;color:#725965;line-height:1.6}
 .azh-category-admin-header input[type=file]{width:100%;max-width:100%}
 .azh-category-header-buttons{display:flex;flex-wrap:wrap;gap:8px}
 @media(max-width:800px){.azh-category-admin-columns{grid-template-columns:1fr}.azh-category-admin-header{border-left:0;border-top:1px solid #eadde4;padding:22px 0 0}}
-@media(max-width:640px){.azh-shop-category-photo{height:190px}.azh-shop-category-copy{padding:22px 18px 26px}.azh-shop-category-copy h1{font-size:34px}.azh-shop-category-description{font-size:14px;margin-top:12px}}
+@media(max-width:640px){.azh-shop-category-photo{height:190px}}

@@ -19,6 +19,6 @@ function az_render_schedule_app(string $page): void
 <?php az_render_member_layout_open($page, $user); ?>
 <?php az_render_schedule_view($page); ?>
 <?php az_render_member_layout_close(); ?>
-<footer class="studio-footer"><span>AZHOTTIE · COMMUNITY</span><span>Private calendar · Arizona time</span></footer><script type="module" src="assets/schedule.js"></script><?php if ($page === 'calendar'): ?><script type="module" src="assets/schedule-agent.js?v=1.27.0"></script><?php endif; ?>
+<script type="module" src="assets/schedule.js"></script><?php if ($page === 'calendar'): ?><script type="module" src="assets/schedule-agent.js?v=1.27.0"></script><?php endif; ?>
 </body></html><?php
 }

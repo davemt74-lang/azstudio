@@ -1,0 +1,29 @@
+AZHottie Studio 1.72.0 — Product tags and badges
+
+Products > Edit > Product tags & badges now manages up to three labels per
+product. Presets include Best Seller, New, Limited Edition and Exclusive;
+custom text supports up to 28 characters. Best Seller and other manual labels
+are chosen by staff rather than inferred from sales history.
+
+Each label has circle, square, banner or rounded-tag shapes and rose, black,
+gold or white colors. Choose a shared small, regular or large size and any
+photo corner. Add/remove controls and a live style preview are included.
+The preview's 20% sale is an explicitly labeled example, not a saved discount.
+
+Automatic sale badges can show On Sale, calculated Save %, or be hidden.
+They appear only for genuine active Stripe merchandise promotions, disappear
+when paused or outside their schedule, and round savings down. Different
+option discounts show Up to N% off. Sold-out options do not inflate obtainable
+savings while other options are available. Coupons remain checkout offers
+and are not advertised as an automatic product discount.
+
+The shared renderer covers featured products, catalog/category cards, product
+photos and related products. Catalog Load more retains the same badges.
+Badge changes use the existing admin-only, CSRF-protected product save with
+revision checks and atomic rollback. Older API clients that omit badge
+settings preserve existing labels. Labels are rendered as escaped text.
+
+Schema 68 -> 69 is additive and replay-safe. Preserve private storage, config,
+database and uploads; upload the complete build and refresh cached assets.
+Do not rerun installation. Existing products start with no manual labels and
+automatic savings enabled for active promotions.

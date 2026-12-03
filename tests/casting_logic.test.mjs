@@ -37,7 +37,7 @@ test('The public form and CRM use shared navigation while keeping interview note
  assert.match(crm,/az_casting_issue_invitation/);
  assert.match(read('includes/member-layout.php'),/Casting CRM/);
  assert.doesNotMatch(hdr,/href="casting.php"/); // logged-in navigation belongs to the sidebar
- assert.match(hdr,/Model casting/);
+ assert.match(hdr,/Model Casting/);
 });
 test('The question editor has add/delete question and answer controls with explicit save',()=>{
  const editor=read('assets/casting-builder.js');

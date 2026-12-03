@@ -1,0 +1,55 @@
+AZHottie Studio 1.71.0 — Shopping navigation, shared footer and policies
+
+The main public navigation and signed-in shopping pages now link directly to
+Shop, Clothing, Fitness, Swim & Beachwear, Accessories, Bedroom and Gifts.
+About, Watch, Live shows and Model casting remain under More. Guest sign-in
+and registration remain available. The cart icon stays at the far right.
+Member and admin workspaces retain their existing sidebar navigation.
+
+Category pages show their full-width image followed by products and category
+filters. The visible name/description/breadcrumb strip is removed, along with
+the earlier Explore the Collection heading and search/sort row. The document
+title and a screen-reader heading retain the category name. Header images are
+still uploaded/replaced/removed in Admin Studio > Commerce > Shop categories.
+Descriptions remain editable as category metadata and are not shown as a row.
+
+Schema 67 -> 68 creates the real Swim & Beachwear category, renames the default
+Adult Lifestyle label to Bedroom, and renames the default Gift Cards label to
+Gifts. Category IDs and product assignments stay intact. Customized names,
+visibility settings and uploaded images are retained. Swim products can be
+added in Products & inventory; this upgrade does not invent sample products.
+Hidden categories are omitted from shopping navigation.
+
+A universal four-column footer now appears on public, member and shopping
+pages. It contains the AZHottie brand/about text, account links, active primary
+shop categories and public AZHottie features, with Privacy Policy and Terms of
+Service links below. Account links adapt to signed-in viewers. It replaces
+older page-specific footers and uses normal page flow on small screens.
+
+Admin Studio > Platform Settings > Main page & footer configures the short
+about text, public email and Instagram, Facebook, TikTok, YouTube and X URLs.
+The same settings are reachable from the Shop Homepage Editor. Icons render
+only for saved real profile URLs; no social accounts or contact addresses are
+invented. Public email is a display/contact setting, separate from shop email
+sending credentials. Saves require administrator access, CSRF and the current
+settings revision. Protected storage/site-footer.php is preserved on upgrade.
+
+privacy.php and terms.php are public, readable without an account and linked
+from the footer. The privacy policy states that personal information is not
+sold or shared for cross-site targeted advertising. It explains account,
+shopping, creator/casting, AI, cookie, retention and privacy-request practices.
+The basic terms cover adult eligibility, respectful use, content permissions,
+orders, refunds, memberships, AI, closure and mandatory consumer rights.
+Both pages use the saved public contact email; add it before public launch.
+Account registration includes direct links to both policies.
+
+Drafting references checked December 3, 2026:
+https://www.ftc.gov/business-guidance/privacy-security
+https://stripe.com/privacy
+https://consumer.ftc.gov/articles/what-do-if-youre-billed-things-you-never-got-or-you-get-unordered-products
+The policy text describes this application and is not a copied template.
+
+Upload the complete build over the existing installation while preserving
+storage/config.php, databases, uploads and private media. Do not rerun install.
+Refresh browser assets. Verify the main navigation, mobile Menu, cart dropdown
+and an admin category header upload on your host.

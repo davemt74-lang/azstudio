@@ -38,7 +38,7 @@ def check(browser,base,app,ids):
     guest=browser.new_context(viewport={'width':390,'height':844});page=guest.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
     for option in options:
         page.goto(base+'shop-product.php?id='+ids['hoodie']);expect(page.locator('.azh-shop-detail-checkout')).to_contain_text('From $10.00 USD')
-        purchase=page.locator('.azh-variant-purchase');purchase.get_by_label('Size / color',exact=True).select_option(option['id']);purchase.get_by_role('button',name='Add selected option to cart',exact=True).click()
+        purchase=page.locator('.azh-variant-purchase');purchase.locator('[data-variant-color="'+option['color_label']+'"]').click();purchase.locator('[data-variant-size="'+option['size_label']+'"]').click();purchase.get_by_role('button',name='Add selected option to cart',exact=True).click()
     expect(page.locator('[data-cart-item]')).to_have_count(2)
     assert all(any(label in text for text in page.locator('[data-cart-item]').all_inner_texts()) for label in ['Large / Blue','Small / Red'])
     page.get_by_role('link',name='Sign in to checkout',exact=True).click();page.locator('[name=email]').fill('store-103@example.invalid');page.locator('[name=password]').fill('fixture-only-password');page.get_by_role('button',name='Sign in',exact=True).click();expect(page).to_have_url(base+'cart.php')
@@ -64,7 +64,7 @@ def check(browser,base,app,ids):
     editor.get_by_label('Collect a shipping address at Stripe Checkout',exact=True).check();editor.get_by_label('Shipping price',exact=True).select_option('carrier')
     for label,value in [('Package weight (grams)','450'),('Package length (mm)','200'),('Package width (mm)','180'),('Package height (mm)','70')]:editor.get_by_label(label,exact=True).fill(value)
     editor.get_by_role('button',name='Save product',exact=True).click();expect(admin.locator('.azh-store-success')).to_be_visible()
-    page.goto(base+'shop-product.php?id='+ids['hoodie']);purchase=page.locator('.azh-variant-purchase');purchase.get_by_label('Size / color',exact=True).select_option(red['id']);purchase.get_by_role('button',name='Add selected option to cart',exact=True).click()
+    page.goto(base+'shop-product.php?id='+ids['hoodie']);purchase=page.locator('.azh-variant-purchase');purchase.locator('[data-variant-color="Red"]').click();purchase.locator('[data-variant-size="Small"]').click();purchase.get_by_role('button',name='Add selected option to cart',exact=True).click()
     for key,value in {'name':'Option buyer','phone':'6025550157','street':'146 Example Rd','unit':'','city':'Phoenix','state':'AZ','zip':'85002'}.items():page.locator(f'[data-address-field={key}]').fill(value)
     page.get_by_role('button',name='Get shipping rates',exact=True).click();expect(page.locator('[data-cart-pay]')).to_be_enabled();expect(page.locator('[data-cart-quote-status]')).to_contain_text('$15.95 before tax')
     page.get_by_role('button',name='Continue to Stripe',exact=True).click();expect(page.get_by_role('heading',name='Variant Stripe fixture')).to_be_visible()

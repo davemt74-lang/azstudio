@@ -39,4 +39,4 @@ $oldField=static fn(string $name):string=>is_string($_POST[$name]??null)?$_POST[
 <div class="az-consent"><label><input type="checkbox" name="adultConfirmed" value="1" required><span>I confirm I am 18 years or older.</span></label><label><input type="checkbox" name="contactConsent" value="1" required><span>I agree that AZHottie may review my application and contact me about casting opportunities. My answers are private unless I separately approve publication.</span></label></div>
 <button type="submit" class="az-primary-button">Send my application <span aria-hidden="true">↗</span></button><p class="az-privacy-note">Submitting does not create a model account or commit you to any type of shoot. Applications are reviewed privately by administrators.</p></form><?php endif;?></section></main>
 <footer class="az-casting-footer"><a href="index.php">AZHOTTIE<span>.</span></a><span>ARIZONA · MODEL COMMUNITY</span><a href="login.php">Member sign in</a></footer>
-</body></html>
+<?php az_render_universal_footer(); ?></body></html>

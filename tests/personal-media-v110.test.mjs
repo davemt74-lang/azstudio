@@ -33,17 +33,19 @@ test('Header has exactly one signed-in navigation toggle, before the brand, with
  assert.ok(memberButton>start && memberButton<brand);
  assert.match(header,/if \(\$signedIn\)/);
  assert.match(header,/aria-controls="azh-side-navigation"/);
- assert.match(header,/if \(\$signedIn && !\$hasWorkspace\)/);
+ assert.match(header,/if \(\$signedIn && !\$hasWorkspace && !\$shopNavigation\)/);
  assert.match(side,/My media gallery/);
  assert.match(side,/\['watch\.php', 'Watch AZHottie'/);
  assert.match(side,/azh-side-signout/);
  assert.doesNotMatch(side,/azh-side-toggle/);
  const js=read('assets/member-layout.js');
  assert.match(js,/azh-member-menu-button/);assert.match(js,/azh-floating-sidebar/);
- assert.match(js,/Escape/);assert.match(js,/aria-expanded/);
+ assert.match(js,/azMountNavigationDrawer/);
+ const drawer=read('assets/navigation-drawer.js');
+ assert.match(drawer,/Escape/);assert.match(drawer,/aria-expanded/);
 });
-test('Authenticated header has only logo and account dropdown, not duplicate top navigation',()=>{
- const s=php(`require ${JSON.stringify(join(root,'includes/universal-header.php'))};$_SESSION=[]; $u=['id'=>7,'name'=>'Model Test','roles'=>['model']];foreach(['dashboard','index','watch','apply'] as $page){ob_start();az_render_universal_header($page,$u);$html=ob_get_clean();$head=substr($html,0,strpos($html,'</header>'));if(str_contains($head,'azh-global-header__nav')||!str_contains($head,'id="azh-account-menu"')||!str_contains($head,'id="azh-member-menu-button"'))exit(31);if(!str_contains($head,'Account settings')||!str_contains($head,'My profile'))exit(32);}ob_start();az_render_universal_header('index',null);$public=ob_get_clean();if(!str_contains($public,'azh-global-navigation'))exit(33);echo 'OK';`);
+test('Member workspaces keep their sidebar while shopping pages expose shopping navigation',()=>{
+ const s=php(`require ${JSON.stringify(join(root,'includes/universal-header.php'))};$_SESSION=[]; $u=['id'=>7,'name'=>'Model Test','roles'=>['model']];foreach(['dashboard','watch','apply'] as $page){ob_start();az_render_universal_header($page,$u);$html=ob_get_clean();$head=substr($html,0,strpos($html,'</header>'));if(str_contains($head,'azh-global-header__nav')||!str_contains($head,'id="azh-account-menu"')||!str_contains($head,'id="azh-member-menu-button"'))exit(31);if(!str_contains($head,'Account settings')||!str_contains($head,'My profile'))exit(32);}ob_start();az_render_universal_header('index',$u);$shopping=ob_get_clean();if(!str_contains($shopping,'azh-global-navigation')||str_contains($shopping,'>Classes</a>')||str_contains($shopping,'>Appointments</a>'))exit(34);ob_start();az_render_universal_header('index',null);$public=ob_get_clean();if(!str_contains($public,'azh-global-navigation'))exit(33);echo 'OK';`);
  assert.equal(s.status,0,s.stderr+' '+s.stdout);assert.equal(s.stdout.trim(),'OK');
 });
 test('Personal gallery is private to its owner and does not grant models the admin interview editor',()=>{

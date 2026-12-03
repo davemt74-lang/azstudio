@@ -3,7 +3,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../includes/bootstrap.php';
 require_once __DIR__ . '/../includes/shop-store-view.php';
 if (is_file(AZ_CONFIG_FILE)) throw new RuntimeException('Run the standalone shop tests from an uninstalled source checkout.');
-session_id('azstudio-shop-store-tests'); session_start();
+session_id('azstudio-shop-store-tests'); session_start(); $_SESSION = [];
 $db = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
 $db->exec('PRAGMA foreign_keys=ON'); $GLOBALS['az_database'] = $db;
 $GLOBALS['az_config_cache'] = ['app_secret' => str_repeat('shop-fixture-', 8)];
@@ -16,7 +16,7 @@ foreach ([1 => 'admin', 2 => 'customer', 3 => 'fan'] as $id => $role) {
 }
 $admin = az_account_user(1); $buyer = az_account_user(2); $other = az_account_user(3);
 try {
-    store_ok(az_schema_version($db) === 67, 'Fresh schema includes account-owned shopping.');
+    store_ok(az_schema_version($db) === 71, 'Fresh schema includes account-owned shopping.');
     $home = az_shop_homepage_default(); $home['heading'] = 'Preserved shop design'; $home['sampleEnabled'] = true; $home['featuredProductIds'] = ['demo-hoodie'];
     $db->prepare('UPDATE shop_homepage_settings SET draft_json=?,published_json=? WHERE id=1')->execute([json_encode($home), json_encode($home)]);
     $db->exec('UPDATE studio_schema SET version=59'); az_upgrade_shop_store_schema($db); az_upgrade_shop_store_schema($db);
@@ -62,6 +62,7 @@ try {
     store_ok(az_shop_categories()['wellness'] === 'Wellness', 'Administrators can create real categories.');
     store_ok(az_shop_auth_return('//evil.invalid') === '' && az_shop_auth_return('https://evil.invalid') === '' && az_shop_auth_return('shop-checkout.php?id[]=x') === '', 'Authentication return paths reject redirects and forged arrays.');
     store_ok(az_shop_auth_return('shop-checkout.php?id=' . $created['id'] . '&quantity=2') === 'shop-checkout.php?id=' . $created['id'] . '&quantity=2', 'Sign-in and signup preserve a valid checkout and quantity.');
+    store_ok(az_shop_auth_return('live.php') === 'live.php' && az_shop_auth_return('live.php?return=https://evil.invalid') === '' && az_shop_auth_return('//evil.invalid/live.php') === '' && az_shop_auth_return('live.php#anything') === '', 'Live viewing has one explicit local sign-in destination without arbitrary redirects.');
     store_ok(az_shop_price_input('12.99') === 1299 && az_shop_price_input('0.05') === 5, 'Admin amounts use exact integer cents.');
     store_error(fn() => az_shop_price_input('12.999'), 400);
     store_error(fn() => az_stripe_checkout_start(['productId' => $created['id'], 'clientToken' => az_id()]), 401);

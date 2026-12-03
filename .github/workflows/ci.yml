@@ -83,6 +83,10 @@ jobs:
           php tests/shop-cart.php
           php tests/header-cart.php
           php tests/shop-category-pages.php
+          php tests/shop-navigation.php
+          php tests/shop-badges.php
+          php tests/shop-options-wishlists.php
+          php tests/site-footer.php
           php tests/shop-variants.php
           php tests/shop-notifications.php
           php tests/shop-coupons.php
@@ -133,8 +137,14 @@ jobs:
           google-chrome --version
       - name: Header cart browser acceptance
         run: python tests/header-cart-browser.py
+      - name: Universal footer, settings and policies acceptance
+        run: python tests/site-footer-browser.py
       - name: Category pages and image upload acceptance
         run: python tests/shop-category-pages-browser.py
+      - name: Product badges and promotion savings acceptance
+        run: python tests/shop-badges-browser.py
+      - name: Product variations and private/model wishlist acceptance
+        run: python tests/shop-options-wishlists-browser.py
       - run: |
           python tests/commerce_browser.py
           python tests/commerce_local_browser.py

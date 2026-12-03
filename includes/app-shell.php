@@ -21,7 +21,7 @@ function az_render_app(string $page): void
 <?php az_render_member_layout_open($page, $user); ?>
 <?php $production ? render_production_view($page) : render_studio_view($page); ?>
 <?php az_render_member_layout_close(); ?>
-<footer class="studio-footer"><span>AZHOTTIE · INTERVIEW STUDIO</span><span>Record. Save. Make the cut.</span></footer>
+
 <script type="module" src="assets/<?= $production ? 'production' : 'app' ?>.js"></script>
 <?php if ($page === 'interview'): ?><script src="assets/qr.js"></script><script type="module" src="assets/phone.js"></script><?php endif; ?>
 </body></html>

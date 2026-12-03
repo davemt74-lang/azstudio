@@ -41,4 +41,4 @@ $user=az_is_installed()?az_current_user():null;
  </div>
  <p class="azh-commerce-disclaimer">Submitting a request does not establish order ownership, authorize shipping goods back, initiate a refund, or start a replacement. Staff will review it under the merchant's return policy and applicable consumer protections. Never send payment details through this form.</p>
 </main>
-<script type="module" src="assets/commerce-return-public.js?v=1.36.0"></script></body></html>
+<script type="module" src="assets/commerce-return-public.js?v=1.36.0"></script><?php az_render_universal_footer(); ?></body></html>

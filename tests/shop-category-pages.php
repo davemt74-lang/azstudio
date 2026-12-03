@@ -28,7 +28,7 @@ category_error(fn() => az_shop_admin_mutate($admin, 'category', ['slug' => 'appa
 $newBody = array_replace($body, ['revision' => $saved['revision']]);
 category_error(fn() => az_shop_category_header_save($admin, 'saveHeader', array_replace($newBody, ['description' => str_repeat('a', 601)])), 400);
 ob_start(); az_render_shop_category_header($saved, az_shop_homepage_public()); $html = ob_get_clean();
-hc_ok(str_contains($html, '<h1 id="azh-category-title">Clothing</h1>') && str_contains($html, '&lt;script&gt;') && !str_contains($html, '<script>'), 'Category name and description render as escaped header content.');
+hc_ok(str_contains($html, 'id="azh-category-title"') && str_contains($html, '>Clothing</h1>') && !str_contains($html, 'Breadcrumb') && !str_contains($html, 'unsafe()'), 'Category keeps an accessible name without a visible text or breadcrumb strip.');
 $url = az_shop_category_url('apparel', ['q' => 'soft & cozy', 'sort' => 'price-low', 'page' => 2, 'preview' => 1, 'category' => 'fitness']);
 parse_str(parse_url($url, PHP_URL_QUERY), $query);
 hc_ok(parse_url($url, PHP_URL_PATH) === 'shop-category.php' && $query === ['category' => 'apparel', 'q' => 'soft & cozy', 'sort' => 'price-low', 'page' => '2'], 'Category URLs preserve supported filters and retain their own category.');

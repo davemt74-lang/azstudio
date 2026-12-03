@@ -18,6 +18,6 @@ function az_render_work_app(string $page): void
 <?php az_render_member_layout_open($page, $user); ?>
 <?php az_render_work_view($page); ?>
 <?php az_render_member_layout_close(); ?>
-<footer class="studio-footer"><span>AZHOTTIE · PRODUCTION</span><span>Brief. Make. Review. Share.</span></footer><script type="module" src="assets/work.js"></script>
+<script type="module" src="assets/work.js"></script>
 </body></html><?php
 }

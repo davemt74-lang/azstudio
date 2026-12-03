@@ -195,8 +195,14 @@ function az_shop_auth_return(mixed $value): string
 {
     if (!is_string($value) || strlen($value) > 800 || preg_match('/[\x00-\x20\\\\]/', $value)) return '';
     $url = parse_url($value);
-    if (!is_array($url) || array_diff(array_keys($url), ['path', 'query']) || !in_array($url['path'] ?? '', ['shop-checkout.php', 'shop-orders.php', 'cart.php','shop-cart-order.php','shop-notifications.php'], true)) return '';
+    if (!is_array($url) || array_diff(array_keys($url), ['path', 'query']) || !in_array($url['path'] ?? '', ['live.php','wishlist.php','shop-product.php','shop-checkout.php', 'shop-orders.php', 'cart.php','shop-cart-order.php','shop-notifications.php'], true)) return '';
+    if ($url['path'] === 'live.php') return empty($url['query']) ? 'live.php' : '';
     parse_str($url['query'] ?? '', $query);
+    if ($url['path']==='wishlist.php') return 'wishlist.php'.(($query['list']??'')==='model'?'?list=model':'');
+    if ($url['path']==='shop-product.php') {
+        if (!is_string($query['id']??null)||!az_valid_id($query['id'])) return '';
+        return 'shop-product.php?id='.$query['id'].(is_string($query['variantId']??null)&&az_valid_id($query['variantId'])?'&variantId='.$query['variantId']:'');
+    }
     if($url['path']==='shop-notifications.php')return 'shop-notifications.php';
     if($url['path']==='shop-cart-order.php')return isset($query['id'])&&is_string($query['id'])&&az_valid_id($query['id'])?'shop-cart-order.php?id='.$query['id']:'';
     if ($url['path'] === 'cart.php') return 'cart.php';
@@ -243,6 +249,7 @@ function az_shop_admin_product_save(array $actor, array $body): array
     $old = az_db()->prepare('SELECT component_id FROM commerce_bundle_components WHERE bundle_id=? ORDER BY position'); $old->execute([$result['id']]);
     $catalog['components'] = $old->fetchAll(PDO::FETCH_COLUMN);
     az_shop_catalog_save($actor, $catalog);
+    if (array_key_exists('badges', $body)) az_shop_badges_save($actor, $result['id'], $body['badges']);
     return $result;
 }
 

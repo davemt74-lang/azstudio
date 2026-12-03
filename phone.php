@@ -24,4 +24,4 @@ header('X-Robots-Tag: noindex, nofollow');
     <p class="phone-footer">AZHOTTIE · INTERVIEW STUDIO<br>Phone access is limited to the interview approved by the host.</p>
 </main>
 <script type="module" src="assets/phone.js"></script>
-</body></html>
+<?php az_render_universal_footer(); ?></body></html>

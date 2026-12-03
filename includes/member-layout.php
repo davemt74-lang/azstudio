@@ -6,7 +6,7 @@ declare(strict_types=1);
  */
 function az_is_admin_workspace_page(string $page, array $user): bool
 {
-    return in_array($page, ['shop-admin','shop-categories','shop-payments','shop-mail-admin','shop-cart-admin','shop-coupons','shop-promotions','feed-moderation','news-admin','admin-studio','live-director','live-productions','productions','director','library','interview','editor','profiles','casting','questionnaires','videos','user-submissions','publishing','commerce','shop-homepage-editor','accounts','admin','creator-club-admin'], true)
+    return in_array($page, ['site-settings','shop-admin','shop-categories','shop-payments','shop-mail-admin','shop-cart-admin','shop-coupons','shop-promotions','feed-moderation','news-admin','admin-studio','live-director','live-productions','productions','director','library','interview','editor','profiles','casting','questionnaires','videos','user-submissions','publishing','commerce','shop-homepage-editor','accounts','admin','creator-club-admin'], true)
         || (az_has_role($user, 'admin') && in_array($page, ['creator-analytics','agent-chat','account','user','settings'], true));
 }
 
@@ -22,6 +22,7 @@ function az_render_member_nav_links(string $page, array $user): void
         ['cart.php', 'Cart', 'cart', '▣'],
         ['shop-orders.php', 'My orders', 'shop-orders', '▣'],
         ['shop-notifications.php', 'Order updates', 'shop-orders', '▣'],
+        ['wishlist.php', 'My wishlist', 'wishlist', '♡'],
         ['dashboard.php', 'Overview', 'dashboard', '⌂'],
         ['agent-chat.php', 'Agent chat', 'agent-chat', '✧'],
         ['user.php', 'My profile', 'user', '◌'],
@@ -82,10 +83,11 @@ function az_render_member_nav_links(string $page, array $user): void
         'platform' => ['Platform Settings', '⚙', [
             ['admin-studio.php', 'Admin overview', 'admin-studio', '⌂'],
             ['admin.php', 'AI settings', 'admin', '✳'],
+            ['site-settings.php', 'Main page & footer', 'site-settings', '◇'],
         ]],
     ];
     $label = [
-        'feed'=>'News feed','shop-admin'=>'Products & inventory','shop-categories'=>'Shop categories','shop-payments'=>'Stripe payments','shop-mail-admin'=>'Shop email','shop-cart-admin'=>'Cart payments','shop-coupons'=>'Coupons','shop-promotions'=>'Promotions','shop-orders'=>'My orders','feed-moderation'=>'Community moderation','news-admin'=>'News & posts','dashboard'=>'Overview','live'=>'Live AZHottie','admin-studio'=>'Admin overview','live-director'=>'Live Director','live-productions'=>'Saved live productions','agent-chat'=>'Agent chat','account'=>'My profile','user'=>'My profile','settings'=>'Account settings','calendar'=>'Private calendar',
+        'site-settings'=>'Main page & footer','feed'=>'News feed','shop-admin'=>'Products & inventory','shop-categories'=>'Shop categories','shop-payments'=>'Stripe payments','shop-mail-admin'=>'Shop email','shop-cart-admin'=>'Cart payments','shop-coupons'=>'Coupons','shop-promotions'=>'Promotions','shop-orders'=>'My orders','feed-moderation'=>'Community moderation','news-admin'=>'News & posts','dashboard'=>'Overview','live'=>'Live AZHottie','admin-studio'=>'Admin overview','live-director'=>'Live Director','live-productions'=>'Saved live productions','agent-chat'=>'Agent chat','account'=>'My profile','user'=>'My profile','settings'=>'Account settings','calendar'=>'Private calendar',
         'classes'=>'Classes','appointments'=>'Spa & appointments','my-work'=>'My assignments','my-videos'=>'My Videos',
         'my-camera'=>'Phone camera','productions'=>'Productions','director'=>'Production Director','library'=>'Interviews','my-media'=>'My media gallery','my-editor'=>'Video editor',
         'interview'=>'Recording room','editor'=>'Video editor','profiles'=>'Models',
@@ -172,10 +174,10 @@ function az_render_member_layout_close(bool $withAgent = true): void
     <?php endif; ?>
   </div>
 </div>
-<script defer src="assets/member-layout.js?v=1.57.1"></script>
+<script defer src="assets/member-layout.js?v=1.73.0"></script>
 <?php if ($withAgent): ?>
 <link rel="stylesheet" href="assets/agent-chat.css?v=1.29.2">
 <script type="module" src="assets/agent-chat.js?v=1.29.2"></script>
 <?php endif; ?>
-<?php
+<?php az_render_universal_footer();
 }

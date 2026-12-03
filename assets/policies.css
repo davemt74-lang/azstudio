@@ -1,0 +1,15 @@
+.azh-policy-body{margin:0;background:#faf7f9;color:#352b35;font:400 1rem/1.8 Arial,Helvetica,sans-serif}
+.azh-policy-body *{box-sizing:border-box}
+.azh-policy-page{width:min(100% - 44px,880px);margin:0 auto;padding:58px 0 72px;overflow-wrap:anywhere}
+.azh-policy-heading{padding-bottom:28px;border-bottom:1px solid #e4d8e0;margin-bottom:34px}
+.azh-policy-heading>p:first-child{font-size:.8125rem;letter-spacing:.14em;font-weight:700;color:#a92c62}
+.azh-policy-heading h1{font-size:clamp(2rem,5vw,3rem);font-weight:750;line-height:1.18;letter-spacing:-.035em;margin:12px 0 18px;color:#2e202b}
+.azh-policy-heading p{margin:0;color:#75646e;font-size:.875rem}
+.azh-policy-page h2{font-size:1.25rem;line-height:1.4;margin:30px 0 12px;font-weight:700;color:#3d2936}
+.azh-policy-page p{margin:0 0 18px}
+.azh-policy-page ul{padding-left:24px;margin:0 0 22px}
+.azh-policy-page li{margin:8px 0}
+.azh-policy-page a{color:#a4285d;text-underline-offset:3px}
+.azh-policy-page a:focus-visible{outline:3px solid #bb3970;outline-offset:4px}
+.azh-policy-highlight{padding:22px 24px;border-left:4px solid #b8336b;background:#f7eaf1;border-radius:0 10px 10px 0}
+@media(max-width:520px){.azh-policy-page{width:calc(100% - 36px);padding:34px 0 44px}.azh-policy-highlight{padding:18px}}

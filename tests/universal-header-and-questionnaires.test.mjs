@@ -97,7 +97,10 @@ test('PHP validates all presets and renders header for public, model and admin c
          foreach (['Events', 'Classes', 'Appointments'] as $label) {
              if (str_contains($header, '>' . $label . '</a>')) exit(24);
          }
-         if (!str_contains($header, 'href="about.php" aria-current="page">About</a>')) exit(25);
+         foreach (['Watch Episode', 'Live', 'Model Casting', 'Sign In'] as $label) {
+             if (!str_contains($header, '>' . $label . '</a>')) exit(25);
+         }
+         if (str_contains($header, '>More ') || str_contains($header, '>Join AZHottie</a>')) exit(26);
      }
  }
  echo 'OK';`;

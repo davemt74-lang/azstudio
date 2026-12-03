@@ -64,4 +64,4 @@ if ($guest) $user=null; // Guests always need the model's explicit device approv
     <progress id="phone-upload-progress" max="100" value="0" hidden></progress>
     <p class="azh-phone-upload-hint" id="phone-upload-hint">If the connection drops, you can retry this upload. Keep a backup of recordings you need.</p>
   </section>
-</main><script type="module" src="assets/personal-camera.js?v=1.19.1"></script></body></html>
+</main><script type="module" src="assets/personal-camera.js?v=1.19.1"></script><?php az_render_universal_footer(); ?></body></html>

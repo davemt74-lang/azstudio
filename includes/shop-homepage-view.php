@@ -1,10 +1,12 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/shop-wishlist-view.php';
 
 /** The published shop and unsaved admin preview share this exact markup. */
 function az_shop_homepage_render(array $layout, bool $preview=false, bool $isAdmin=false, ?array $categoryPage=null): string
 {
     $layout=az_shop_homepage_normalize($layout);
+    $wishlistViewer=function_exists('az_current_user')&&az_is_installed()?az_current_user():null;
     if ($categoryPage) {
         foreach (['hero', 'categories', 'featured'] as $section) $layout['sections'][$section] = false;
         $layout['sections']['catalog'] = true;
@@ -83,6 +85,10 @@ function az_shop_homepage_render(array $layout, bool $preview=false, bool $isAdm
     ob_start();
     ?>
 <main class="azh-commerce azh-commerce-public azh-shop azh-shop-v157" id="azh-shop" data-server-catalog="<?= $serverCatalog ? 'true' : 'false' ?>" data-font="<?= az_h($layout['fontStyle']) ?>" data-hero-align="<?= az_h($layout['heroAlignment']) ?>" data-mobile-hero-align="<?= az_h($layout['mobileHeroAlignment']) ?>" style="<?= az_h($style) ?>">
+<?php if($showCatalog): ?><div class="azh-shop-header-categories"><div class="azh-shop-filters" aria-label="Product collections"><?php if ($serverCatalog): ?><a class="<?= $store['category'] === 'all' ? 'is-current' : '' ?>" href="shop.php?<?= az_h(http_build_query(['category' => 'all', 'q' => $store['search'], 'sort' => $store['sort'],'sale'=>$store['sale']])) ?>#shop-browse"<?= $store['category'] === 'all' ? ' aria-current="page"' : '' ?>>All products</a><?php else: ?><button type="button" class="is-current" data-shop-filter="all" aria-pressed="true">All products</button><?php endif; ?>
+<?php foreach($categoryLabels as $slug=>$label): ?>
+<?php if ($serverCatalog): ?><a class="<?= $store['category'] === $slug ? 'is-current' : '' ?>" href="<?= az_h(az_shop_category_url($slug, ['q' => $store['search'], 'sort' => $store['sort'],'sale'=>$store['sale']])) ?>"<?= $store['category'] === $slug ? ' aria-current="page"' : '' ?>><?= az_h($label) ?></a><?php else: ?><button type="button" data-shop-filter="<?= az_h($slug) ?>" aria-pressed="false"><?= az_h($label) ?></button><?php endif; ?>
+<?php endforeach; ?></div></div><?php endif; ?>
 <?php if($isAdmin): ?><div class="azh-shop-admin-link"><?php if($preview): ?><strong>Shop homepage preview</strong><span>PRIVATE DRAFT PREVIEW — NOT PUBLISHED</span><?php elseif ($categoryPage): ?><a href="shop-categories.php#category-<?= az_h($categoryPage['slug']) ?>">Edit category header</a><?php else: ?><a href="shop-homepage-editor.php">Edit shop homepage</a><?php endif; ?></div><?php endif; ?>
 <?php if(!$preview&&$layout['storeEnabled']&&az_is_installed())az_sale_banners(); ?><div class="azh-shop-sections">
 <?php if ($categoryPage && $layout['storeEnabled']) az_render_shop_category_header($categoryPage, $layout); ?>
@@ -94,6 +100,7 @@ function az_shop_homepage_render(array $layout, bool $preview=false, bool $isAdm
 <p id="azh-hero-description"><?= az_h($layout['description']) ?></p>
 <?php if($layout['storeEnabled']): ?><a class="azh-shop-primary-cta" id="azh-hero-cta" href="<?= az_h($ctaHref) ?>"><span><?= az_h($layout['ctaText']) ?></span> <span aria-hidden="true">→</span></a><?php endif; ?>
 </div></section><?php endif; ?>
+<?php if (!$categoryPage) az_render_shop_features((int)$order['hero']); ?>
 <?php if(!$layout['storeEnabled']): ?>
 <section class="azh-shop-closed" aria-label="Store temporarily unavailable"><h2>Our shop is taking a short break.</h2><p>Explore AZHottie while our curated collections are being prepared.</p><a href="watch.php">Explore creator videos</a></section>
 <?php else: ?>
@@ -117,7 +124,7 @@ $tag=$showCatalog?'a':'div'; ?>
 <?php foreach($featured as $p): ?><article class="azh-featured-card" data-featured-product-id="<?= az_h($p['id']) ?>">
 <div class="azh-featured-image">
 <?php if($p['images']): ?><img src="<?= az_h($p['images'][0]['src']) ?>" alt="<?= az_h($p['images'][0]['alt']) ?>" loading="lazy" decoding="async"><?php else: ?><span class="azh-featured-image-empty">AZHOTTIE</span><?php endif; ?>
-<span class="azh-featured-badge"><?= !empty($p['demo'])?'SAMPLE · NOT FOR SALE':(!empty($p['featured'])?'Studio pick':'Featured') ?></span></div>
+<?php az_render_shop_badges($p); ?><?php if (!az_shop_badge_items($p)): ?><span class="azh-featured-badge"><?= !empty($p['demo'])?'SAMPLE · NOT FOR SALE':(!empty($p['featured'])?'Studio pick':'Featured') ?></span><?php endif; ?></div>
 <div class="azh-featured-meta"><strong><?= az_h($p['title']) ?></strong><small><?= az_h($p['categoryLabel']) ?></small><?php az_sale_badge($p); ?><b><?=!empty($p['priceFrom'])?'From ':''?>$<?= az_h(number_format($p['priceCents']/100,2)) ?></b>
 <?php if(!empty($p['demo'])||$preview): ?><span class="azh-demo-button" aria-disabled="true"><?= !empty($p['demo'])?'Sample product':'Product preview' ?></span>
 <?php else: ?><a href="shop-product.php?id=<?= az_h($p['id']) ?>">View product <span aria-hidden="true">→</span></a><?php endif; ?></div>
@@ -130,18 +137,15 @@ $tag=$showCatalog?'a':'div'; ?>
 <div class="azh-shop-section-heading"><div><p class="azh-shop-kicker">THE COMPLETE EDIT</p><h2 id="azh-catalog-title"><?= az_h($layout['catalogTitle']) ?></h2></div><span id="azh-shop-count" role="status" aria-live="polite"><?= $serverCatalog ? $store['total'] : count($products) ?> products</span></div>
 <?php if ($serverCatalog): ?><form class="azh-shop-tool-row" method="get" action="<?= $catalogRoute ?>#shop-browse"><input type="hidden" name="category" value="<?= az_h($store['category']) ?>"><input type="hidden" name="sale" value="<?=az_h($store['sale'])?>"><label class="azh-shop-search">Search products<input id="azh-shop-query" name="q" type="search" value="<?= az_h($store['search']) ?>" placeholder="Search products…" maxlength="100"></label><label class="azh-shop-sort">Sort by<select name="sort" id="azh-shop-sort" data-store-sort><?php foreach (['featured' => 'Featured first', 'name' => 'Name A–Z', 'price-low' => 'Price: low to high', 'price-high' => 'Price: high to low'] as $key => $label): ?><option value="<?= $key ?>"<?= $store['sort'] === $key ? ' selected' : '' ?>><?= $label ?></option><?php endforeach; ?></select></label><button class="azh-store-button" type="submit">Search</button></form>
 <?php else: ?><div class="azh-shop-tool-row"><label class="azh-shop-search">Search products<input id="azh-shop-query" type="search" placeholder="Search names, categories, products…" autocomplete="off" maxlength="100"></label><label class="azh-shop-sort">Sort by<select id="azh-shop-sort"><option value="featured">Featured first</option><option value="name">Name A–Z</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option></select></label></div><?php endif; ?>
-<?php else: ?><p class="azh-category-products-meta" id="azh-shop-count" role="status" aria-live="polite"><?= $serverCatalog ? $store['total'] : count($products) ?> products</p><?php endif; ?>
-<?php if($serverCatalog&&$store['promotion']): ?><p class="azh-sale-collection" data-sale-collection>Offer: <?=az_h($store['promotion']['title'])?> · <a href="shop.php#shop-browse">Clear offer filter</a></p><?php endif; ?><div class="azh-shop-filters" aria-label="Product collections"><?php if ($serverCatalog): ?><a class="<?= $store['category'] === 'all' ? 'is-current' : '' ?>" href="shop.php?<?= az_h(http_build_query(['category' => 'all', 'q' => $store['search'], 'sort' => $store['sort'],'sale'=>$store['sale']])) ?>#shop-browse"<?= $store['category'] === 'all' ? ' aria-current="page"' : '' ?>>All products</a><?php else: ?><button type="button" class="is-current" data-shop-filter="all" aria-pressed="true">All products</button><?php endif; ?>
-<?php foreach($categoryLabels as $slug=>$label): ?>
-<?php if ($serverCatalog): ?><a class="<?= $store['category'] === $slug ? 'is-current' : '' ?>" href="<?= az_h(az_shop_category_url($slug, ['q' => $store['search'], 'sort' => $store['sort'],'sale'=>$store['sale']])) ?>"<?= $store['category'] === $slug ? ' aria-current="page"' : '' ?>><?= az_h($label) ?></a><?php else: ?><button type="button" data-shop-filter="<?= az_h($slug) ?>" aria-pressed="false"><?= az_h($label) ?></button><?php endif; ?>
-<?php endforeach; ?></div>
+<?php else: $productCount = $serverCatalog ? $store['total'] : count($products); ?><p class="azh-category-products-meta" id="azh-shop-count" role="status" aria-live="polite"><?= $productCount ?> <?= $productCount === 1 ? 'product' : 'products' ?></p><?php endif; ?>
+<?php if($serverCatalog&&$store['promotion']): ?><p class="azh-sale-collection" data-sale-collection>Offer: <?=az_h($store['promotion']['title'])?> · <a href="shop.php#shop-browse">Clear offer filter</a></p><?php endif; ?>
 <div class="azh-commerce-list azh-commerce-grid azh-shop-grid" id="azh-shop-products" aria-label="Available products"<?php if ($serverCatalog): ?> data-store-append-list<?php endif; ?>>
 <?php foreach($products as $p): ?>
 <article class="azh-commerce-card azh-shop-card" data-shop-product data-store-item="<?= az_h($p['id']) ?>" data-category="<?= az_h($p['category']) ?>" data-price="<?= (int)$p['priceCents'] ?>" data-title="<?= az_h($p['title']) ?>" data-featured="<?= !empty($p['featured'])?'1':'0' ?>" data-search="<?= az_h($p['title'].' '.$p['description'].' '.$p['categoryLabel']) ?>">
 <div class="azh-shop-card-media">
 <?php if($p['images']): ?><?php if(!empty($p['demo'])): ?><img loading="lazy" src="<?= az_h($p['images'][0]['src']) ?>" alt="<?= az_h($p['images'][0]['alt']) ?>"><?php else: ?><a href="shop-product.php?id=<?= az_h($p['id']) ?>"><img loading="lazy" src="<?= az_h($p['images'][0]['src']) ?>" alt="<?= az_h($p['images'][0]['alt']) ?>"></a><?php endif; ?>
 <?php else: ?><div class="azh-shop-card-placeholder" role="img" aria-label="No product photo yet"><span aria-hidden="true">✳</span><small>AZHOTTIE</small></div><?php endif; ?>
-<span class="azh-shop-card-category"><?= az_h($p['categoryLabel']) ?></span><?php if(!empty($p['demo'])): ?><span class="azh-shop-card-featured">SAMPLE · NOT FOR SALE</span><?php elseif(!empty($p['featured'])): ?><span class="azh-shop-card-featured">Studio pick</span><?php endif; ?>
+<span class="azh-shop-card-category"><?= az_h($p['categoryLabel']) ?></span><?php az_render_shop_badges($p); ?><?php if(!empty($p['demo'])): ?><span class="azh-shop-card-featured">SAMPLE · NOT FOR SALE</span><?php elseif(!empty($p['featured']) && !az_shop_badge_items($p)): ?><span class="azh-shop-card-featured">Studio pick</span><?php endif; ?>
 </div><div class="azh-shop-card-body"><span class="azh-shop-card-kicker"><?= !empty($p['demo'])?'PREVIEW CATALOG':(!empty($p['bundleContents'])?'CURATED SET':'CURATED PRODUCT') ?></span>
 <h2><?php if ($serverCatalog): ?><a href="shop-product.php?id=<?= az_h($p['id']) ?>"><?= az_h($p['title']) ?></a><?php else: ?><?= az_h($p['title']) ?><?php endif; ?></h2><p class="azh-shop-card-tagline"><?= az_h($p['tagline']??'') ?></p>
 <p class="azh-shop-card-description"><?= az_h($p['description']) ?></p>
@@ -149,7 +153,7 @@ $tag=$showCatalog?'a':'div'; ?>
 <?php if(!empty($p['bundleContents'])): ?><div class="azh-shop-bundle"><strong>Includes</strong><?php foreach($p['bundleContents'] as $part): ?><a href="<?= az_h($part['url']) ?>"><?= az_h($part['title']) ?></a><?php endforeach; ?><small>Sold as one separately stocked SKU; component inventory is not reserved.</small></div><?php endif; ?>
 <div class="azh-commerce-card-footer azh-shop-card-footer"><?php az_sale_badge($p); ?><strong><?=!empty($p['priceFrom'])?'From ':''?>$<?= az_h(number_format($p['priceCents']/100,2)) ?> USD</strong>
 <?php if(!empty($p['demo'])): ?><button type="button" class="azh-demo-button" disabled>Demo only · Checkout unavailable</button><small>Example product. No order or payment can be placed.</small>
-<?php else: ?><?php if(!$preview): ?><a class="azh-shop-details" href="shop-product.php?id=<?= az_h($p['id']) ?>">View photos &amp; details</a><?php endif; ?>
+<?php else: ?><?php if(!$preview): ?><a class="azh-shop-details" href="shop-product.php?id=<?= az_h($p['id']) ?>">View photos &amp; details</a><?php if($serverCatalog)az_render_wishlist_save_buttons($p,$wishlistViewer); ?><?php endif; ?>
 <?php if(!$p['fulfillment']['inStock']): ?><p>Out of stock · Checkout paused</p><?php elseif($p['fulfillment']['stockMode']==='made_to_order'): ?><p>Made to order · <?= (int)$p['fulfillment']['handlingDays'] ?>-day handling</p><?php elseif($p['fulfillment']['lowStock']): ?><p>Only <?= (int)$p['fulfillment']['available'] ?> left</p><?php endif; ?>
 <?php if ($serverCatalog): az_cart_add_form($p); ?><?php if ($p['fulfillment']['inStock'] && ($p['stripeReady'] || $p['checkoutUrl'])): ?><a class="azh-commerce-cta" href="shop-checkout.php?id=<?= az_h($p['id']) ?>"><?= az_current_user() ? 'Checkout' : 'Sign in to checkout' ?></a><?php elseif ($p['fulfillment']['inStock']): ?><p>Online payments coming soon.</p><?php endif; ?>
 <?php elseif($preview): ?><button type="button" class="azh-demo-button" disabled>Preview mode · Checkout disabled</button>

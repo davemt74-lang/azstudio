@@ -14,6 +14,16 @@ def journey(browser, base, app):
     guest = browser.new_context(viewport={'width': 1440, 'height': 900})
     page = guest.new_page(); errors = []; page.on('pageerror', lambda e: errors.append(str(e)))
     page.goto(base + 'shop.php')
+    navigation = page.locator('.azh-shop-filters')
+    for label in ['Clothing', 'Fitness', 'Swim & Beachwear', 'Accessories', 'Bedroom', 'Gifts']:
+        expect(navigation.get_by_role('link', name=label, exact=True)).to_be_visible()
+    navigation.get_by_role('link', name='Swim & Beachwear', exact=True).click()
+    expect(page).to_have_url(re.compile(re.escape(base) + r'shop-category.php\?category=swim-beachwear(?:&|$)'))
+    expect(page.locator('[data-shop-product]')).to_have_count(0)
+    navigation.get_by_role('link', name='Bedroom', exact=True).click()
+    expect(page).to_have_url(re.compile(re.escape(base) + r'shop-category.php\?category=lifestyle(?:&|$)'))
+    assert set(page.locator('[data-shop-product]').evaluate_all('(nodes)=>nodes.map(n=>n.dataset.category)')) == {'lifestyle'}
+    navigation.get_by_role('link', name='All products', exact=True).click()
     page.locator('[data-category-card="apparel"]').click()
     expect(page).to_have_url(base + 'shop-category.php?category=apparel')
     expect(page.get_by_role('heading', name='Clothing', exact=True)).to_be_visible()
@@ -63,7 +73,7 @@ def journey(browser, base, app):
     assert admin_context.request.post(base + 'shop-categories.php', form={'csrf': csrf, 'action': 'removeHeader', 'slug': 'apparel', 'revision': str(before)}).status == 409
     assert guest.request.get(image).status == 200
     page.goto(base + 'shop-category.php?category=apparel')
-    expect(page.locator('.azh-shop-category-description')).to_contain_text('<script>')
+    expect(page.locator('.azh-shop-category-copy,.azh-shop-category-description')).to_have_count(0)
     assert page.evaluate('window.categoryInjected === undefined')
     expect(page.locator('.azh-shop-category-photo img')).to_have_attribute('alt', 'Studio collection header')
     page.locator('.azh-shop-category-photo img').evaluate('(image)=>image.decode()')
@@ -105,7 +115,7 @@ def journey(browser, base, app):
     assert not (app / 'storage/category-images' / current['storage_name']).exists()
     page.reload(); page.locator('.azh-shop-category-photo img').evaluate('(image)=>image.decode()')
     assert 'shop-category-media.php' not in page.locator('.azh-shop-category-photo img').get_attribute('src')
-    expect(page.locator('.azh-shop-category-description')).to_have_text('Everyday comfort, curated for you.')
+    expect(form.get_by_label('Category description', exact=True)).to_have_value('Everyday comfort, curated for you.')
     new = admin.locator('[data-category-editor=""]')
     new.get_by_label('Category name', exact=True).fill('Wellness')
     new.get_by_label('URL name', exact=True).fill('wellness')
@@ -116,7 +126,7 @@ def journey(browser, base, app):
     page.goto(base + 'shop-category.php?category=wellness')
     expect(page.get_by_role('heading', name='Wellness', exact=True)).to_be_visible()
     expect(page.locator('[data-shop-product]')).to_have_count(0)
-    expect(page.locator('.azh-shop-category-description')).to_have_text('New favorites are coming.')
+    expect(page.locator('.azh-shop-category-copy,.azh-shop-category-description')).to_have_count(0)
     assert not errors, errors
     for context in [guest, admin_context, fan]: context.close()
     print('Category pages: navigation, filtered Load more, real upload/replace/remove, permissions and responsive layouts PASS', base, flush=True)
