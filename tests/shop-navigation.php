@@ -3,7 +3,7 @@ declare(strict_types=1);
 require __DIR__.'/header-cart.php';
 $checks = 0; $_SESSION = ['user_id' => 1, 'password_version' => 1];
 $layout = az_shop_homepage_public();
-hc_ok(az_schema_version($db) === 72, 'Fresh installs include the shopping navigation upgrade.');
+hc_ok(az_schema_version($db) === 73, 'Fresh installs include the shopping navigation upgrade.');
 $links = az_shop_primary_categories($layout);
 hc_ok(array_keys($links) === ['apparel', 'fitness', 'swim-beachwear', 'accessories', 'lifestyle', 'gifts'], 'The requested shopping categories have one deterministic navigation order.');
 hc_ok($links['lifestyle'] === 'Bedroom' && $links['gifts'] === 'Gifts' && $links['swim-beachwear'] === 'Swim & Beachwear', 'Primary category names match the shopping navigation.');

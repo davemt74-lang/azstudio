@@ -310,7 +310,7 @@ $admin=az_has_role($user,'admin');
   </section><?php endif; ?>
   <p class="azh-commerce-disclaimer">External orders remain administrator-attested; Stripe orders require signed payment-provider events. Commissions remain estimated and no automatic payouts occur. The Agent cannot approve, sell, pay or refund without an authorized human action.</p>
 </main>
-<?php az_render_member_layout_close(); ?><script type="module" src="assets/commerce.js?v=1.74.0"></script><?php if($admin): ?><script type="module" src="assets/commerce-local-admin.js?v=1.32.0"></script><script type="module" src="assets/commerce-fulfillment-admin.js?v=1.33.0"></script>
+<?php az_render_member_layout_close(); ?><script type="module" src="assets/commerce.js?v=1.75.0"></script><?php if($admin): ?><script type="module" src="assets/commerce-local-admin.js?v=1.32.0"></script><script type="module" src="assets/commerce-fulfillment-admin.js?v=1.33.0"></script>
 <script type="module" src="assets/commerce-carrier-admin.js?v=1.34.0"></script><?php endif; ?>
 <?php if($admin): ?><script type="module" src="assets/commerce-returns-admin.js?v=1.37.0"></script><?php endif; ?>
 <script type="module" src="assets/commerce-settlements.js?v=1.37.0"></script>

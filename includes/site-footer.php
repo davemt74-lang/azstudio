@@ -100,7 +100,7 @@ function az_render_universal_footer(?array $user = null): void
         foreach ($items as $href => $label) echo '<li><a href="'.az_h(az_url($href)).'">'.az_h($label).'</a></li>';
     };
     ?>
-<link rel="stylesheet" href="<?= az_h(az_url('assets/universal-footer.css?v=1.74.0')) ?>">
+<link rel="stylesheet" href="<?= az_h(az_url('assets/universal-footer.css?v=1.75.0')) ?>">
 <footer id="azh-global-footer" aria-label="AZHottie footer">
   <div class="azh-footer-columns">
     <div class="azh-footer-brand-column">
