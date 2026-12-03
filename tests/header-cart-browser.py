@@ -76,8 +76,7 @@ def journey(browser, base, app, hoodie):
     expect(panel.locator('[data-cart-total]')).to_have_text(f'${expected / 100:,.2f} USD')
     expect(panel.locator('[data-cart-checkout]')).to_have_attribute('href', urlparse(base).path + 'login.php?return=cart.php')
     responsive(page, False)
-    page.keyboard.press('Escape')
-    page.locator('h1').click()
+    page.locator('#azh-global-header').click(position={'x': 2, 'y': 2})
     expect(panel).to_be_hidden()
     open_cart(page); panel.get_by_role('link', name='View cart', exact=True).click()
     expect(page).to_have_url(base + 'cart.php')
@@ -96,7 +95,7 @@ def journey(browser, base, app, hoodie):
     page.keyboard.press('Escape')
     page.locator('#azh-account-menu > summary').click()
     open_cart(page); expect(page.locator('#azh-account-menu')).not_to_have_attribute('open', '')
-    page.locator('h1').click(); expect(panel).to_be_hidden()
+    page.locator('#azh-global-header').click(position={'x': 2, 'y': 2}); expect(panel).to_be_hidden()
     owned = store.sql(app, 'SELECT id FROM shop_carts WHERE user_id=102')[0]['id']
     for identity in [100, 101, 103]:
         other = store.actor(browser, base, identity)
