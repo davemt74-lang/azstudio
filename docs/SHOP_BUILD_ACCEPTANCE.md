@@ -1,4 +1,4 @@
-# Shop build acceptance — v1.66.0
+# Shop build acceptance — v1.67.0
 
 Scores apply to the software criteria and isolated automated checks below.
 All listed criteria must pass; 10/10 does not certify a merchant account or a
@@ -37,3 +37,18 @@ admin Send test/history and responsive Load more. Evidence:
 `tests/shop-notifications-browser.py`, alongside the existing commerce suites.
 Actual SMTP account/inbox delivery and installing the host cron remain deployment
 acceptance; no real customer email is sent by these tests.
+
+## Coupons — 10/10 against software acceptance criteria
+
+1. Admin-only creation/editing with fresh role checks, CSRF, revision conflicts and idempotent saves.
+2. Percentage/fixed integer discounts, minimum spend and inclusive/exclusive time boundaries.
+3. Case-insensitive stable codes and draft/active/paused/archived states with audit revisions.
+4. Atomic global/per-account quotas across open and paid checkouts, separated by Stripe mode.
+5. Guest apply/remove and preserved account sign-in; Buy now server preview.
+6. Stable per-checkout Stripe coupons/payloads and signed discount/line verification.
+7. Net merchandise and affiliate estimates; explicit code/discount and gross-refund receipts.
+8. Verified cancellation, safe pre-session failure recovery and retained uncertain-payment holds.
+9. Discounted return approval snapshots and exact final-unit penny handling.
+10. Native admin/customer browser acceptance, Load more, ownership and widths down to 320 px.
+
+Scope: paid USD Stripe merchandise, one code per checkout; shipping/tax excluded and at least $0.50 in items remains. Fixtures verify software behavior without live card charges; configured Stripe test-mode acceptance remains a deployment check.

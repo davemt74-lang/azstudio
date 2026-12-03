@@ -4,7 +4,7 @@ declare(strict_types=1);
 const AZ_ROOT = __DIR__ . '/..';
 const AZ_STORAGE = AZ_ROOT . '/storage';
 const AZ_CONFIG_FILE = AZ_STORAGE . '/config.php';
-const AZ_VERSION = '1.66.0';
+const AZ_VERSION = '1.67.0';
 
 require_once __DIR__ . '/database.php';
 require_once __DIR__ . '/production.php';
@@ -46,6 +46,7 @@ require_once __DIR__ . '/shop-cart-refunds.php';
 require_once __DIR__ . '/shop-variants.php';
 require_once __DIR__ . '/shop-notifications.php';
 require_once __DIR__ . '/shop-mail.php';
+require_once __DIR__ . '/shop-coupons.php';
 require_once __DIR__ . '/shop-payments.php';
 require_once __DIR__ . '/commerce-stripe.php';
 require_once __DIR__ . '/commerce-analytics.php';

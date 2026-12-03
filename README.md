@@ -1,3 +1,7 @@
+## v1.67.0 — Coupons
+
+Shop admin now manages percentage/fixed-dollar coupon codes, schedules, minimum spend and usage limits. Guests can save a cart code through sign-in; Buy now supports a signed-in preview. Inventory and coupon reservations share a transaction, signed payments verify exact discounts, retries preserve checkout terms, and receipts/refunds use net merchandise. See `docs/RELEASE_1_67_0.txt` for scope and setup.
+
 # AZHottie Studio — v1.66.0
 
 **Customer order notifications.** Verified payments, shipments, delivery, refunds and returns reach the owning account bell and a private Order updates history. New cash requests retain their signed-in buyer. Customers control order emails; administrators configure protected SMTP settings and use Send test, attempt history and safe retry/resend controls. A private worker processes the queue while the browser is closed and holds uncertain sends for review.

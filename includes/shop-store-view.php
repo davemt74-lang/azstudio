@@ -5,7 +5,7 @@ require_once __DIR__ . '/member-layout.php';
 
 function az_shop_page_start(string $title, ?array $user, string $route, bool $workspace = false): void
 {
-    ?><!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title><?= az_h($title) ?> · AZHottie</title><link rel="stylesheet" href="assets/style.css"><link rel="stylesheet" href="assets/universal-header.css?v=1.18.1"><link rel="stylesheet" href="assets/member-layout.css?v=1.57.1"><link rel="stylesheet" href="assets/shop-store.css?v=1.66.0"></head><body class="azh-store-body" data-page="<?= az_h($route) ?>"><?php
+    ?><!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title><?= az_h($title) ?> · AZHottie</title><link rel="stylesheet" href="assets/style.css"><link rel="stylesheet" href="assets/universal-header.css?v=1.18.1"><link rel="stylesheet" href="assets/member-layout.css?v=1.57.1"><link rel="stylesheet" href="assets/shop-store.css?v=1.67.0"></head><body class="azh-store-body" data-page="<?= az_h($route) ?>"><?php
     az_render_universal_header($route, $user);
     if ($workspace) az_render_member_layout_open($route, $user);
     ?><main class="azh-store-workspace" id="main-content"><?php
@@ -16,7 +16,7 @@ function az_shop_page_end(bool $workspace = false): void
 }
 function az_shop_admin_navigation(string $route): void
 {
-    ?><nav class="azh-store-nav" aria-label="Shop administration"><?php foreach (['shop-admin.php' => 'Products', 'shop-categories.php' => 'Categories', 'shop-payments.php' => 'Stripe payments', 'shop-mail-admin.php'=>'Shop email', 'commerce.php?tab=orders' => 'Orders & fulfillment','shop-cart-admin.php'=>'Cart payments', 'shop-homepage-editor.php' => 'Homepage design', 'shop.php' => 'View shop'] as $href => $label): ?><a href="<?= az_h($href) ?>"<?= $route === $href ? ' aria-current="page"' : '' ?>><?= az_h($label) ?></a><?php endforeach; ?></nav><?php
+    ?><nav class="azh-store-nav" aria-label="Shop administration"><?php foreach (['shop-admin.php' => 'Products', 'shop-categories.php' => 'Categories', 'shop-payments.php' => 'Stripe payments', 'shop-mail-admin.php'=>'Shop email', 'shop-coupons.php'=>'Coupons', 'commerce.php?tab=orders' => 'Orders & fulfillment','shop-cart-admin.php'=>'Cart payments', 'shop-homepage-editor.php' => 'Homepage design', 'shop.php' => 'View shop'] as $href => $label): ?><a href="<?= az_h($href) ?>"<?= $route === $href ? ' aria-current="page"' : '' ?>><?= az_h($label) ?></a><?php endforeach; ?></nav><?php
 }
 function az_shop_form_hidden(string $action): void
 {

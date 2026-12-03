@@ -235,7 +235,7 @@ function az_return_public_view(array $r): array
         'providerRefund'=>az_provider_refund_public(az_provider_refund_row($r['id'])),
         'returnLabel'=>az_return_label_snapshot($r['id']),
         'approvedRefundCents'=>isset($r['amount_cents'],$r['order_quantity'])&&$r['order_quantity']>0
-            ?intdiv((int)$r['amount_cents']*(int)$r['quantity'],(int)$r['order_quantity']):null,
+            ?az_shop_return_merchandise_cents($r):null,
         'verifiedPayoutStatus'=>'No refund or payout initiated by submitting a return request'];
 }
 function az_return_admin_list(array $user): array

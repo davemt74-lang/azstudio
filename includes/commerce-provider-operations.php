@@ -91,7 +91,8 @@ function az_provider_features():array{
 function az_provider_stripe_request(string $method,string $path,array $params,array $cfg,?string $idempotency=null):array{
  $checkoutRead=$method==='GET'&&preg_match('#^/checkout/sessions/cs_[A-Za-z0-9_]{8,}(?:/line_items)?$#D',$path);
  $checkoutExpire=$method==='POST'&&preg_match('#^/checkout/sessions/cs_[A-Za-z0-9_]{8,}/expire$#D',$path);
- if(!in_array($method,['GET','POST'],true)||(!$checkoutRead&&!$checkoutExpire&&
+ $couponCreate=$method==='POST'&&$path==='/coupons';
+ if(!in_array($method,['GET','POST'],true)||(!$checkoutRead&&!$checkoutExpire&&!$couponCreate&&
   !preg_match('#^/(?:refunds(?:/re_[A-Za-z0-9_]{6,})?|transfers(?:/tr_[A-Za-z0-9_]{6,})?|accounts/acct_[A-Za-z0-9_]{6,})$#D',$path)))
   throw new InvalidArgumentException('Unsupported Stripe API operation');
  if(PHP_SAPI==='cli'&&isset($GLOBALS['az_provider_stripe_test_transport'])&&is_callable($GLOBALS['az_provider_stripe_test_transport']))

@@ -19,8 +19,10 @@ async function azCheckoutStart(form,extra={}){
   if(button)button.disabled=true;
   const quantityInput = form.elements?.quantity;
   const variantInput = form.elements?.variantId;
+  const couponInput = form.elements?.couponCode;
   if (quantityInput) quantityInput.disabled = true;
   if (variantInput) variantInput.disabled = true;
+  if (couponInput) couponInput.disabled = true;
   if(status)status.textContent='Creating your secure Stripe Checkout…';
   try{
     const quantity=Number(extra.quantity||form.elements?.quantity?.value||form.dataset.quantity||1);
@@ -30,8 +32,10 @@ async function azCheckoutStart(form,extra={}){
     const body={
       productId:form.dataset.productId,channel:form.dataset.channel||'shop',
       videoId:form.dataset.videoId||'',promotionId:form.dataset.promotionId||'',
-      roomId:form.dataset.roomId||'',variantId:form.elements?.variantId?.value||form.dataset.variantId||'',quantity,clientToken:token
+      roomId:form.dataset.roomId||'',variantId:form.elements?.variantId?.value||form.dataset.variantId||'',quantity,clientToken:token,
+      couponCode:couponInput?.value||''
     };
+    if(Number(form.dataset.priceCents)>0)body.expectedUnitCents=Number(form.dataset.priceCents);
     if(form.dataset.shippingMode==='carrier'){
       if(!extra.shippingQuoteId||!extra.shippingRateId)
         throw new Error('Select a current live carrier rate before checkout.');
@@ -59,6 +63,7 @@ async function azCheckoutStart(form,extra={}){
     if(button)button.disabled=false;
     if(quantityInput)quantityInput.disabled=false;
     if(variantInput)variantInput.disabled=false;
+    if(couponInput)couponInput.disabled=false;
     throw error;
   }
 }
