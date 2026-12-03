@@ -1,6 +1,6 @@
 ## v1.70.0 — Category pages and header images
 
-Collection/category links open a dedicated category page with a header and its filtered products. **Shop categories** now includes header-image upload, replacement, removal and description controls. Search, sorting and Load more preserve the selected category. Schema 66 → 67 preserves the existing catalog and orders. See `docs/RELEASE_1_70_0.txt`.
+Collection/category links open a dedicated page with a full-width header image and filtered products. Category pages omit the Explore the Collection heading and search/sort row. **Shop categories** includes header-image upload, replacement, removal and description controls. Category filters and Load more remain. Schema 66 → 67 preserves the existing catalog and orders. See `docs/RELEASE_1_70_0.txt`.
 
 ## v1.69.0 — Header shopping cart
 

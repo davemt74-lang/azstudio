@@ -105,7 +105,7 @@ function az_render_shop_category_header(array $category, array $layout): void
     $image = $category['image_id'] ? 'shop-category-media.php?id='.$category['image_id'] : az_shop_homepage_category_image_src($category['slug'], $layout['categoryCards'][$category['slug']]['image'] ?? 'default');
     ?>
     <section class="azh-shop-section azh-shop-category-hero" data-category-header="<?= az_h($category['slug']) ?>" aria-labelledby="azh-category-title">
-      <div class="azh-shop-category-copy"><nav aria-label="Breadcrumb"><a href="<?= az_h(az_url('shop.php')) ?>">Shop</a><span aria-hidden="true">/</span><span aria-current="page"><?= az_h($category['name']) ?></span></nav><p class="azh-shop-kicker">THE AZHOTTIE COLLECTION</p><h1 id="azh-category-title"><?= az_h($category['name']) ?></h1><?php if ($category['description'] !== ''): ?><p class="azh-shop-category-description"><?= nl2br(az_h($category['description'])) ?></p><?php endif; ?></div>
+      <div class="azh-shop-category-copy"><nav aria-label="Breadcrumb"><a href="<?= az_h(az_url('shop.php')) ?>">Shop</a><span aria-hidden="true">/</span><span aria-current="page"><?= az_h($category['name']) ?></span></nav><h1 id="azh-category-title"><?= az_h($category['name']) ?></h1><?php if ($category['description'] !== ''): ?><p class="azh-shop-category-description"><?= nl2br(az_h($category['description'])) ?></p><?php endif; ?></div>
       <?php if ($image !== ''): ?><div class="azh-shop-category-photo"><img src="<?= az_h(az_url($image)) ?>" alt="<?= az_h($category['image_id'] ? $category['alt_text'] : '') ?>" fetchpriority="high"></div><?php endif; ?>
     </section>
     <?php

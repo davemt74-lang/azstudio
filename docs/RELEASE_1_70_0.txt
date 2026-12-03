@@ -2,8 +2,9 @@ AZHottie Studio 1.70.0 — Category pages and header images
 
 Collection cards, category filters and product category links now navigate to
 shop-category.php?category=... with the selected category name, header image,
-optional description and its real products. Search, price/name sorting and
-Load more remain in that category. Old shop.php?category links still work.
+optional description and its real products. The image spans the full page
+width. Category pages omit the Explore the Collection heading and search/sort
+row. Category filters and Load more remain. Old shop.php?category links work.
 Unknown, hidden and store-disabled categories return an unavailable page.
 
 Admin Studio > Commerce > Shop categories already manages category names,
