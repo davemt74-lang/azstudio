@@ -70,6 +70,7 @@ function az_shop_notify_order(string $id,string $kind,string $key,string $title,
 {
     if(az_schema_version(az_db())<64)return;
     $q=az_db()->prepare('SELECT buyer_id,recorded_by,external_reference FROM commerce_orders WHERE id=?');$q->execute([$id]);$order=$q->fetch();if(!$order||!$order['buyer_id'])return;
+    if(az_gift_order_notice($id,$kind,$key,$title,$detail,(int)$order['recorded_by']))return;
     $q=az_db()->prepare('SELECT checkout_id,title FROM shop_cart_checkout_items WHERE order_id=?');$q->execute([$id]);$item=$q->fetch();
     $href=$item?'shop-cart-order.php?id='.$item['checkout_id']:'shop-orders.php?checkout='.substr($order['external_reference'],7);
     if(!str_starts_with($order['external_reference'],'stripe:'))$href='shop-notifications.php';

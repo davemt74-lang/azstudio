@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, 'codex/**']
 
 concurrency:
   group: azstudio-ci-${{ github.workflow }}-${{ github.ref }}
@@ -90,6 +90,7 @@ jobs:
           php tests/shop-navigation.php
           php tests/shop-badges.php
           php tests/shop-options-wishlists.php
+          php tests/shop-gifts.php
           php tests/site-footer.php
           php tests/shop-variants.php
           php tests/shop-notifications.php
@@ -152,6 +153,8 @@ jobs:
         run: python tests/shop-badges-browser.py
       - name: Product variations and private/model wishlist acceptance
         run: python tests/shop-options-wishlists-browser.py
+      - name: Private model wishlist gift acceptance
+        run: python tests/shop-gifts-browser.py
       - run: |
           python tests/commerce_browser.py
           python tests/commerce_local_browser.py

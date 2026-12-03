@@ -32,10 +32,10 @@ function az_render_universal_header(string $current, ?array $user = null, bool $
         require_once __DIR__ . '/member-layout.php';
     }
     ?>
-<link rel="stylesheet" href="<?= az_h(az_url('assets/header-cart.css?v=1.73.0')) ?>">
-<link rel="stylesheet" href="<?= az_h(az_url('assets/shop-navigation.css?v=1.73.0')) ?>">
-<link rel="stylesheet" href="<?= az_h(az_url('assets/header-features.css?v=1.73.0')) ?>">
-<link rel="stylesheet" href="<?= az_h(az_url('assets/navigation-drawer.css?v=1.73.0')) ?>">
+<link rel="stylesheet" href="<?= az_h(az_url('assets/header-cart.css?v=1.74.0')) ?>">
+<link rel="stylesheet" href="<?= az_h(az_url('assets/shop-navigation.css?v=1.74.0')) ?>">
+<link rel="stylesheet" href="<?= az_h(az_url('assets/header-features.css?v=1.74.0')) ?>">
+<link rel="stylesheet" href="<?= az_h(az_url('assets/navigation-drawer.css?v=1.74.0')) ?>">
 <header id="azh-global-header" class="azh-global-header" data-authenticated="<?= $signedIn ? 'true' : 'false' ?>" data-shopping-navigation="<?= $shopNavigation ? 'true' : 'false' ?>">
   <div class="azh-global-header__inner">
     <?php if ($signedIn && !$shopNavigation): ?>
@@ -82,6 +82,7 @@ function az_render_universal_header(string $current, ?array $user = null, bool $
           <a href="<?= az_h(az_url('account-settings.php')) ?>">Account settings</a>
           <a href="<?= az_h(az_url('shop-notifications.php')) ?>">Order updates</a>
           <a href="<?= az_h(az_url('wishlist.php')) ?>">My wishlist</a>
+          <a href="<?=az_h(az_url('gift-orders.php'))?>">My gifts</a>
           <?php if (az_has_role($user,'model')): ?><a href="<?=az_h(az_url('wishlist.php?list=model'))?>">My model wishlist</a><?php endif; ?>
           <?php if ($admin || $liveEditor): ?><a href="<?= az_h(az_url('admin-studio.php')) ?>">Admin Studio</a><?php endif; ?>
           <?php if ($team): ?><a href="<?= az_h(az_url('my-media.php')) ?>">My media gallery</a><?php endif; ?>
@@ -112,15 +113,15 @@ function az_render_universal_header(string $current, ?array $user = null, bool $
   <div id="azh-aw-content" class="azh-aw-content" role="tabpanel" aria-labelledby="azh-aw-tab-notifications" tabindex="0"><p class="azh-aw-loading">Loading verified activity…</p></div>
   <div class="azh-aw-footer"><a href="agent-chat.php">Ask AZHottie Agent <span aria-hidden="true">↗</span></a><small>Assignments and approvals change only when you confirm an action.</small></div>
 </aside>
-<script type="module" src="assets/agent-workspace.js?v=1.73.0"></script>
+<script type="module" src="assets/agent-workspace.js?v=1.74.0"></script>
 <?php endif; ?>
 <?php if ($signedIn && !$hasWorkspace && !$shopNavigation): ?>
   <link rel="stylesheet" href="assets/member-layout.css?v=1.57.1">
   <aside class="azh-floating-sidebar" id="azh-side-navigation" aria-label="Workspace sidebar" hidden><?php az_render_member_nav_links($current, $user); ?></aside>
 <?php endif; ?>
-<script defer src="<?= az_h(az_url('assets/navigation-drawer.js?v=1.73.0')) ?>"></script>
-<script defer src="assets/universal-header.js?v=1.73.0"></script>
-<script defer src="<?= az_h(az_url('assets/header-cart.js?v=1.73.0')) ?>"></script>
+<script defer src="<?= az_h(az_url('assets/navigation-drawer.js?v=1.74.0')) ?>"></script>
+<script defer src="assets/universal-header.js?v=1.74.0"></script>
+<script defer src="<?= az_h(az_url('assets/header-cart.js?v=1.74.0')) ?>"></script>
 
 <?php
 }

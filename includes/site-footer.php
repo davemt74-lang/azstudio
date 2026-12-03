@@ -91,7 +91,7 @@ function az_render_universal_footer(?array $user = null): void
     $categories = $installed ? az_shop_primary_categories(az_shop_homepage_public()) : [];
     $accounts = $user ? ['account-settings.php' => 'Account settings', 'user.php' => 'My profile', 'shop-orders.php' => 'My orders', 'shop-notifications.php' => 'Order updates', 'cart.php' => 'View cart']
         : ['login.php' => 'Sign in', 'signup.php' => 'Create an account', 'shop-orders.php' => 'My orders', 'cart.php' => 'View cart'];
-    $accounts += ['wishlist.php' => 'My wishlist'];
+    $accounts += ['wishlist.php' => 'My wishlist', 'gift-orders.php' => 'My gifts'];
     if (!$installed) $accounts = ['install.php' => 'Set up AZHottie'];
     $features = ['watch.php' => 'Interviews & videos', 'apply.php' => 'Model casting', 'live-shows.php' => 'Live shows', 'about.php' => 'About AZHottie'];
     if (!$installed) $features = ['about.php' => 'About AZHottie'];
@@ -100,7 +100,7 @@ function az_render_universal_footer(?array $user = null): void
         foreach ($items as $href => $label) echo '<li><a href="'.az_h(az_url($href)).'">'.az_h($label).'</a></li>';
     };
     ?>
-<link rel="stylesheet" href="<?= az_h(az_url('assets/universal-footer.css?v=1.73.0')) ?>">
+<link rel="stylesheet" href="<?= az_h(az_url('assets/universal-footer.css?v=1.74.0')) ?>">
 <footer id="azh-global-footer" aria-label="AZHottie footer">
   <div class="azh-footer-columns">
     <div class="azh-footer-brand-column">

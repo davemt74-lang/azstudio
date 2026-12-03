@@ -12,7 +12,7 @@ $target=az_social_target($handle,$id);
 $profile=$target?az_social_row((int)$target['id']):null;
 if (!$target || !$profile || !az_social_visible($profile,$viewer,$target)) {
     http_response_code(404);
-    ?><!doctype html><html lang="en"><head><meta charset="utf-8"><base href="<?= az_h(az_url('')) ?>"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Profile unavailable · AZHottie</title><link rel="stylesheet" href="assets/style.css"><link rel="stylesheet" href="assets/social.css?v=1.73.0"></head><body><main class="social-missing"><h1>Profile unavailable</h1><p>This member hasn't shared a profile with you.</p><a href="<?= $viewer?'dashboard.php':'index.php' ?>">Back to AZHottie</a></main><?php az_render_universal_footer(); ?></body></html><?php exit;
+    ?><!doctype html><html lang="en"><head><meta charset="utf-8"><base href="<?= az_h(az_url('')) ?>"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Profile unavailable · AZHottie</title><link rel="stylesheet" href="assets/style.css"><link rel="stylesheet" href="assets/social.css?v=1.74.0"></head><body><main class="social-missing"><h1>Profile unavailable</h1><p>This member hasn't shared a profile with you.</p><a href="<?= $viewer?'dashboard.php':'index.php' ?>">Back to AZHottie</a></main><?php az_render_universal_footer(); ?></body></html><?php exit;
 }
 az_member_profile_record_view($target,$profile,$viewer);
 $owner=$viewer && (int)$viewer['id']===(int)$target['id'];
@@ -33,7 +33,7 @@ $share=empty($profile['handle'])?'user.php?id='.(int)$target['id']:'user/'.rawur
 header('Cache-Control: private, no-store');
 header('X-Content-Type-Options: nosniff');
 if ($profile['visibility']!=='public') header('X-Robots-Tag: noindex, nofollow');
-?><!doctype html><html lang="en"><head><meta charset="utf-8"><base href="<?= az_h(az_url('')) ?>"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#ffffff"><title><?= az_h($display) ?> · AZHottie</title><link rel="icon" href="assets/favicon.svg"><link rel="stylesheet" href="assets/style.css"><link rel="stylesheet" href="assets/universal-header.css?v=1.18.1"><link rel="stylesheet" href="assets/social.css?v=1.73.0"><link rel="stylesheet" href="assets/shop-store.css?v=1.73.0"><link rel="stylesheet" href="assets/shop-wishlists.css?v=1.73.0"><link rel="stylesheet" href="assets/shop-badges.css?v=1.73.0"></head><body class="azh-social-profile-body" data-page="user">
+?><!doctype html><html lang="en"><head><meta charset="utf-8"><base href="<?= az_h(az_url('')) ?>"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#ffffff"><title><?= az_h($display) ?> · AZHottie</title><link rel="icon" href="assets/favicon.svg"><link rel="stylesheet" href="assets/style.css"><link rel="stylesheet" href="assets/universal-header.css?v=1.18.1"><link rel="stylesheet" href="assets/social.css?v=1.74.0"><link rel="stylesheet" href="assets/shop-store.css?v=1.74.0"><link rel="stylesheet" href="assets/shop-wishlists.css?v=1.74.0"><link rel="stylesheet" href="assets/shop-badges.css?v=1.74.0"></head><body class="azh-social-profile-body" data-page="user">
 <?php az_render_universal_header('user',$viewer); ?>
 <main class="social-profile-page" id="social-profile" <?= $owner?'data-owner="true" data-csrf="'.az_h(az_csrf_token()).'"':'' ?>>
   <section class="social-profile-card" aria-label="AZHottie member profile">
@@ -57,4 +57,4 @@ if ($profile['visibility']!=='public') header('X-Robots-Tag: noindex, nofollow')
   <?php if($owner):?><section class="social-about-card social-private-note"><p class="social-eyebrow">PROFILE VISIBILITY</p><h2><?= az_h(ucfirst((string)$profile['visibility'])) ?></h2><p>Choose who sees your profile in Account Settings. Personal footage, appointments, private shoots and casting records are never displayed here.</p><a href="account-settings.php#social-profile-settings">Manage visibility</a></section><?php endif; ?>
   </aside></div>
 </main>
-<script type="module" src="assets/social-profile.js?v=1.73.0"></script><?php az_render_universal_footer(); ?></body></html>
+<script type="module" src="assets/social-profile.js?v=1.74.0"></script><?php az_render_universal_footer(); ?></body></html>

@@ -55,7 +55,7 @@ function az_agent_workspace_assert(array $user): void
 /** No external URLs or user-controlled raw HTML may be persisted as navigation targets. */
 function az_agent_workspace_href(string $href): string
 {
-    if (!preg_match('~\A(?:shop-orders|shop-cart-order|shop-notifications|feed-post|feed-moderation|commerce|publishing|creator-club|creator-clubs|creator-club-workspace|creator-club-admin|my-videos|my-work|user-submissions|productions|admin-studio|agent-chat|casting|account|live-director|calendar|appointments|my-editor)\.php(?:\?[A-Za-z0-9_=%&.-]{1,120})?\z~D',$href))
+    if (!preg_match('~\A(?:gift-order|shop-orders|shop-cart-order|shop-notifications|feed-post|feed-moderation|commerce|publishing|creator-club|creator-clubs|creator-club-workspace|creator-club-admin|my-videos|my-work|user-submissions|productions|admin-studio|agent-chat|casting|account|live-director|calendar|appointments|my-editor)\.php(?:\?[A-Za-z0-9_=%&.-]{1,120})?\z~D',$href))
         throw new InvalidArgumentException('Agent activity contains an invalid destination.');
     return $href;
 }

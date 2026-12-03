@@ -4,3 +4,5 @@
 @media(max-width:560px){.azh-wishlist-grid{grid-template-columns:minmax(0,1fr)}}
 
 #model-wishlist{margin-top:32px;scroll-margin-top:100px}
+
+.azh-wishlist-card .azh-gift-progress{font-size:13px;line-height:1.6;color:#705666}

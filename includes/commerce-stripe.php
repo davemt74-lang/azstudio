@@ -215,13 +215,14 @@ function az_stripe_session_payload(array $attempt,array $product,array $config):
     $data['expires_at']=time()+1800; // 30 minutes; outstanding stock holds need a signed expiry event.
     $autoTax=$config['automaticTax']??false;
     if($autoTax)$data['automatic_tax']=['enabled'=>'true'];
-    return $data;
+    return az_gift_payload($data,$attempt,$config);
 }
 /** Browser POST is CSRF-checked by the endpoint. Never accept caller-supplied prices. */
 function az_stripe_checkout_start(array $body): array
 {
     $buyer = az_shop_buyer();
     $c=az_stripe_assert_ready();
+    $body=az_gift_checkout_body($buyer,$body,$c);
     az_account_throttle('stripe-checkout',18,900);
     $id=az_text($body['productId']??'',32,'Product');
     $product=az_commerce_row($id);
@@ -250,6 +251,7 @@ function az_stripe_checkout_start(array $body): array
             $q=$db->prepare('SELECT * FROM commerce_checkout_attempts WHERE attempt_key=?');
             $q->execute([$attemptKey]);$old=$q->fetch();
             if($old){
+                az_gift_assert_replay($old,$body);
                 if((az_coupon_use('single',$old['id'])['code']??'')!==$couponCode)throw new AzHttpError(409,'This checkout token belongs to a different coupon.','token_reused');
                 if((az_variant_attempt($old['id'])['variant_id']??'')!==$variantId)throw new AzHttpError(409,'This checkout token was used for another product option.','attempt_mismatch');
                 if((int)$old['buyer_id']!==(int)$buyer['id']||$old['product_id']!==$id||(int)$old['quantity']!==$qty
@@ -289,6 +291,7 @@ function az_stripe_checkout_start(array $body): array
                 }else az_inventory_reserve($db,$id,$qty,hash('sha256','stripe|'.$attemptId),'stripe',null,$attemptId);
                 $q=$db->prepare('SELECT * FROM commerce_checkout_attempts WHERE id=?');$q->execute([$attemptId]);
                 $attempt=$q->fetch();
+                az_gift_bind($attempt,$body,$buyer,$c,$product);
                 if(az_schema_version($db)>=65){
                     $payload=az_stripe_session_payload($attempt,$product,$c);
                     $payload=az_coupon_payload($payload,az_coupon_reserve('single',$attemptId,$couponCode,(int)$attempt['amount_cents'],(int)$buyer['id'],$mode,(int)$payload['expires_at']));
@@ -458,6 +461,7 @@ function az_stripe_apply_payment(PDO $db,array $session): void
     az_fulfillment_create_shipment($db,$orderId,$attempt,$session,(string)$product['title']);
     az_customer_ship_inspect_address($db,$orderId,$attempt,$session,(string)$product['title'],(int)$product['owner_id']);
     $db->prepare("UPDATE commerce_checkout_attempts SET state='paid',updated_at=? WHERE id=?")->execute([az_now(),$attempt['id']]);
+    az_gift_paid($attempt['id'],$orderId);
     az_coupon_resolve('single',$attempt['id'],'redeemed');
     az_commerce_queue_admins('stripe-paid:'.$attempt['id'],(int)$product['owner_id'],'stripe_paid',
         'Verified Stripe sale',$product['title'].' · A signed provider event confirmed a paid checkout. Review fulfillment. ',true);
