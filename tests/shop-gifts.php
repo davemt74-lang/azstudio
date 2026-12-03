@@ -18,7 +18,7 @@ gift_ok(az_schema_version($db)===72,'Fresh installs include additive gift storag
 gift_error(fn()=>az_gift_settings_save($buyer,$settings),403);az_gift_settings_save($model,$settings);az_gift_settings_save($model,$settings);
 gift_ok(az_gift_settings(2)['revision']===1,'Retried private settings save is idempotent.');gift_error(fn()=>az_gift_settings_save($model,array_replace($settings,['requestToken'=>az_id()])),409);
 $stored=az_gift_settings(2)['address_ciphertext'];gift_ok(!str_contains($stored,'PRIVATE')&&az_local_decrypt($stored)['street']===$settings['street'],'Destination is authenticated ciphertext in the database.');
-$body=['giftWishId'=>$wish,'giftRevision'=>1,'giftAddressRevision'=>1,'clientToken'=>az_id(),'quantity'=>2,'giftFrom'=>'Admirer','giftMessage'=>'<b>A private thank you</b>'];
+$body=['giftWishId'=>$wish,'giftRevision'=>'1','giftAddressRevision'=>'1','clientToken'=>az_id(),'quantity'=>'2','giftFrom'=>'Admirer','giftMessage'=>'<b>A private thank you</b>'];
 $_SESSION=[];gift_error(fn()=>az_stripe_checkout_start($body),401);$_SESSION=['user_id'=>3,'password_version'=>1];
 $payload=null;$calls=0;$GLOBALS['az_stripe_test_transport']=function(array $p,string $id)use(&$payload,&$calls):array{$payload=$p;++$calls;return['id'=>'cs_test_'.$id,'url'=>'https://checkout.stripe.com/c/pay/'.$id];};
 putenv('AZH_STRIPE_AUTOMATIC_TAX=1');gift_error(fn()=>az_stripe_checkout_start($body),409);gift_ok((int)$db->query('SELECT COUNT(*) FROM commerce_checkout_attempts')->fetchColumn()===0,'Unsupported private tax flow creates no checkout or stock hold.');putenv('AZH_STRIPE_AUTOMATIC_TAX');

@@ -23,7 +23,12 @@ def journey(browser,base,app,product):
         expect(page.locator('[name=street],[name=zip],[name=phone]')).to_have_count(0)
     page.get_by_label('Gift name (optional)',exact=True).fill('A fan');page.get_by_label('Gift message (optional)',exact=True).fill('<b>Enjoy your gift</b>')
     page.route('https://checkout.stripe.com/**',lambda route:route.fulfill(status=200,content_type='text/html',body='<h1>Simulated Stripe checkout</h1>'))
-    page.get_by_role('button',name='Continue to Stripe',exact=True).click();expect(page.get_by_role('heading',name='Simulated Stripe checkout',exact=True)).to_be_visible()
+    page.get_by_role('button',name='Continue to Stripe',exact=True).click()
+    try:expect(page.get_by_role('heading',name='Simulated Stripe checkout',exact=True)).to_be_visible()
+    except AssertionError:
+        print('Gift handoff diagnostic:',page.url,page.locator('.azh-store-error').all_text_contents(),flush=True)
+        print('Form validation:',page.locator('form').evaluate_all('forms=>forms.map(f=>({valid:f.checkValidity(),invalid:[...f.querySelectorAll(":invalid")].map(e=>e.name)}))'),flush=True)
+        raise
     attempt=store.sql(app,"SELECT a.* FROM commerce_checkout_attempts a JOIN shop_model_gifts g ON g.attempt_id=a.id ORDER BY a.created_at DESC LIMIT 1")[0]
     assert store.sql(app,'SELECT COUNT(*) AS n FROM shop_order_notifications')[0]['n']==0
     payload=json.loads(store.sql(app,'SELECT payload_json FROM shop_single_checkout_payloads WHERE attempt_id=?',(attempt['id'],))[0]['payload_json'])
