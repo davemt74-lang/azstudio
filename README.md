@@ -18,7 +18,7 @@ Gift payments use the existing account-owned Stripe checkout, exact SKU stock ho
 
 Pending checkouts reserve wish quantity until verified failure/expiry or provider-confirmed cancellation. Cancel pending gifts before changing the recipient address. Paid orders keep their original destination snapshot. Confirm real Stripe test-mode checkout and webhook delivery in your installation before enabling live gift payments.
 
-Validation: 45 gift integrity/privacy checks, 57 PHP suites, 484 JavaScript checks, and browser acceptance on disposable root/subfolder installations. Payment providers are simulated in automated acceptance; no real charge or email is sent by the tests.
+Validation: 49 gift integrity/privacy checks, 57 PHP suites, 484 JavaScript checks, and browser acceptance on disposable root/subfolder installations. Payment providers are simulated in automated acceptance; no real charge or email is sent by the tests.
 
 ## v1.73.0 — Product variations and wishlists
 

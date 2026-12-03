@@ -62,7 +62,7 @@ function az_gift_settings_save(array $user,array $body): array
     return az_gift_write($user,'settings',$body,function()use($user,$body):array{
         $old=az_gift_settings((int)$user['id']);$revision=az_integer($body['revision']??0,0,PHP_INT_MAX,'Settings revision');
         if((int)$old['revision']!==$revision)throw new AzHttpError(409,'Delivery settings changed. Reload before saving.','revision_conflict');
-        $enabled=az_bool($body['enabled']??false,'Accept gifts');$clear=az_bool($body['clearAddress']??false,'Remove address');
+        $enabled=az_bool($body['enabled']??false,'Accept gifts');$clear=az_bool($body['clearAddress']??false,'Remove address');if($clear)$enabled=false;
         $address=$clear?null:az_customer_ship_address($body);
         $previous=$old['address_ciphertext']?az_local_decrypt($old['address_ciphertext']):null;
         if($previous!==$address){
@@ -79,9 +79,9 @@ function az_gift_settings_save(array $user,array $body): array
 function az_gift_progress(string $wish,string $mode='live'): array
 {
     $q=az_db()->prepare("SELECT a.state AS attempt_state,a.quantity,o.state AS order_state,g.received_quantity FROM shop_model_gifts g JOIN commerce_checkout_attempts a ON a.id=g.attempt_id LEFT JOIN commerce_orders o ON o.id=g.order_id WHERE g.wish_id=? AND a.mode=?");$q->execute([$wish,$mode]);
-    $held=0;$purchased=0;$received=0;
-    foreach($q->fetchAll()as$r){if(in_array($r['attempt_state'],['creating','open'],true))$held+=(int)$r['quantity'];if(in_array($r['order_state'],['paid','partially_refunded'],true)){$purchased+=(int)$r['quantity'];$received+=(int)$r['received_quantity'];}}
-    return ['held'=>$held,'purchased'=>$purchased,'received'=>$received];
+    $held=0;$purchased=0;$received=0;$disputed=0;
+    foreach($q->fetchAll()as$r){if(in_array($r['attempt_state'],['creating','open'],true))$held+=(int)$r['quantity'];if($r['order_state']==='disputed')$disputed+=(int)$r['quantity'];if(in_array($r['order_state'],['paid','partially_refunded'],true)){$purchased+=(int)$r['quantity'];$received+=(int)$r['received_quantity'];}}
+    return ['held'=>$held,'purchased'=>$purchased,'received'=>$received,'committed'=>$held+$purchased+$disputed];
 }
 function az_gift_wish(string $id,?array $viewer): array
 {
@@ -128,7 +128,7 @@ function az_gift_bind(array $attempt,array $body,array $buyer,array $cfg,array $
     if(!az_gift_ready($context,$cfg))throw new AzHttpError(409,'Gifting is temporarily unavailable for this wish.','gift_unavailable');
     if((int)($body['giftRevision']??0)!==(int)$w['revision'] || (int)($body['giftAddressRevision']??0)!==(int)$setting['revision'])throw new AzHttpError(409,'Gift preferences changed. Reload before paying.','gift_changed');
     $progress=az_gift_progress($w['id'],$cfg['mode']);
-    if($progress['held']+$progress['purchased']+(int)$attempt['quantity']>(int)$w['requested_quantity'])throw new AzHttpError(409,'This wish already has enough gifts or pending purchases.','gift_filled');
+    if($progress['committed']+(int)$attempt['quantity']>(int)$w['requested_quantity'])throw new AzHttpError(409,'This wish already has enough gifts or pending purchases.','gift_filled');
     $selection=az_customer_ship_selection($attempt['id']);
     if($selection&&!hash_equals($selection['address_hash'],az_customer_ship_address_hash(az_local_decrypt($setting['address_ciphertext']))))throw new AzHttpError(409,'Get a fresh gift delivery rate.','gift_quote_mismatch');
     $resume=array_intersect_key($body,array_flip(['productId','variantId','quantity','clientToken','couponCode','expectedUnitCents','shippingQuoteId','shippingRateId','giftWishId','giftRevision','giftAddressRevision','giftMessage','giftFrom','channel']));
@@ -198,5 +198,5 @@ function az_gift_assert_wish_edit(array $item,string $action,string $variantId,i
         if($action==='remove'||$item['variant_key']!==$variantId)throw new AzHttpError(409,'Cancel pending gifts before removing this wish or changing its option.','pending_gifts');
     }
     if($action!=='remove'&&$item['variant_key']!==$variantId&&in_array('paid',$states,true))throw new AzHttpError(409,'Keep purchased gift preferences unchanged. Add a separate wish for another size or color.','gift_purchased');
-    foreach(['live','test']as$mode){$p=az_gift_progress($item['id'],$mode);if($action!=='remove'&&$requested<$p['held']+$p['purchased'])throw new AzHttpError(409,'Requested quantity cannot be below committed gifts.','gift_quantity');}
+    foreach(['live','test']as$mode){$p=az_gift_progress($item['id'],$mode);if($action!=='remove'&&$requested<$p['committed'])throw new AzHttpError(409,'Requested quantity cannot be below committed gifts.','gift_quantity');}
 }
