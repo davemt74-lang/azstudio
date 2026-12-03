@@ -7,7 +7,7 @@ try{
  $gift=az_gift_order($user,$id);
  if(($_SERVER['REQUEST_METHOD']??'GET')==='POST'){
   az_require_csrf();$action=az_text($_POST['action']??'',20,'Gift action');
-  if($action==='received')az_gift_received($user,$_POST+['id'=>$id]);
+  if($action==='received')az_gift_received($user,array_replace($_POST,['id'=>$id]));
   elseif($action==='cancel')az_shop_single_cancel($id);
   elseif($action==='resume'&&!$gift['recipient']){$row=az_gift_row($id);$r=az_stripe_checkout_start(json_decode($row['resume_json'],true,16,JSON_THROW_ON_ERROR));header('Location: '.$r['checkoutUrl'],true,303);exit;}
   else throw new AzHttpError(400,'Gift action unavailable.','invalid_action');
