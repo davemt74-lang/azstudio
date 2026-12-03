@@ -503,11 +503,13 @@ function az_commerce_live_feature(): ?array
         try{az_stripe_promotion_row($promotion,$r['id']);}
         catch(AzHttpError){$promotion=null;}
     }
-    return az_variant_public_product(['roomId'=>$room['id'],'id'=>$r['id'],'title'=>$r['title'],'description'=>$r['description'],
+    $feature = az_variant_public_product(['roomId'=>$room['id'],'id'=>$r['id'],'title'=>$r['title'],'description'=>$r['description'],
         'priceCents'=>(int)$r['price_cents'],'currency'=>$r['currency'],'checkoutMode'=>$r['checkout_mode'],
         'stripeReady'=>az_stripe_product_ready($r),'localEnabled'=>az_local_options($r['id'])['available'],
         'fulfillment'=>az_fulfillment_public($r),
         'promotionId'=>$promotion,'checkoutUrl'=>$r['checkout_mode']==='external'?$r['checkout_url']:'']);
+    if (function_exists('az_creative_product_cards')) $feature['card'] = az_creative_product_cards([$r['id']])[$r['id']] ?? null;
+    return $feature;
 }
 function az_commerce_video_products(string $videoId): array
 {

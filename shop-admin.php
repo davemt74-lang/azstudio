@@ -32,6 +32,9 @@ try {
     $listing = az_shop_store_page(az_shop_homepage_public(), $_GET, true);
 } catch (AzHttpError $exception) { $error = $exception->getMessage(); $listing = ['products' => [], 'total' => 0, 'hasMore' => false, 'page' => 1, 'category' => 'all', 'search' => '', 'sort' => 'featured', 'state' => 'all']; http_response_code($exception->status); }
 $catalog = $edit ? az_shop_catalog_row($edit['id']) : az_shop_catalog_default();
+$cardId = $edit ? az_creative_product_card_id($edit['id']) : '';
+if ($error && is_string($_POST['creativeCardId'] ?? null)) $cardId = $_POST['creativeCardId'];
+$availableCards = az_creative_public_cards()['cards'];
 $stock = $edit ? az_fulfillment_admin($user, $edit['id']) : ['stockMode' => 'tracked', 'onHand' => 0, 'revision' => 0, 'handlingDays' => 3, 'lowStockThreshold' => 3];
 $values = ['id' => $edit['id'] ?? '', 'revision' => $edit['revision'] ?? 0, 'title' => $edit['title'] ?? '', 'description' => $edit['description'] ?? '',
     'priceDollars' => number_format((int)($edit['price_cents'] ?? 0) / 100, 2, '.', ''), 'checkoutMode' => $edit['checkout_mode'] ?? 'stripe', 'checkoutUrl' => $edit['checkout_url'] ?? '',
@@ -56,6 +59,12 @@ az_shop_page_start('Products', $user, 'shop-admin', true);
 <?php az_shop_form_hidden('product'); foreach (['id','revision','catalogRevision','stockRevision'] as $key): ?><input type="hidden" name="<?= $key ?>" value="<?= az_h((string)$values[$key]) ?>"><?php endforeach; ?>
 <label>Product name<input name="title" maxlength="160" value="<?= az_h((string)$values['title']) ?>" required></label>
 <label>Price (USD)<input name="priceDollars" inputmode="decimal" value="<?= az_h((string)$values['priceDollars']) ?>" required></label>
+<label class="azh-store-wide">Published card
+    <input name="creativeCardId" value="<?= az_h($cardId) ?>" maxlength="900" list="shop-published-cards" autocomplete="off" placeholder="Select a recent card or paste its share link">
+    <datalist id="shop-published-cards"><?php foreach ($availableCards as $card): ?>
+        <option value="<?= az_h($card['id']) ?>"><?= az_h($card['name']) ?></option>
+    <?php endforeach; ?></datalist>
+</label>
 <label>Category<select aria-label="Category" name="category"><?php foreach (az_shop_categories() as $slug => $name): ?><option value="<?= az_h($slug) ?>"<?= $values['category'] === $slug ? ' selected' : '' ?>><?= az_h($name) ?></option><?php endforeach; ?></select></label>
 <label>Visibility<select aria-label="Visibility" name="state"><?php foreach (['draft' => 'Draft', 'active' => 'Published', 'archived' => 'Archived'] as $value => $label): ?><option value="<?= $value ?>"<?= $values['state'] === $value ? ' selected' : '' ?>><?= $label ?></option><?php endforeach; ?></select></label>
 <label class="azh-store-wide">Short description<input name="tagline" maxlength="180" value="<?= az_h((string)$values['tagline']) ?>"></label>

@@ -38,6 +38,7 @@ if (!empty($p['hasVariants']) && is_string($requestedVariant) && az_valid_id($re
   <div class="azh-shop-detail-copy">
     <p class="azh-shop-card-kicker"><a href="shop.php?category=<?=az_h($p['category'])?>#shop-browse"><?= az_h($p['categoryLabel']) ?></a> / AZHOTTIE</p>
     <h1><?= az_h($p['title']) ?></h1>
+    <?php if (!empty($p['creativeCard'])): ?><p><a class="azh-store-button" href="<?= az_h(az_url($p['creativeCard']['url'])) ?>">Preview card in flat or 3D view</a></p><?php endif; ?>
     <?php if($p['tagline']): ?><p class="azh-shop-detail-tagline"><?= az_h($p['tagline']) ?></p><?php endif; ?>
     <p class="azh-shop-detail-description"><?= nl2br(az_h($p['description'])) ?></p>
     <?php if($p['recommendation']): ?><p class="azh-shop-creator">Featured by <?= az_h($p['recommendation']['credit']) ?> · <a href="<?= az_h($p['recommendation']['url']) ?>">Watch the creator video ↗</a></p><?php endif; ?>

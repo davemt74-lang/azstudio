@@ -1,3 +1,9 @@
+## v1.71.0 — Photo Editor, Card Builder and card publishing
+
+Creators can save editable layered photos and reusable card drafts in their AZHottie account. Card Builder can pick from Saved Photos, arrange collages and centerfolds, and export print PDFs. Published card links open flat and 3D views with optional password-protected video playback.
+
+Shop admins can attach a public card to an existing product for Shop and live previews. Published public cards appear on model profiles. A card attached to an editable Creator Club post follows that post’s review, schedule, and follower or tier access rules.
+
 ## v1.70.0 — Size and color selections and wishlists
 
 Product options can carry swatches, photos and a size guide. Shoppers see the selected SKU’s price and stock before checkout. Signed-in shoppers can save products, preferred options and private notes in **My wishlist**. Models can add a separate **Model wishlist** to their profile. It follows the profile’s visibility settings.

@@ -249,6 +249,7 @@ function az_shop_admin_product_save(array $actor, array $body): array
     $old = az_db()->prepare('SELECT component_id FROM commerce_bundle_components WHERE bundle_id=? ORDER BY position'); $old->execute([$result['id']]);
     $catalog['components'] = $old->fetchAll(PDO::FETCH_COLUMN);
     az_shop_catalog_save($actor, $catalog);
+    if (array_key_exists('creativeCardId', $body)) az_creative_link_product($result['id'], $body['creativeCardId']);
     return $result;
 }
 

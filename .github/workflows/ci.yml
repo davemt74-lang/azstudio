@@ -84,6 +84,7 @@ jobs:
           php tests/header-cart.php
           php tests/shop-variants.php
           php tests/shop-options-wishlists.php
+          php tests/creative-studio.php
           php tests/shop-notifications.php
           php tests/shop-coupons.php
           php tests/shop-promotions.php
@@ -172,6 +173,7 @@ jobs:
           python tests/shop-cart-browser.py
           python tests/shop-variants-browser.py
           python tests/shop-options-wishlists-browser.py
+          python tests/creative-studio-browser.py
           python tests/shop-mail-protocol.py
           python tests/shop-notifications-browser.py
           python tests/shop-coupons-browser.py

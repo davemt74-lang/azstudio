@@ -36,6 +36,7 @@ function az_render_member_nav_links(string $page, array $user): void
     $teamLinks = [
         ['my-work.php', 'My assignments', 'my-work', '▤'],
         ['my-media.php', 'My media gallery', 'my-media', '▣'],
+        ['creative-studio.php', 'Photo Editor & Card Builder', 'creative-studio', '✎'],
         ['my-videos.php', 'My Videos', 'my-videos', '▷'],
         ['creator-club.php', 'My Creator Club', 'creator-club', '♡'],
         ['commerce.php', 'Creator Commerce', 'commerce', '◈'],

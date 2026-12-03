@@ -3,6 +3,7 @@ declare(strict_types=1);
 require_once __DIR__.'/includes/bootstrap.php';
 require_once __DIR__.'/includes/universal-header.php';
 require_once __DIR__.'/includes/shop-wishlist-view.php';
+require_once __DIR__.'/includes/creative-card-links.php';
 if (!az_is_installed()) az_redirect('install.php');
 $viewer=az_current_user();
 $handle=isset($_GET['handle'])&&is_string($_GET['handle'])?strtolower($_GET['handle']):null;
@@ -25,6 +26,7 @@ if (az_has_role($target, 'model')) {
         if ($error->status !== 404) throw $error;
     }
 }
+$cards = az_has_role($target, 'model') ? az_creative_public_cards((int)$target['id']) : ['cards' => []];
 $display=az_social_name($target);
 $videos=az_social_videos((int)$target['id']);
 $tagline=trim((string)$profile['tagline']);
@@ -42,7 +44,7 @@ $share=empty($profile['handle'])?'user.php?id='.(int)$target['id']:'user/'.rawur
 header('Cache-Control: private, no-store');
 header('X-Content-Type-Options: nosniff');
 if ($profile['visibility']!=='public') header('X-Robots-Tag: noindex, nofollow');
-?><!doctype html><html lang="en"><head><meta charset="utf-8"><base href="<?= az_h(az_url('')) ?>"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#ffffff"><title><?= az_h($display) ?> · AZHottie</title><link rel="icon" href="assets/favicon.svg"><link rel="stylesheet" href="assets/style.css"><link rel="stylesheet" href="assets/universal-header.css?v=1.18.1"><link rel="stylesheet" href="assets/social.css"><?php if ($wishlist): ?><link rel="stylesheet" href="assets/shop-wishlists.css?v=1.70.0"><?php endif; ?></head><body class="azh-social-profile-body" data-page="user">
+?><!doctype html><html lang="en"><head><meta charset="utf-8"><base href="<?= az_h(az_url('')) ?>"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#ffffff"><title><?= az_h($display) ?> · AZHottie</title><link rel="icon" href="assets/favicon.svg"><link rel="stylesheet" href="assets/style.css"><link rel="stylesheet" href="assets/universal-header.css?v=1.18.1"><link rel="stylesheet" href="assets/social.css"><?php if ($wishlist): ?><link rel="stylesheet" href="assets/shop-wishlists.css?v=1.70.0"><?php endif; ?><?php if ($cards['cards']): ?><link rel="stylesheet" href="assets/stillroom/cards.css?v=1.71.0"><?php endif; ?></head><body class="azh-social-profile-body" data-page="user">
 <?php az_render_universal_header('user',$viewer); ?>
 <main class="social-profile-page" id="social-profile" <?= $owner?'data-owner="true" data-csrf="'.az_h(az_csrf_token()).'"':'' ?>>
   <section class="social-profile-card" aria-label="AZHottie member profile">
@@ -56,11 +58,17 @@ if ($profile['visibility']!=='public') header('X-Robots-Tag: noindex, nofollow')
   </section>
   <?php if($owner):?><p class="social-upload-feedback" id="social-upload-feedback" role="status" aria-live="polite"></p><?php endif; ?>
   <div class="social-profile-grid"><div class="social-main-column">
-    <nav class="social-tabs" aria-label="Profile sections"><a href="#social-posts">Videos <span><?= count($videos) ?></span></a><?php if ($wishlist): ?><a href="#model-wishlist">Wishlist</a><?php endif; ?><a href="#social-about">About</a></nav>
+    <nav class="social-tabs" aria-label="Profile sections"><a href="#social-posts">Videos <span><?= count($videos) ?></span></a><?php if ($wishlist): ?><a href="#model-wishlist">Wishlist</a><?php endif; ?><?php if ($cards['cards']): ?><a href="#profile-cards">Cards</a><?php endif; ?><a href="#social-about">About</a></nav>
     <section id="social-posts" class="social-posts-section"><div class="social-section-heading"><div><p class="social-eyebrow">FROM THE STUDIO</p><h2>Published videos</h2></div><a href="watch.php">Explore Watch</a></div>
       <?php if($videos):?><div class="social-video-grid"><?php foreach($videos as $v):?><a class="social-video-tile" href="watch.php?id=<?= az_h($v['id']) ?>"><?php if(!empty($v['cover_storage_name'])):?><img loading="lazy" src="public-media.php?id=<?= az_h($v['id']) ?>&amp;type=cover" alt=""><?php else:?><div class="social-video-fallback"><span>▶</span></div><?php endif; ?><div><strong><?= az_h((string)($v['fan_title']?:'AZHottie video')) ?></strong><span><?= az_h(substr((string)($v['fan_description']??''),0,110)) ?></span></div></a><?php endforeach; ?></div><?php else:?><div class="social-empty-feed"><span aria-hidden="true">▣</span><h3>No public videos yet</h3><p><?= $owner?'Published AZHottie videos associated with your model profile will appear here. Your private uploads will not appear automatically.':'Check back for new AZHottie productions.' ?></p><?php if($owner && (in_array('model',$target['roles'],true)||in_array('professional',$target['roles'],true))):?><a href="my-media.php">Open my private gallery</a><?php endif; ?></div><?php endif; ?>
     </section>
     <?php if ($wishlist) az_render_model_wishlist_profile($wishlist, (int)$target['id'], $owner); ?>
+    <?php if ($cards['cards']): ?>
+      <section class="social-posts-section" id="profile-cards">
+        <div class="social-section-heading"><h2>Cards</h2><a href="creator-cards.php?user=<?= (int)$target['id'] ?>">View all cards</a></div>
+        <?php az_render_creative_card_grid(array_slice($cards['cards'], 0, 6)); ?>
+      </section>
+    <?php endif; ?>
   </div><aside class="social-side-column" id="social-about"><section class="social-about-card"><p class="social-eyebrow">GET TO KNOW ME</p><h2>About</h2><p class="social-about-text"><?= $bio?nl2br(az_h($bio)):($owner?'Tell your story in Account Settings.':'This member has not added a bio yet.') ?></p></section>
   <?php if($specialties):?><section class="social-about-card"><p class="social-eyebrow">WHAT I DO</p><h2>Specialties &amp; interests</h2><p class="social-about-text"><?= nl2br(az_h($specialties)) ?></p></section><?php endif; ?>
   <?php if($owner):?><section class="social-about-card social-private-note"><p class="social-eyebrow">PROFILE VISIBILITY</p><h2><?= az_h(ucfirst((string)$profile['visibility'])) ?></h2><p>Choose who sees your profile in Account Settings. Personal footage, appointments, private shoots and casting records are never displayed here.</p><a href="account-settings.php#social-profile-settings">Manage visibility</a></section><?php endif; ?>

@@ -122,12 +122,18 @@ function az_shop_public_products(?array $productIds=null): array
                 'category'=>isset($categories[$row['category']])?$row['category']:'other',
                 'url'=>'shop-product.php?id='.$row['component_id']];
     }
+    $creativeCards = function_exists('az_creative_product_cards') ? az_creative_product_cards($ids) : [];
     foreach($products as &$product){
         $id=$product['id'];$c=$catalog[$id]??az_shop_catalog_default();
         $category=array_key_exists($c['category'],$categories)?$c['category']:'other';
         $product['category']=$category;$product['categoryLabel']=$categories[$category];
         $product['tagline']=$c['tagline'];$product['featured']=(bool)$c['featured'];
         $product['images']=$images[$id]??[];
+        if (isset($creativeCards[$id])) {
+            $card = $creativeCards[$id];
+            $product['creativeCard'] = $card;
+            if (!$product['images']) $product['images'] = [['id' => $card['id'], 'src' => $card['cover'], 'alt' => $card['name']]];
+        }
         $product['recommendation']=$recommendations[$id]??null;
         $product['bundleContents']=$components[$id]??[];
     }unset($product);
