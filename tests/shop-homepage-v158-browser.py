@@ -103,7 +103,7 @@ SNAPSHOT = '''() => {
   catalog:document.querySelector('[data-section=catalog] h2')?.textContent,
   font:root.dataset.font,heroImage:hs.backgroundImage,position:hs.backgroundPosition,
   height:hs.minHeight,headingSize:headline.fontSize,textColor:headline.color,
-  placement:hs.alignItems,alignment:cs.textAlign,overlay:getComputedStyle(document.querySelector('.azh-hero-overlay')).backgroundImage,
+  placement:hs.alignItems.replace(/^flow-/,'flex-'),alignment:cs.textAlign,overlay:getComputedStyle(document.querySelector('.azh-hero-overlay')).backgroundImage,
   backdrop:getComputedStyle(root,'::before').backgroundImage,
   categories:[...document.querySelectorAll('[data-category-card]')].map(node=>[node.dataset.categoryCard,node.querySelector('.azh-category-title').textContent,node.querySelector('img')?.src||'']),
   featured:[...document.querySelectorAll('[data-featured-product-id]')].map(node=>node.dataset.featuredProductId),
