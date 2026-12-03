@@ -1,0 +1,66 @@
+AZHottie Studio v1.66.0 — Customer order updates and SMTP outbox
+==============================================================
+
+Customers receive new verified payment, shipping, delivery, refund and return
+updates in their existing bell and Order updates page. Cart payments produce
+one purchase confirmation; individual shipment milestones remain item-specific.
+New cash requests retain their authenticated buyer and say payment is still due
+until staff records collection. Historical unclaimed orders are not reassigned
+by email or contact information. Existing orders remain in their receipts.
+
+Payment notifications require the existing signed Stripe confirmation. Carrier
+milestones require signed, current tracker events or explicit staff transitions.
+Refund approval is described separately from a confirmed refund. Notifications,
+email queue records and their source change commit together. Event keys prevent
+duplicate notifications on retries and duplicate manual/carrier milestones.
+
+Shop administration -> Shop email configures SMTP, sender and public HTTPS site
+URL. Port 465 uses verified TLS; 587 uses verified STARTTLS. PHPMailer 7.3.0 is
+bundled under third-party/phpmailer so shared hosting needs no Composer install.
+The release version and upstream commit are recorded there; its LGPL-2.1-only
+license and source notices are preserved. No remote dependency is fetched by PHP.
+
+Private credentials are stored atomically in storage/mail-settings.php, mode 0600.
+A blank password keeps the saved value; Clear saved password is explicit.
+Environment overrides: AZH_SMTP_ENABLED, AZH_SMTP_HOST, AZH_SMTP_PORT,
+AZH_SMTP_USERNAME, AZH_SMTP_PASSWORD, AZH_SMTP_FROM_EMAIL, AZH_SMTP_FROM_NAME,
+AZH_MAIL_SITE_URL. Passwords, SMTP replies and message content are not put in
+public diagnostics. Admin history retains result codes and attempt timestamps.
+
+Send test targets the requesting admin's own account email. Process next email
+handles one queued message. Both actions record results. An SMTP 250 means
+Accepted by mail server, not inbox delivery. Verify the test in the inbox.
+
+For closed-browser processing, install a private host cron every five minutes:
+  /usr/local/bin/php '/absolute/path/to/azstudio/includes/shop-mail-cron.php' --limit=20
+Use the actual PHP CLI path and application directory on your host. The admin
+screen displays the installed directory. No web URL invokes this worker.
+The existing hourly agent-followthrough CLI has a five-message fallback.
+Worker timestamps prove actual runs; code installation alone does not schedule it.
+
+One sender lock prevents overlapping workers. The worker commits a send claim
+before SMTP and performs network I/O outside source/order transactions. Confirmed
+pre-acceptance failures retry at bounded intervals, stopping after five attempts.
+Post-DATA uncertainty, or an interrupted send claim, becomes Needs review and is
+never automatically resent. A deliberate extra copy requires staff confirmation,
+creates a separate audited record and is protected against duplicate form POSTs.
+Settings changes and safe retry actions do not re-send accepted messages.
+
+Email is paused until configured. Enabled email resumes saved pending updates
+when the worker runs. Customer opt-out suppresses pending/future order emails;
+account bell updates remain. Opt-in does not re-send previously suppressed mail.
+Recipients are resolved from the current active buyer account before sending.
+Recipient snapshots are encrypted; private order links require account login.
+Account history and staff mail history use Load more.
+
+Schema 63 -> 64 adds preferences, notification/outbox records, attempt history,
+staff action receipts/audit and worker health. Existing source records and media
+are preserved. SMTP settings and private storage must remain on the deployed host.
+
+Software acceptance: source rollback/deduplication, own-account bell/history,
+CSRF/roles/preferences, SMTP redaction and 0600 storage, overlap prevention,
+bounded retries, uncertain/aborted sends, explicit resend receipts, new cash
+ownership, native test/history screens and responsive 1440/768/390/320px layouts.
+Real local SMTP tests exercise verified TLS, STARTTLS, post-DATA disconnect,
+explicit rejection and an untrusted certificate. All recipients/transports in
+tests are isolated fixtures; no real customer email is sent by validation.

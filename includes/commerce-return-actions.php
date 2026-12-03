@@ -136,6 +136,8 @@ function az_return_admin_transition(array $user,array $body): array
         $values[]=$id;$values[]=$rev;
         $q=$db->prepare($sql);$q->execute($values);
         if($q->rowCount()!==1)throw new AzHttpError(409,'Return was modified before confirmation.','revision_conflict');
+        $customerState=['authorized'=>'Return authorized','rejected'=>'Return request declined','received'=>'Returned item received','inspected'=>'Returned item inspected','refund_approved'=>'Refund approved','refunded'=>'Return refund completed','exchange_approved'=>'Replacement approved','exchange_sent'=>'Replacement dispatched','cancelled'=>'Return request cancelled'][$state]??'Return updated';
+        az_shop_notify_order($row['order_id'],'return_update',$id.':'.$state,$customerState,'Your return or exchange status changed to '.strtolower($customerState).'. Refund approval alone does not confirm a payment refund.');
         az_return_history($db,$id,$actor,$action,
             $action==='inspect'?'Inspection recorded; resellable units '.(string)$restock:
             ($action==='confirm_refund'?'Verified refund evidence checked against payment ledger':

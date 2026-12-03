@@ -77,6 +77,7 @@ function az_cart_apply_refund(PDO $db,array $cart,array $charge): void
     $db->prepare('UPDATE shop_cart_checkouts SET refunded_cents=?,updated_at=? WHERE id=?')->execute([$cart['refunded_cents'],az_now(),$cart['id']]);
     az_cart_refund_refresh($db,$cart);
     az_provider_refund_signed_order($db,$cart['payment_intent'],['refunds'=>['data'=>$entries]]);
+    if((int)$cart['refunded_cents']>0)az_shop_notify_cart($cart['id'],'refund',(string)$cart['refunded_cents'],'Refund confirmed','Verified refunds recorded for this purchase: $'.number_format((int)$cart['refunded_cents']/100,2).' USD. See your receipt for the updated balance.');
     az_commerce_queue_admins('cart-refund:'.$cart['id'].':'.$cart['refunded_cents'],(int)$db->query('SELECT id FROM users ORDER BY id LIMIT 1')->fetchColumn(),'stripe_refund','Cart refund received','Review item allocations in shop payment receipts. Unallocated refunds hold the affected orders for review.',true);
 }
 function az_cart_refund_admin_allocate(array $user,array $body): void

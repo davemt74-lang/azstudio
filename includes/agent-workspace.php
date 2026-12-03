@@ -55,7 +55,7 @@ function az_agent_workspace_assert(array $user): void
 /** No external URLs or user-controlled raw HTML may be persisted as navigation targets. */
 function az_agent_workspace_href(string $href): string
 {
-    if (!preg_match('~\A(?:feed-post|feed-moderation|commerce|publishing|creator-club|creator-clubs|creator-club-workspace|creator-club-admin|my-videos|my-work|user-submissions|productions|admin-studio|agent-chat|casting|account|live-director|calendar|appointments|my-editor)\.php(?:\?[A-Za-z0-9_=%&.-]{1,120})?\z~D',$href))
+    if (!preg_match('~\A(?:shop-orders|shop-cart-order|shop-notifications|feed-post|feed-moderation|commerce|publishing|creator-club|creator-clubs|creator-club-workspace|creator-club-admin|my-videos|my-work|user-submissions|productions|admin-studio|agent-chat|casting|account|live-director|calendar|appointments|my-editor)\.php(?:\?[A-Za-z0-9_=%&.-]{1,120})?\z~D',$href))
         throw new InvalidArgumentException('Agent activity contains an invalid destination.');
     return $href;
 }
@@ -121,17 +121,17 @@ function az_agent_workspace_work_history(array $user): array
 }
 function az_agent_workspace_history(int $recipient,bool $clubsOnly=false): array
 {
-    $q=az_db()->prepare('SELECT e.id,e.kind,e.title,e.detail,e.href,e.created_at,e.read_at,e.actor_id,u.name AS actor_name FROM agent_workspace_events e JOIN users u ON u.id=e.actor_id WHERE e.recipient_id=?'.($clubsOnly?" AND (SUBSTR(e.kind,1,14)='commerce_club_' OR SUBSTR(e.kind,1,5)='feed_')":'').' ORDER BY e.created_at DESC,e.id DESC LIMIT 100');
+    $q=az_db()->prepare('SELECT e.id,e.kind,e.title,e.detail,e.href,e.created_at,e.read_at,e.actor_id,u.name AS actor_name FROM agent_workspace_events e JOIN users u ON u.id=e.actor_id WHERE e.recipient_id=?'.($clubsOnly?" AND (SUBSTR(e.kind,1,14)='commerce_club_' OR SUBSTR(e.kind,1,14)='commerce_shop_' OR SUBSTR(e.kind,1,5)='feed_')":'').' ORDER BY e.created_at DESC,e.id DESC LIMIT 100');
     $q->execute([$recipient]);
     return array_map(static fn($r):array=>[
         'id'=>$r['id'],'kind'=>$r['kind'],'title'=>$r['title'],'detail'=>$r['detail'],
         'href'=>$r['href'],'createdAt'=>$r['created_at'],'readAt'=>$r['read_at'],
-        'actor'=>str_starts_with($r['kind'],'feed_')?'Community':(str_starts_with($r['kind'],'commerce_club_')?((int)$r['actor_id']===$recipient?'You':'Creator Club'):((str_starts_with($r['kind'],'followthrough_')||str_starts_with($r['kind'],'casting_review_')||str_starts_with($r['kind'],'casting_new_')||str_starts_with($r['kind'],'casting_contacted_')||str_starts_with($r['kind'],'casting_screening_')||str_starts_with($r['kind'],'casting_interview_')||str_starts_with($r['kind'],'casting_onboarding_incomplete')||str_starts_with($r['kind'],'casting_invitation_missing')||str_starts_with($r['kind'],'casting_invitation_expiring')||str_starts_with($r['kind'],'video_review_due')||str_starts_with($r['kind'],'commerce_provider_followup')||str_starts_with($r['kind'],'commerce_commission_followup')||str_starts_with($r['kind'],'admin_intelligence_')||str_starts_with($r['kind'],'admin_action_'))?'AZHottie Agent':((int)$r['actor_id']===$recipient?'You':$r['actor_name']))),
+        'actor'=>(str_starts_with($r['kind'],'feed_')||str_starts_with($r['kind'],'commerce_shop_'))?(str_starts_with($r['kind'],'feed_')?'Community':'Shop'):(str_starts_with($r['kind'],'commerce_club_')?((int)$r['actor_id']===$recipient?'You':'Creator Club'):((str_starts_with($r['kind'],'followthrough_')||str_starts_with($r['kind'],'casting_review_')||str_starts_with($r['kind'],'casting_new_')||str_starts_with($r['kind'],'casting_contacted_')||str_starts_with($r['kind'],'casting_screening_')||str_starts_with($r['kind'],'casting_interview_')||str_starts_with($r['kind'],'casting_onboarding_incomplete')||str_starts_with($r['kind'],'casting_invitation_missing')||str_starts_with($r['kind'],'casting_invitation_expiring')||str_starts_with($r['kind'],'video_review_due')||str_starts_with($r['kind'],'commerce_provider_followup')||str_starts_with($r['kind'],'commerce_commission_followup')||str_starts_with($r['kind'],'admin_intelligence_')||str_starts_with($r['kind'],'admin_action_'))?'AZHottie Agent':((int)$r['actor_id']===$recipient?'You':$r['actor_name']))),
     ],$q->fetchAll());
 }
 function az_agent_workspace_mark_read(int $recipient,array $body,bool $clubsOnly=false): void
 {
-    $scope=$clubsOnly?" AND (SUBSTR(kind,1,14)='commerce_club_' OR SUBSTR(kind,1,5)='feed_')":'';
+    $scope=$clubsOnly?" AND (SUBSTR(kind,1,14)='commerce_club_' OR SUBSTR(kind,1,14)='commerce_shop_' OR SUBSTR(kind,1,5)='feed_')":'';
     if (($body['all']??false) === true) {
         $q=az_db()->prepare('UPDATE agent_workspace_events SET read_at=? WHERE recipient_id=? AND read_at IS NULL'.$scope);
         $q->execute([az_now(),$recipient]);
@@ -319,7 +319,7 @@ function az_agent_workspace_assign_options(array $user): array
 }
 function az_agent_workspace_unread_count(array $user): int
 {
-    $q=az_db()->prepare('SELECT COUNT(*) FROM agent_workspace_events WHERE recipient_id=? AND read_at IS NULL'.(az_agent_workspace_role($user)==='fan'?" AND (SUBSTR(kind,1,14)='commerce_club_' OR SUBSTR(kind,1,5)='feed_')":''));
+    $q=az_db()->prepare('SELECT COUNT(*) FROM agent_workspace_events WHERE recipient_id=? AND read_at IS NULL'.(az_agent_workspace_role($user)==='fan'?" AND (SUBSTR(kind,1,14)='commerce_club_' OR SUBSTR(kind,1,14)='commerce_shop_' OR SUBSTR(kind,1,5)='feed_')":''));
     $q->execute([(int)$user['id']]);
     return (int)$q->fetchColumn()+(az_agent_workspace_role($user)==='fan'?0:az_work_notifications($user)['unreadCount']);
 }

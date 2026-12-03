@@ -87,6 +87,7 @@ function az_carrier_webhook_receive(string $raw,string $signature): array
                     revision=revision+1,updated_at=? WHERE order_id=?')
                     ->execute([$status,$when,$next,$shipped,$delivered,$now,$row['order_id']]);
                 if($status==='delivered'||$next==='exception'||$status==='out_for_delivery'){
+                    az_shop_notify_shipment($row['order_id'],$status==='out_for_delivery'?'out_for_delivery':$next,$row['tracking_number']);
                     az_commerce_queue_admins('carrier-update:'.$event['id'],
                         (int)$row['recorded_by'],
                         'carrier_'.str_replace(' ','_',$status),
@@ -95,6 +96,7 @@ function az_carrier_webhook_receive(string $raw,string $signature): array
                         $row['title'].' · EasyPost signed tracker event: '.$status.
                         '. Open Shipping for carrier details and any follow-up.',true);
                 }
+                elseif($next==='shipped'&&$current!=='shipped')az_shop_notify_shipment($row['order_id'],'shipped',$row['tracking_number']);
             }
             $processed=true;
         }

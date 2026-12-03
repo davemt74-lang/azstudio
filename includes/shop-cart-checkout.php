@@ -215,6 +215,7 @@ function az_cart_apply_payment(PDO $db,array $session): void
     $db->prepare("UPDATE shop_cart_checkouts SET state='paid',payment_intent=?,tax_cents=?,total_cents=?,updated_at=? WHERE id=?")->execute([$pi,$session['total_details']['amount_tax'],$session['amount_total'],az_now(),$parent['id']]);
     $db->prepare('UPDATE shop_carts SET revision=revision+1,updated_at=? WHERE id=?')->execute([az_now(),$parent['cart_id']]);
     az_commerce_queue_admins('cart-paid:'.$parent['id'],(int)$product['owner_id'],'stripe_paid','Verified cart payment',count($items).' product orders are ready for fulfillment.',true);
+    az_shop_notify_cart($parent['id'],'paid','confirmed','Payment confirmed','Your payment of $'.number_format($session['amount_total']/100,2).' USD is confirmed for '.count($items).' products. Each item has its own fulfillment status.');
 }
 
 function az_cart_close_checkout(PDO $db,array $parent,string $state): void

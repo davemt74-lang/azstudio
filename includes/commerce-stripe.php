@@ -432,6 +432,7 @@ function az_stripe_apply_payment(PDO $db,array $session): void
     $db->prepare("UPDATE commerce_checkout_attempts SET state='paid',updated_at=? WHERE id=?")->execute([az_now(),$attempt['id']]);
     az_commerce_queue_admins('stripe-paid:'.$attempt['id'],(int)$product['owner_id'],'stripe_paid',
         'Verified Stripe sale',$product['title'].' · A signed provider event confirmed a paid checkout. Review fulfillment. ',true);
+    az_shop_notify_order($orderId,'paid','confirmed','Payment confirmed',($attempt['mode']==='test'?'Stripe test mode · ':'').'Your payment of $'.number_format((int)$session['amount_total']/100,2).' USD is confirmed. Your receipt is available in My orders.');
     if($attempt['promotion_id']){
         $q=$db->prepare('SELECT model_id FROM commerce_promotions WHERE id=?');$q->execute([$attempt['promotion_id']]);
         $model=(int)($q->fetchColumn()?:0);
@@ -485,6 +486,7 @@ function az_stripe_apply_refund(PDO $db,array $charge): void
     if(!empty($order['model_id']))az_commerce_queue('creator-refund:'.$order['id'].':'.$refunded,(int)$order['owner_id'],(int)$order['model_id'],
         'stripe_refund','Affiliate commission adjusted','Stripe confirmed a refund. Your estimated commission was recalculated from the remaining paid amount.','commerce.php',true);
     az_provider_refund_signed_order($db,$paymentId,$charge);
+    az_shop_notify_order($order['id'],'refund',(string)$refunded,'Refund confirmed','A signed payment update recorded a refund. View your receipt for the current balance.');
 }
 function az_stripe_apply_dispute(PDO $db,array $dispute): void
 {

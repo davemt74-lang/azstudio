@@ -92,6 +92,10 @@ function az_local_create_order(array $body): array
             amount_cents,currency,commission_bps,commission_cents,state,recorded_by,provider,created_at,updated_at)
             VALUES(?,?,?,?,? ,?,'USD',?,0,'recorded',?,'cash',?,?)");
         $q->execute([$id,'cash:'.$id,$product['id'],$promotionId,$qty,$subtotal,$commission,$actor,$now,$now]);
+        if(az_schema_version($db)>=64){
+            $buyer=az_shop_buyer();$db->prepare('UPDATE commerce_orders SET buyer_id=? WHERE id=?')->execute([$buyer['id'],$id]);
+            az_shop_notify_order($id,'cash_update','requested','Cash order request received','Payment is still due. Staff must confirm the total and availability before pickup or delivery.');
+        }
         $pickupSnapshot=$method==='pickup'
             ?implode("\n",array_filter([(string)$s['pickupLocation'],(string)$s['pickupAddress'],
                 (string)$s['pickupHours'],(string)$s['pickupInstructions']],static fn($v)=>$v!=='')):'';
@@ -268,6 +272,8 @@ function az_local_admin_action(array $user,array $body): array
         }
         if($action==='collect')az_inventory_resolve($db,hash('sha256','cash|'.$id),'consumed');
         elseif($action==='cancel')az_inventory_resolve($db,hash('sha256','cash|'.$id),'released');
+        $customerLabel=['accept'=>'Cash order accepted','ready'=>'Your order is ready for pickup','out_for_delivery'=>'Your local order is out for delivery','collect'=>'Cash payment recorded','complete'=>'Local order fulfilled','cancel'=>'Cash order cancelled','refund'=>'Cash refund recorded'][$action]??null;
+        if($customerLabel)az_shop_notify_order($id,'cash_update',$action,$customerLabel,'Staff recorded this order update. Payment and fulfillment are tracked separately.');
         if(in_array($action,['accept','ready','out_for_delivery','collect','complete','cancel','refund'],true)){
             az_commerce_queue_admins('cash-action:'.$id.':'.$action.':'.$revision,$actor,'cash_'.$action,
                 'Cash order '.str_replace('_',' ',$action),

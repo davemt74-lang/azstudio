@@ -1,0 +1,4 @@
+PHPMailer 7.3.0
+https://github.com/PHPMailer/PHPMailer
+Commit d99b27ac13b658d8e3639b112f9153d57a57a552
+Vendored SMTP, PHPMailer and Exception classes under LGPL-2.1.

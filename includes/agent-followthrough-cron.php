@@ -22,6 +22,9 @@ try {
     $result['shipping']=az_fulfillment_scan();
     $result['returns']=az_returns_scan();
     $result['settlements']=az_payout_scan();
+    // The dedicated five-minute worker is preferred; keep a small fallback
+    // for hosts already running this private hourly task.
+    $result['orderMail']=az_shop_mail_run(5);
     // Best-effort health-data retention; never roll back assignment reminders.
     try {$result['liveDiagnosticsPruned']=az_live_agent_prune();}
     catch (Throwable $healthError){error_log('Live Agent retention failed: '.$healthError->getMessage());}

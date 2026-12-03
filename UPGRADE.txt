@@ -1,3 +1,7 @@
+AZHottie Studio v1.66.0 — Customer order updates
+-----------------------------------------------
+Schema 63 → 64 upgrades automatically. Preserve storage/config/database/media. Configure SMTP in Shop email and add the private five-minute mail worker; the existing hourly CLI has a small fallback. Email stays paused until configured. No historical order ownership is inferred. See docs/RELEASE_1_66_0.txt for setup, outcomes and retry behavior.
+
 AZHottie Studio v1.65.0 — Product options
 ---------------------------------------
 Schema 62 → 63 upgrades automatically. Product options stay disabled until an admin configures each SKU and enables them. Parent inventory remains separate. Open stock holds prevent switching modes; purchased SKU identity is retained for receipts and returns. Preserve private storage and database; do not rerun installation. See docs/RELEASE_1_65_0.txt.
