@@ -55,8 +55,12 @@ def journey(browser, base, app, hoodie):
     expect(page.locator('#azh-header-cart > summary')).to_be_focused()
     expect(panel).to_be_hidden()
     page.get_by_role('button', name='Open navigation', exact=True).click()
-    open_cart(page)
+    # The navigation is a modal drawer: background header controls are inert
+    # until it closes. Escape restores its trigger, then the cart can open.
+    expect(page.locator('#azh-global-navigation')).to_be_visible()
+    page.keyboard.press('Escape')
     expect(page.locator('#azh-global-navigation')).to_be_hidden()
+    open_cart(page)
     page.locator('[data-cart-close]').click()
     # A failed fetch keeps View cart and a usable retry in the dropdown.
     page.route('**/shop-cart-summary.php', lambda route: route.fulfill(status=503, content_type='application/json', body='{"ok":false}'), times=1)
