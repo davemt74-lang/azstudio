@@ -6,7 +6,7 @@
   <meta name="description" content="Edit photos, save layered projects, and design printable greeting cards in your browser.">
   <meta name="theme-color" content="#faf9f7">
   <title>Photo Editor &amp; Card Builder · AZHottie</title>
-  <link rel="stylesheet" href="assets/stillroom/editor.css?v=1.71.0">
+  <link rel="stylesheet" href="assets/stillroom/editor.css?v=1.72.0">
 
 </head>
 <body>
@@ -22,9 +22,9 @@
       <a id="my-cards-link" href="#my-cards" aria-label="My Cards"><span data-icon="albums"></span><span>My Cards</span></a>
     </nav>
     <div class="top-actions">
-      <button id="open" class="button" aria-label="Upload image" title="Upload image" hidden><span data-icon="upload"></span><span>Upload image</span></button>
+      <button id="open" class="button" aria-label="Upload image" title="Upload image" hidden><span data-icon="upload"></span><span id="open-label">Upload image</span></button>
       <button id="export" class="button header-export" aria-label="Export" title="Export image or project" disabled><span data-icon="download"></span><span>Export</span></button>
-      <button id="save" class="button primary" aria-label="Save image" title="Save image" disabled><span data-icon="save"></span><span>Save image</span></button>
+      <button id="save" class="button primary" aria-label="Save image" title="Save image" disabled><span data-icon="save"></span><span id="save-label">Save image</span></button>
       <div id="card-maker-actions" class="card-maker-actions" hidden>
         <label class="card-maker-size-label">
           <span>Folded size</span>
@@ -48,7 +48,7 @@
     <div class="workspace">
       <aside class="tools" aria-label="Canvas tools">
         <div class="tool-list" role="group" aria-label="Tools">
-          <button class="tool active" data-tool="move" aria-pressed="true" title="Move layer (V)"><span data-icon="move"></span>Move</button>
+          <button class="tool active" data-tool="move" aria-pressed="true" title="Select or move a layer (V)"><span data-icon="move"></span>Move</button>
           <button class="tool" data-tool="select" aria-pressed="false" title="Select a region to copy (M)"><span data-icon="select"></span>Select</button>
           <button class="tool" data-tool="crop" aria-pressed="false" title="Crop image (C)"><span data-icon="crop"></span>Crop</button>
           <button class="tool" data-tool="transform" aria-pressed="false" title="Resize and rotate layer (R)"><span data-icon="resize"></span>Resize</button>
@@ -67,7 +67,10 @@
             <button class="button ghost compact" id="crop-cancel">Cancel</button>
             <button class="button primary compact" id="crop-apply" disabled>Apply crop</button>
           </div>
-          <label id="erase-options" hidden>Eraser size <input id="brush-size" type="range" min="4" max="240" value="36"> <output id="brush-value">36 px</output></label>
+          <div id="erase-options" hidden>
+            <label>Size <input id="brush-size" type="range" min="4" max="240" value="36" aria-label="Eraser size"> <output id="brush-value">36 px</output></label>
+            <label>Strength <input id="erase-strength" type="range" min="0" max="100" value="100" aria-label="Eraser strength"> <output id="erase-value">100%</output></label>
+          </div>
           <div id="transform-options" hidden>
             <label>W <input id="layer-width" type="number" min="1" max="8192" step="1" aria-label="Layer width in pixels"></label>
             <label>H <input id="layer-height" type="number" min="1" max="8192" step="1" aria-label="Layer height in pixels"></label>
@@ -130,6 +133,33 @@
         </div>
         <div class="layer-header">
           <div class="layer-title"><span data-icon="layers"></span><h2>Layers</h2></div>
+          <details id="layer-effects" hidden>
+            <summary class="button ghost compact">Effects</summary>
+            <div class="popup effects-panel">
+              <div class="adjustment-scope" role="group" aria-label="Apply effects to">
+                <button id="adjust-layer" type="button" aria-pressed="true">Layer</button>
+                <button id="adjust-image" type="button" aria-pressed="false">Image</button>
+              </div>
+              <div id="effect-layer-controls" class="effect-layer-controls">
+                <label class="effect-feather">Feather edges
+                  <input id="feather" type="range" min="0" max="100" step="1" value="0">
+                  <output id="feather-value">0%</output>
+                </label>
+                <div class="effect-border">
+                  <label><input id="pulse-border" type="checkbox"> Pulse border</label>
+                  <input id="border-color" type="color" value="#6139ca" aria-label="Border color" disabled>
+                </div>
+              </div>
+              <div class="color-adjustments" role="group" aria-label="Color and tone">
+                <label>Hue <input id="adjust-hue" type="range" min="-180" max="180" value="0"> <output id="adjust-hue-value">0°</output></label>
+                <label>Saturation <input id="adjust-saturation" type="range" min="-100" max="100" value="0"> <output id="adjust-saturation-value">0%</output></label>
+                <label>Contrast <input id="adjust-contrast" type="range" min="-100" max="100" value="0"> <output id="adjust-contrast-value">0%</output></label>
+                <label>Brightness <input id="adjust-brightness" type="range" min="-100" max="100" value="0"> <output id="adjust-brightness-value">0%</output></label>
+                <label>HDR tone <input id="adjust-hdr" type="range" min="0" max="100" value="0"> <output id="adjust-hdr-value">0%</output></label>
+                <button id="reset-adjustments" type="button" disabled>Reset colors</button>
+              </div>
+            </div>
+          </details>
           <button id="add-layer" class="icon-button outline" title="Add layer" aria-label="Add layer" aria-expanded="false" aria-controls="add-menu"><span data-icon="plus"></span></button>
           <div id="add-menu" class="popup" hidden>
             <button id="add-image"><span data-icon="image"></span>Add image layer</button>
@@ -194,6 +224,7 @@
     <div class="dialog-actions">
       <button class="button" id="studio-photo-more" hidden>Load more</button>
       <button class="button" id="studio-photo-close">Cancel</button>
+      <button class="button primary" id="studio-photo-add" type="button" hidden disabled>Add selected</button>
     </div>
   </dialog>
   <dialog id="studio-publish-dialog" aria-labelledby="studio-publish-title">
@@ -277,7 +308,7 @@
   <dialog id="help-dialog">
     <div class="dialog-heading"><h2>Keyboard shortcuts</h2><button class="icon-button" data-close aria-label="Close"><span data-icon="close"></span></button></div>
     <dl class="shortcuts">
-      <dt>Move / Select / Crop</dt><dd>V / M / C</dd>
+      <dt>Select or move layer / Select area / Crop</dt><dd>V / M / C</dd>
       <dt>Resize / Eraser / Hand</dt><dd>R / E / H</dd>
       <dt>Add or edit text</dt><dd>T</dd>
       <dt>Copy / Paste</dt><dd>Ctrl or ⌘ + C / V</dd>
@@ -286,7 +317,7 @@
       <dt>Apply crop / Clear selection</dt><dd>Enter / Esc</dd>
     </dl>
   </dialog>
-<script src="assets/stillroom/studio-api.js?v=1.71.0"></script>
-<script src="assets/stillroom/workspace.js?v=1.71.0"></script>
+<script src="assets/stillroom/studio-api.js?v=1.72.0"></script>
+<script src="assets/stillroom/workspace.js?v=1.72.0"></script>
 </body>
 </html>

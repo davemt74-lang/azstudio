@@ -357,7 +357,7 @@ dialog ul { margin-block: 9px; padding-inline-start: 23px; }
           <div class="section-title"><span data-icon="image"></span><h2 id="photo-title">Photo</h2></div>
           <div id="single-upload" class="photo-upload">
             <button id="add-photo" class="button upload-button"><span data-icon="upload"></span><span id="photo-button-label">Choose photo</span></button>
-            <button type="button" class="button" data-studio-photo>Saved Photos</button>
+            <button type="button" class="button" data-studio-photo="single">Saved Photos</button>
             <span id="photo-file-name" class="file-name">JPG, PNG, WebP</span>
             <button id="use-editor-image" class="button editor-image-button" hidden><span data-icon="image"></span> Use editor image</button>
           </div>
@@ -365,7 +365,7 @@ dialog ul { margin-block: 9px; padding-inline-start: 23px; }
           <div id="collage-photos" class="collage-settings" hidden>
             <div class="collage-source-actions">
               <button id="choose-folder" class="button upload-button"><span data-icon="folder"></span>Choose folder</button>
-              <button type="button" class="button" data-studio-photo>Saved Photos</button>
+              <button type="button" class="button" data-studio-photo="photos">Saved Photos</button>
               <button id="choose-photos" class="button"><span data-icon="upload"></span>Choose photos</button>
             </div>
             <button id="add-editor-to-collage" class="button editor-image-button" hidden><span data-icon="image"></span>Add editor image</button>
@@ -456,6 +456,7 @@ dialog ul { margin-block: 9px; padding-inline-start: 23px; }
         </div>
         <div id="overlay-tools" class="canvas-tools" role="group" aria-label="Centerfold overlay tools" hidden>
           <button id="add-overlays" class="button"><span data-icon="upload"></span>Add overlay photos</button>
+          <button id="saved-overlays" type="button" class="button" data-studio-photo="overlays">Saved Photos</button>
           <div id="overlay-fields" class="canvas-tool-fields" hidden>
             <label class="canvas-field canvas-tile-field">Overlay <select id="overlay-layer"></select></label>
             <label class="canvas-field">Size (%) <input id="overlay-size" type="number" min="8" max="120" step="1"></label>
@@ -2229,6 +2230,7 @@ function syncOverlayControls() {
   if (!isEditingOverlays()) return;
   const layers = centerfold.overlays;
   $("add-overlays").disabled = loadingOverlays || Boolean(photoRequest) || layers.length >= MAX_OVERLAYS;
+  $("saved-overlays").disabled = $("add-overlays").disabled;
   $("overlay-fields").hidden = !layers[overlayIndex];
   $("overlay-layer").replaceChildren(...layers.map((overlay, index) => new Option((index + 1) + ". " + overlay.fileName, index)));
   $("overlay-layer").selectedIndex = overlayIndex;
@@ -2272,7 +2274,7 @@ function handleOverlayKeys(event) {
   schedulePaint();
 }
 
-async function addOverlayFiles(files, point) {
+async function addOverlayFiles(files, point, saved = false) {
   if (loadingOverlays) {
     flash("Photos are still loading. Try again in a moment.");
     return;
@@ -2284,7 +2286,7 @@ async function addOverlayFiles(files, point) {
   let added = 0;
   for (const file of files.slice(0, room)) {
     try {
-      const { image, fileName } = await readPhoto(file, 2400);
+      const { image, fileName } = await readPhoto(file, 2400, saved);
       const slot = layers.length;
       const x = point ? point.x + .04 * added : .25 + .24 * (slot % 3);
       const y = point ? point.y + .05 * added : .34 + .10 * Math.floor(slot / 3);
@@ -3241,6 +3243,8 @@ function syncPhotoControls() {
   $("use-editor-image").disabled = pending;
   $("add-photo").disabled = pending;
   const full = settings.tiles?.length >= MAX_COLLAGE_PHOTOS;
+  document.querySelector('[data-studio-photo="single"]').disabled = pending;
+  document.querySelector('[data-studio-photo="photos"]').disabled = pending || full;
   $("choose-folder").disabled = pending || full;
   $("choose-photos").disabled = pending || full;
   $("add-editor-to-collage").disabled = pending || full;
@@ -3708,8 +3712,8 @@ function panSelection(dx, dy) {
   schedulePaint();
 }
 
-async function readPhoto(file, edgeLimit) {
-  if (file.size > 40 * 1024 * 1024) throw new Error("Choose a photo smaller than 40 MB.");
+async function readPhoto(file, edgeLimit, saved = false) {
+  if (!saved && file.size > 40 * 1024 * 1024) throw new Error("Choose a photo smaller than 40 MB.");
   const address = URL.createObjectURL(file);
   try {
     const image = new Image();
@@ -3732,13 +3736,13 @@ function photoUploadTarget(panelId, layout) {
   return PANELS[panelId];
 }
 
-async function addPhoto(panelId, file, layout) {
+async function addPhoto(panelId, file, layout, saved = false) {
   const panel = photoUploadTarget(panelId, layout);
   if (!panel || !file) return false;
   const collage = isCollageLayout(layout);
   const revision = ++panel.revision;
   try {
-    const photo = await readPhoto(file, collage ? 1800 : 4096);
+    const photo = await readPhoto(file, collage ? 1800 : 4096, saved);
     if (revision !== panel.revision) return false;
     if (collage) {
       if (panel.tiles.length >= MAX_COLLAGE_PHOTOS) return false;
@@ -3836,12 +3840,17 @@ async function addSelectedPhotos() {
   if (!library || library.busy || !library.selected.size) return;
   library.busy = true;
   syncLibrarySelection();
-  const { panel } = library;
+  const files = [...library.selected].map(index => library.entries[index].file);
+  await addCollagePhotos(library.panel, files);
+  $("collage-library").close();
+}
+
+async function addCollagePhotos(panel, files, saved = false) {
   let added = 0, skipped = 0;
-  for (const index of library.selected) {
+  for (const file of files) {
     if (panel.tiles.length >= MAX_COLLAGE_PHOTOS) break;
     try {
-      panel.tiles.push(await readPhoto(library.entries[index].file, 1800));
+      panel.tiles.push(await readPhoto(file, 1800, saved));
       added++;
     } catch {
       skipped++;
@@ -3854,15 +3863,15 @@ async function addSelectedPhotos() {
   if (PANELS[active] && panel === photoSettings(PANELS[active])) syncPlugins();
   syncView();
   schedulePaint();
-  $("collage-library").close();
   flash(added + (added === 1 ? " photo added." : " photos added.") + (skipped ? " Could not open " + skipped + "." : ""));
 }
 
-function handleChosenPhotos(request, entries) {
+function handleChosenPhotos(request, entries, saved = false) {
   if (!entries?.length) return;
   if (request.mode === "video") return stageTileVideoFile(entries[0].file);
-  if (request.mode === "overlays") return addOverlayFiles(entries.map(entry => entry.file));
-  if (request.mode === "single") return addPhoto(request.panel, entries[0].file, request.layout);
+  if (request.mode === "overlays") return addOverlayFiles(entries.map(entry => entry.file), undefined, saved);
+  if (request.mode === "single") return addPhoto(request.panel, entries[0].file, request.layout, saved);
+  if (saved) return addCollagePhotos(photoUploadTarget(request.panel, request.layout), entries.map(entry => entry.file), true);
   showPhotoLibrary(request.panel, entries, request.mode === "folder", request.layout);
 }
 
@@ -3870,7 +3879,13 @@ function connectEditor() {
   if (document.body.dataset.embedded !== "stillroom" || window.parent === window) return;
   const send = message => window.parent.postMessage(message, "*");
   for (const button of document.querySelectorAll("[data-studio-photo]")) {
-    button.addEventListener("click", () => requestPhotoFromParent("stillroom:choose-saved-photo"));
+    button.addEventListener("click", () => {
+      const mode = button.dataset.studioPhoto;
+      const settings = photoSettings(PANELS[active]);
+      const limit = mode === "overlays" ? MAX_OVERLAYS - centerfold.overlays.length
+        : mode === "photos" ? MAX_COLLAGE_PHOTOS - settings.tiles.length : 1;
+      if (limit > 0) requestPhotoFromParent("stillroom:choose-saved-photo", mode, limit);
+    });
   }
   $("use-editor-image").addEventListener("click", () => {
     if (editorImageAvailable) requestPhotoFromParent("stillroom:request-image");
@@ -3901,7 +3916,7 @@ function connectEditor() {
     const { panel, layout } = photoRequest;
     try {
       if (message.type === "stillroom:card-photo") {
-        if (Array.isArray(message.entries)) await handleChosenPhotos(photoRequest, message.entries);
+        if (Array.isArray(message.entries)) await handleChosenPhotos(photoRequest, message.entries, message.saved === true);
         else if (typeof message.error === "string") flash(message.error);
       } else if (message.image instanceof Blob && message.image.type === "image/png") {
         const name = typeof message.name === "string" && message.name ? message.name : "Editor image";
@@ -3915,6 +3930,7 @@ function connectEditor() {
     } finally {
       photoRequest = null;
       syncPhotoControls();
+      syncOverlayControls();
     }
   });
   const header = document.querySelector(".header");
@@ -3928,11 +3944,12 @@ function connectEditor() {
   send({ type: "stillroom:card-ready", size });
 }
 
-function requestPhotoFromParent(type, mode = "single") {
+function requestPhotoFromParent(type, mode = "single", limit) {
   if (!PANELS[active] || photoRequest) return;
   photoRequest = { id: ++nextImageRequest, panel: active, mode, layout: photoLayout(PANELS[active]) };
   syncPhotoControls();
-  window.parent.postMessage({ type, requestId: photoRequest.id, mode }, "*");
+  syncOverlayControls();
+  window.parent.postMessage({ type, requestId: photoRequest.id, mode, limit }, "*");
 }
 
 function choosePhotos(mode) {

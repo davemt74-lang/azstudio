@@ -137,6 +137,9 @@ svg { display: block; width: 19px; height: 19px; }
 .tool-options > div, .tool-options > label { display: flex; align-items: center; gap: 7px; }
 .tool-options input { width: 100px; }
 .tool-options output { min-width: 46px; }
+#erase-options label { display: flex; align-items: center; gap: 5px; }
+#erase-options output { min-width: 5ch; font-variant-numeric: tabular-nums; }
+.work-area.erasing .canvas-space { padding-top: 62px; }
 #transform-options label { display: flex; align-items: center; gap: 3px; }
 #transform-options input { width: 59px; border: 1px solid var(--line); padding: 3px; border-radius: 5px; color: var(--ink); }
 .canvas-controls { bottom: 14px; padding: 3px 5px; gap: 2px; }
@@ -149,10 +152,29 @@ svg { display: block; width: 19px; height: 19px; }
 .empty-document h2 { margin-bottom: 0; }
 
 .layers-panel { min-width: 0; min-height: 0; border-left: 1px solid var(--line); display: flex; flex-direction: column; }
-.layer-header { position: relative; display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 12px; }
-.layer-title { display: flex; align-items: center; gap: 8px; }
+.layer-header { position: relative; display: flex; align-items: center; gap: 6px; padding: 14px 16px 12px; }
+.layer-title { display: flex; align-items: center; gap: 8px; margin-right: auto; }
 .layer-title > span { color: #6b6572; }
 .layer-title h2 { font-size: 16px; margin: 0; font-weight: 720; }
+#layer-effects > summary { list-style: none; cursor: pointer; }
+#layer-effects > summary::-webkit-details-marker { display: none; }
+#layer-effects[open] > summary { color: var(--accent-dark); background: var(--tint); }
+#layer-effects .effects-panel { width: min(244px, calc(100vw - 24px)); gap: 9px; padding: 10px; font-size: 13px; }
+#layer-effects .effect-layer-controls, .color-adjustments { display: grid; gap: 7px; }
+.adjustment-scope { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px; border-radius: 7px; background: #f5f3f1; }
+.adjustment-scope button { justify-content: center; font-weight: 650; padding: 5px 7px; }
+.adjustment-scope button[aria-pressed="true"] { color: var(--accent-dark); background: #fff; box-shadow: 0 1px 3px #26173617; }
+.color-adjustments { border-top: 1px solid var(--line); padding-top: 8px; }
+.color-adjustments label { display: grid; grid-template-columns: 9ch minmax(40px, 1fr) 5ch; align-items: center; gap: 6px; }
+.color-adjustments input { width: 100%; min-width: 0; margin: 0; }
+.color-adjustments output { text-align: right; font-variant-numeric: tabular-nums; }
+.color-adjustments #reset-adjustments { justify-self: end; padding: 4px 7px; font-size: 12px; }
+.effect-feather { display: grid; grid-template-columns: auto 1fr 4ch; align-items: center; gap: 6px; }
+.effect-feather input { width: 100%; min-width: 0; margin: 0; }
+.effect-feather output { text-align: right; font-variant-numeric: tabular-nums; }
+.effect-border { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.effect-border label { display: flex; align-items: center; gap: 5px; }
+.effect-border input[type="color"] { width: 35px; height: 28px; padding: 1px; }
 input[type="range"] { accent-color: var(--accent); }
 .layer-list { flex: 1; min-height: 0; overflow: auto; padding: 0 11px 9px; display: grid; align-content: start; gap: 5px; }
 .layer-row { min-height: 84px; padding: 6px; display: grid; grid-template-columns: 27px 39px minmax(0, 1fr) auto; align-items: center; gap: 3px 5px; border: 1px solid var(--line); border-radius: 9px; background: #fff; cursor: pointer; }
@@ -277,6 +299,9 @@ select { color: var(--ink); padding: 8px 28px 8px 9px; border: 1px solid var(--l
   .work-area.transforming .canvas-space { padding: 77px 18px 55px; }
   .tool-options { top: 6px; padding: 2px 3px 2px 5px; font-size: 11px; gap: 2px; }
   .tool-options > div, .tool-options > label { gap: 3px; }
+  #erase-options { flex-direction: column; align-items: stretch; }
+  #erase-options label { display: grid; grid-template-columns: 6ch minmax(70px, 1fr) 5ch; }
+  #erase-options input { width: 100%; margin: 0; }
   .tool-options .button { font-size: 11px; height: 26px; padding-inline: 5px; }
   #transform-options input { width: 43px; }
   .canvas-controls { bottom: 6px; padding-inline: 2px; }
@@ -286,6 +311,9 @@ select { color: var(--ink); padding: 8px 28px 8px 9px; border: 1px solid var(--l
   .layer-header { padding: 4px 8px; }
   .layer-header h2 { font-size: 14px; }
   .layer-header .icon-button { height: 30px; width: 30px; }
+  #layer-effects > summary { height: 30px; padding-inline: 5px; font-size: 12px; }
+  .layer-header:has(#layer-effects:not([hidden])) .layer-title > span { display: none; }
+  #layer-effects .effects-panel { top: auto; bottom: 100%; right: auto; left: 6px; max-height: 53dvh; overflow: auto; }
   .popup { top: 36px; right: 6px; }
   .layer-list { grid-column: 1 / -1; grid-row: 3; padding: 3px 7px 5px; }
   .layer-row { min-height: 64px; grid-template-columns: 25px 29px minmax(0, 1fr) auto; padding: 3px; }
@@ -307,11 +335,6 @@ select { color: var(--ink); padding: 8px 28px 8px 9px; border: 1px solid var(--l
   .main-nav a > span[data-icon] { display: none; }
   .app-header:has(#card-maker-actions:not([hidden])) { flex-wrap: wrap; height: auto; padding-block: 5px; }
 }
-@media (max-width: 460px) {
-  .main-nav a [data-icon] { display: none; }
-  .main-nav .nav-full { display: none; }
-  .main-nav .nav-short { display: inline; }
-}
 .layer-grip { display: grid; place-items: center; align-self: stretch; width: 18px; padding: 0; border: 0; border-radius: 5px; color: #817888; background: transparent; cursor: grab; }
 .layer-grip svg { width: 15px; height: 15px; }
 .layer-grip:hover { background: #e8dff7; }
@@ -321,6 +344,7 @@ select { color: var(--ink); padding: 8px 28px 8px 9px; border: 1px solid var(--l
 .studio-more { display: block; margin: 16px auto 20px; }
 .studio-picker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; overflow: auto; max-height: 48vh; }
 .studio-picker-grid button { min-width: 0; display: grid; gap: 4px; text-align: center; overflow-wrap: anywhere; }
+.studio-picker-grid button[aria-pressed="true"] { border-color: var(--accent); background: var(--tint); color: var(--accent-dark); }
 .studio-picker-grid img { width: 100%; height: 85px; object-fit: contain; }
 .studio-publish-note { margin: 7px 0 14px; }
 .studio-publish-check { display: flex; align-items: center; gap: 8px; margin: 14px 0; }

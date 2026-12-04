@@ -1,3 +1,9 @@
+## v1.72.0 — Stillroom v2.13 photo tools and Saved Photos
+
+In Photo Editor, change the name of a saved photo to make a separate editable copy. Open **Effects** to adjust color and tone for the selected layer or the whole image. Layers also support feathered edges and a pulsing border. Use the Eraser strength slider to control how much each stroke removes.
+
+Account saves and `.stillroom` files retain editable effects. Card Builder uses account Saved Photos for single images, collages and centerfold overlays.
+
 ## v1.71.0 — Photo Editor, Card Builder and card publishing
 
 Creators can save editable layered photos and reusable card drafts in their AZHottie account. Card Builder can pick from Saved Photos, arrange collages and centerfolds, and export print PDFs. Published card links open flat and 3D views with optional password-protected video playback.
