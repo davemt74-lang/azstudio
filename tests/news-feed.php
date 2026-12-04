@@ -64,6 +64,7 @@ if ($fixture === '') {
     az_upgrade_shop_wishlists_schema($db);
     az_upgrade_creative_studio_schema($db);
     az_upgrade_creative_print_schema($db);
+    az_upgrade_creative_print_jobs_schema($db);
     $q = $db->prepare('SELECT title FROM creator_club_posts WHERE id=?');
     $q->execute([$legacy['id']]);
     feed_test_ok($q->fetchColumn() === 'PRIVATE_LEGACY_DRAFT', 'An existing Club draft must survive the 57-to-58 migration.');
