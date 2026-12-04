@@ -117,8 +117,9 @@
         const uploadedPhoto = form.querySelector('[data-club-photo]')?.files?.[0];
         const savedPhoto = form.querySelector('.club-post-photo:not([data-preview-photo])');
         const hasPhoto = Boolean(uploadedPhoto || (savedPhoto && !form.querySelector('[name="remove_photo"]')?.checked));
-        if (intent === 'submit' && !String(data.get('body') || '').trim() && !data.get('media_id') && !hasPhoto) {
-          showError('Add an update, a photo, or a private video before submitting. Your entries are still here.');
+        const hasCard = Boolean(data.get('card_id'));
+        if (intent === 'submit' && !String(data.get('body') || '').trim() && !data.get('media_id') && !hasPhoto && !hasCard) {
+          showError('Add an update, photo, video, or card before submitting. Your entries are still here.');
           return;
         }
       }
