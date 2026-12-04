@@ -45,6 +45,78 @@ def post_text(page, base, text):
     expect(page.get_by_role('status').filter(has_text='Your post is published')).to_be_visible()
 
 
+def check_card_posts(base, app, contexts, pages):
+    admin, model, fan = (pages[user] for user in (100, 101, 102))
+    for page, name in ((admin, 'Studio saved card'), (model, 'Model saved card')):
+        page.goto(base + 'creative-studio.php?tool=card')
+        studio = page.frame_locator('main iframe')
+        studio.get_by_role('button', name='Save card', exact=True).click()
+        studio.locator('#card-name').fill(name)
+        studio.locator('#confirm-save-card').click()
+        expect(studio.locator('#toast-text')).to_have_text('Card saved to My Cards', timeout=30000)
+
+    admin.goto(base + 'news-admin.php')
+    admin.get_by_label('Card', exact=True).check()
+    picker = admin.get_by_role('dialog', name='Choose from My Cards')
+    expect(picker.get_by_role('button', name='Studio saved card')).to_be_visible()
+    expect(picker.get_by_role('button', name='Model saved card')).to_have_count(0)
+    picker.get_by_role('button', name='Studio saved card').click()
+    admin.locator('[name="body"]').fill('Studio card announcement')
+    admin.get_by_role('button', name='Save draft', exact=True).click()
+    expect(admin.get_by_text('Your draft is saved.')).to_be_visible()
+    expect(admin.locator('[data-post-card-selected]')).to_have_text('Studio saved card')
+    with sqlite3.connect(app / 'storage/interviews.sqlite') as db:
+        news_id = db.execute("SELECT id FROM news_posts WHERE body='Studio card announcement'").fetchone()[0]
+    path = base + 'creator-card.php?origin=news&post=' + news_id
+    assert contexts[102].request.get(path).status == 404
+    assert contexts[102].request.get(path + '&preview=1').status == 403
+    assert contexts[100].request.get(path + '&preview=1').status == 200
+    admin.get_by_role('button', name='Post', exact=True).click()
+    expect(admin.locator('.azh-news-success')).to_be_visible()
+    fan.goto(base + 'feed.php?search=Studio+card+announcement')
+    frame = fan.frame_locator('[data-post-card-view]')
+    expect(frame.locator('#profile-3d')).to_have_attribute('aria-pressed', 'true')
+    expect(frame.locator('#profile-face-front img')).to_have_js_property('complete', True)
+    frame.locator('#profile-scene').press('Enter')
+    expect(frame.get_by_role('button', name='Open', exact=True)).to_have_attribute('aria-pressed', 'true')
+    for width in (390, 320):
+        fan.set_viewport_size({'width': width, 'height': 844})
+        assert fan.evaluate('document.documentElement.scrollWidth <= innerWidth + 2')
+        assert frame.locator('main').evaluate('main => main.scrollHeight <= innerHeight + 2')
+    fan.goto(base + 'feed-post.php?origin=news&id=' + news_id)
+    expect(fan.frame_locator('[data-post-card-view]').locator('#profile-3d')).to_have_attribute('aria-pressed', 'true')
+
+    model.goto(base + 'creator-club.php')
+    model.locator('#club-new-post summary').click()
+    form = model.locator('#club-new-post form')
+    form.get_by_role('button', name='Choose Card', exact=True).click()
+    picker = model.get_by_role('dialog', name='Choose from My Cards')
+    expect(picker.get_by_role('button', name='Model saved card')).to_be_visible()
+    expect(picker.get_by_role('button', name='Studio saved card')).to_have_count(0)
+    picker.get_by_role('button', name='Model saved card').click()
+    form.get_by_role('button', name='Club / Subscriptions', exact=True).click()
+    expect(form.locator('[name="audience"]')).to_have_value('tier')
+    form.locator('[name="tier_id"]').select_option(label='Studio circle')
+    form.locator('[name="title"]').fill('A card for the Studio circle')
+    form.locator('[name="rights_confirmed"]').check()
+    form.get_by_role('button', name='Submit for review').click()
+    expect(model).to_have_url(base + 'creator-club.php?creator=101&done=1')
+    with sqlite3.connect(app / 'storage/interviews.sqlite') as db:
+        post_id, revision = db.execute("SELECT id,revision FROM creator_club_posts WHERE title='A card for the Studio circle'").fetchone()
+    path = base + 'creator-card.php?origin=club&post=' + post_id
+    assert contexts[102].request.get(path).status == 404
+    club_action(contexts[100], base, csrf(admin), {'action': 'review', 'creator': '101', 'type': 'post',
+                'id': post_id, 'revision': str(revision), 'decision': 'approve'})
+    fan.goto(base + 'feed.php?search=A+card+for+the+Studio+circle')
+    club_view = fan.frame_locator('[data-post-card-view]')
+    expect(club_view.locator('#profile-3d')).to_have_attribute('aria-pressed', 'true')
+    face = club_view.locator('#profile-face-front img').get_attribute('src')
+    assert contexts[102].request.head(face).status == 200
+    assert contexts[103].request.get(path).status == 404
+    assert contexts[103].request.get(face, headers={'Range': 'bytes=0-31'}).status == 404
+    print('Owner-only card catalog, draft and member 3D posts, and tier-protected card artwork: PASS', flush=True)
+
+
 def check_feed(browser, base, app, seeded, clip):
     contexts = {actor: login(browser, base, actor) for actor in [100, 101, 102, 103]}
     pages = {actor: context.new_page() for actor, context in contexts.items()}
@@ -124,6 +196,7 @@ def check_feed(browser, base, app, seeded, clip):
     media_response = contexts[102].request.get(video_url, headers={'Range': 'bytes=0-9'})
     assert media_response.status == 206 and len(media_response.body()) == 10
     print('Admin text/photo/video posting, escaped captions, real playback, byte ranges and unpublish: PASS', flush=True)
+    check_card_posts(base, app, contexts, pages)
 
     model = pages[101]
     model.goto(base + 'creator-club.php')

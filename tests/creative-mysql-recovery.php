@@ -79,7 +79,7 @@ try {
 
 unset($GLOBALS['az_database']);
 $db = az_db();
-require_recovery_check(az_creative_schema_ready($db, 71) && az_schema_version($db) === 71, 'Startup did not restore the missing table and upgrade printing.');
+require_recovery_check(az_creative_schema_ready($db, 71) && az_schema_version($db) === 72, 'Startup did not restore the missing table and upgrade printing.');
 $actor = az_account_user(100);
 $history = az_print_job_rows($db, $actor, 'all', 1);
 require_recovery_check(count($history) === 1 && $history[0]['id'] === $order && $history[0]['print_state'] === 'previous'
@@ -93,4 +93,9 @@ $db->prepare("INSERT INTO creative_card_publications(card_id,name,snapshot,draft
     VALUES(?,'Recovered publication','{}',1,?,?)")->execute([$card, str_repeat('d', 32), $now]);
 unset($GLOBALS['az_database']);
 require_recovery_check((az_creative_product_cards([$product])[$product]['name'] ?? null) === 'Recovered publication', 'Card lookup failed after repeat startup.');
+$db = az_db();
+$db->exec('DROP TABLE creative_post_cards');
+require_recovery_check(az_schema_version($db) === 72 && !az_post_cards_ready($db), 'The post-card table must be checked after an interrupted upgrade.');
+unset($GLOBALS['az_database']);
+require_recovery_check(az_post_cards_ready(az_db()), 'Startup did not restore the missing post-card table.');
 echo "MySQL storefront stays available while the missing Stillroom table is repaired. Existing cards and catalog links survive.\n";

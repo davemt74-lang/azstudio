@@ -8,7 +8,15 @@ header('X-Robots-Tag: noindex, nofollow');
 try {
     $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
     if (!in_array($method, ['GET', 'HEAD'], true)) throw new AzHttpError(405, 'Use GET or HEAD to open creative media.', 'invalid_method');
-    if (array_key_exists('card', $_GET)) {
+    if (isset($_GET['post'])) {
+        $origin = az_enum($_GET['origin'] ?? '', ['news', 'club'], 'Post source');
+        $id = az_creative_project_id($_GET['post']);
+        $card = az_post_card_view($origin, $id, az_current_user(), ($_GET['preview'] ?? '') === '1');
+        if (($_GET['v'] ?? '') !== $card['id']) throw new AzHttpError(404, 'Card artwork unavailable.', 'creative_media_missing');
+        $side = az_enum($_GET['face'] ?? '', ['front', 'left', 'right', 'back'], 'Card face');
+        $owner = (int)$card['owner_id'];
+        $assetId = $card[$side . '_asset'];
+    } elseif (array_key_exists('card', $_GET)) {
         if (!az_is_installed()) throw new AzHttpError(404, 'Card unavailable.', 'creative_missing');
         $card = az_creative_card(az_creative_project_id($_GET['card']), az_current_user());
         $owner = (int)$card['owner_id'];

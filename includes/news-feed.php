@@ -130,7 +130,7 @@ function az_news_save(array $body, array $actor, ?array $cover = null): array
     $summary = az_text($body['summary'] ?? '', 600, 'Summary');
     $content = az_text($body['body'] ?? '', 6000, 'Post');
     $alt = az_text($body['cover_alt'] ?? '', 240, 'Image description');
-    $kind = az_enum($body['kind'] ?? 'post', ['post', 'photo', 'video', 'product'], 'Post type');
+    $kind = az_enum($body['kind'] ?? 'post', ['post', 'photo', 'video', 'product', 'card'], 'Post type');
     $mediaId = az_text($body['media_id'] ?? '', 32, 'Video');
     $productId = az_text($body['product_id'] ?? '', 32, 'Product');
     $media = null;
@@ -176,14 +176,23 @@ function az_news_save(array $body, array $actor, ?array $cover = null): array
         }
         $values = [$title, $summary, $content, $state, $storage, $mime, $alt, $publishedAt, $now,
             $kind, $media['id'] ?? null, $media['user_id'] ?? null, $media['revision'] ?? null, $kind === 'product' && $productId !== '' ? $productId : null];
-        if ($old) {
-            $q = az_db()->prepare('UPDATE news_posts SET title=?,summary=?,body=?,state=?,cover_storage_name=?,cover_mime_type=?,cover_alt=?,published_at=?,updated_at=?,kind=?,media_id=?,media_owner_id=?,media_revision=?,product_id=?,revision=revision+1 WHERE id=? AND revision=?');
-            $q->execute([...$values, $id, $revision]);
-            if ($q->rowCount() !== 1) throw new AzHttpError(409, 'This post changed. Reload the saved post.', 'revision_conflict');
-        } else {
-            $q = az_db()->prepare('INSERT INTO news_posts(title,summary,body,state,cover_storage_name,cover_mime_type,cover_alt,published_at,updated_at,kind,media_id,media_owner_id,media_revision,product_id,id,author_id,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
-            $q->execute([...$values, $id, (int)$actor['id'], $now]);
-        }
+        $db = az_db();
+        az_creator_club_write($db, function () use ($db, $old, $id, $revision, $actor, $now, $kind, $state, $body, $values): void {
+            $previousCard = ($old['kind'] ?? '') === 'card' ? az_post_card_attachment($db, 'news', $id) : null;
+            $card = $kind === 'card' ? az_post_card_select($db, $previousCard, $body, (int)$actor['id']) : null;
+            if ($kind === 'card' && $state === 'published' && !$card) {
+                throw new AzHttpError(400, 'Choose a card before publishing.', 'card_required');
+            }
+            if ($old) {
+                $q = $db->prepare('UPDATE news_posts SET title=?,summary=?,body=?,state=?,cover_storage_name=?,cover_mime_type=?,cover_alt=?,published_at=?,updated_at=?,kind=?,media_id=?,media_owner_id=?,media_revision=?,product_id=?,revision=revision+1 WHERE id=? AND revision=?');
+                $q->execute([...$values, $id, $revision]);
+                if ($q->rowCount() !== 1) throw new AzHttpError(409, 'This post changed. Reload the saved post.', 'revision_conflict');
+            } else {
+                $q = $db->prepare('INSERT INTO news_posts(title,summary,body,state,cover_storage_name,cover_mime_type,cover_alt,published_at,updated_at,kind,media_id,media_owner_id,media_revision,product_id,id,author_id,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
+                $q->execute([...$values, $id, (int)$actor['id'], $now]);
+            }
+            az_post_card_save($db, 'news', $id, $previousCard, $card);
+        });
     } catch (Throwable $error) {
         if ($uploaded) @unlink(az_media_path($uploaded));
         throw $error;

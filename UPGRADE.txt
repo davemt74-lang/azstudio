@@ -1,3 +1,5 @@
+1.75.0 adds saved cards to posts with a 3D viewer and a Club / Subscriptions audience control in model posts. Schema 71 upgrades automatically to 72. Extract the flat deploy archive into the folder containing index.php while preserving configuration, database, and private storage.
+
 1.74.0 adds print jobs for paid card orders, pre-sale batches, promotions and giveaways, and test prints. Schema 70 upgrades automatically to 71. Extract the flat deploy archive in the folder containing index.php. Preserve configuration, database, and private storage. Existing paid card orders appear in Print Jobs under All jobs.
 
 1.73.2 repairs missing Stillroom tables when an existing database already reports the corresponding schema version. It keeps the Shop available if the card lookup fails. Extract the flat deploy archive into the current folder containing index.php, preserving configuration, database, and private storage.

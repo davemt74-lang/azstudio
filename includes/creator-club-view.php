@@ -1,18 +1,19 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/creative-card-links.php';
 /** Shared presentation for Creator Clubs. Authorization remains in the model. */
 function az_creator_club_page_start(string $title,string $route,array $viewer):void
 {
     header('Cache-Control: private, no-store');
     header('X-Robots-Tag: noindex,nofollow');
-    ?><!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title><?= az_h($title) ?> · AZHottie</title><link rel="stylesheet" href="assets/style.css"><link rel="stylesheet" href="assets/universal-header.css?v=1.18.1"><link rel="stylesheet" href="assets/member-layout.css?v=1.57.1"><link rel="stylesheet" href="assets/creator-club.css?v=1.61.0"><link rel="stylesheet" href="assets/feed-engagement.css?v=1.62.0"></head><body data-page="<?= az_h($route) ?>"><?php
+    ?><!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title><?= az_h($title) ?> · AZHottie</title><link rel="stylesheet" href="assets/style.css"><link rel="stylesheet" href="assets/universal-header.css?v=1.18.1"><link rel="stylesheet" href="assets/member-layout.css?v=1.57.1"><link rel="stylesheet" href="assets/creator-club.css?v=1.61.0"><link rel="stylesheet" href="assets/feed-engagement.css?v=1.62.0"><link rel="stylesheet" href="assets/post-card.css?v=1.75.0"></head><body data-page="<?= az_h($route) ?>"><?php
     az_render_universal_header($route,$viewer);
     az_render_member_layout_open($route,$viewer);
     ?><main class="azh-club" id="azh-creator-club"><?php
 }
-function az_creator_club_page_end():void
+function az_creator_club_page_end(bool $cardPicker = false):void
 {
-    ?></main><?php az_render_member_layout_close(); ?><script defer src="assets/creator-club.js?v=1.61.0"></script><script type="module" src="assets/feed-engagement.js?v=1.62.0"></script></body></html><?php
+    ?></main><?php az_render_member_layout_close(); if ($cardPicker && az_post_cards_ready(az_db())) az_render_post_card_picker(); ?><script defer src="assets/creator-club.js?v=1.75.0"></script><script type="module" src="assets/feed-engagement.js?v=1.62.0"></script></body></html><?php
 }
 function az_creator_club_navigation(string $current,array $viewer):void
 {
@@ -99,7 +100,11 @@ function az_creator_club_post_fields(array $tiers,array $media,array $row=[]):vo
     $zones=['America/Phoenix'=>'Arizona · America/Phoenix','America/Los_Angeles'=>'Pacific · America/Los_Angeles','America/Denver'=>'Mountain · America/Denver','America/Chicago'=>'Central · America/Chicago','America/New_York'=>'Eastern · America/New_York','UTC'=>'UTC'];
     if(!isset($zones[$timezone]))$zones[$timezone]=$timezone!==''?$timezone:'Choose a time zone';
     ?><label class="club-wide">Post title<input name="title" maxlength="160" required value="<?= az_h((string)($row['title']??'')) ?>" placeholder="Give your update a title"></label><label class="club-wide">Update<textarea name="body" aria-label="Update" maxlength="6000" rows="5" placeholder="Share a moment, a note, or what you’re working on."><?= az_h((string)($row['body']??'')) ?></textarea><span class="club-help">Share text, a photo, or a private video. Drafts can be unfinished.</span></label>
+    <?php if (az_post_cards_ready(az_db())): ?><div class="club-wide">
+        <?php az_render_post_card_selection($row['selected_card'] ?? az_post_card_attachment(az_db(), 'club', $row['id'] ?? '')); ?>
+    </div><?php endif; ?>
     <label>Who can see this post?<select name="audience" data-club-audience><option value="followers"<?= $audience==='followers'?' selected':'' ?>>Free followers</option><option value="tier"<?= $audience==='tier'?' selected':'' ?>>One approved membership tier</option><?php if(!in_array($audience,['followers','tier'],true)): ?><option value="<?= az_h((string)$audience) ?>" selected>Original audience is invalid; choose an audience</option><?php endif; ?></select></label>
+    <div><button type="button" class="club-secondary" data-club-subscriptions aria-pressed="<?= $audience === 'tier' ? 'true' : 'false' ?>">Club / Subscriptions</button></div>
     <label data-club-tier-field>Membership tier<select name="tier_id"<?= $audience==='tier'?' required':'' ?>><option value="">Choose an approved tier</option><?php foreach($availableTiers as $tier): ?><option value="<?= az_h($tier['id']) ?>"<?= $selectedTier===$tier['id']?' selected':'' ?>><?= az_h($tier['title']) ?></option><?php endforeach; ?><?php if($selectedTier!==''&&!in_array($selectedTier,array_column($availableTiers,'id'),true)): ?><option value="<?= az_h($selectedTier) ?>" selected>Previously selected tier is unavailable</option><?php endif; ?></select><span class="club-help">Access applies only to the selected tier.</span></label>
     <label class="club-wide">Private video from your media library (optional)<select name="media_id" data-club-media><option value="">Text only</option><?php foreach($availableMedia as $item): ?><option value="<?= az_h($item['id']) ?>" data-preview-url="<?= az_h('personal-media-file.php?id='.rawurlencode((string)$item['id'])) ?>"<?= $selectedMedia===$item['id']?' selected':'' ?>><?= az_h($item['title']) ?></option><?php endforeach; ?><?php if($selectedMedia!==''&&!in_array($selectedMedia,array_column($availableMedia,'id'),true)): ?><option value="<?= az_h($selectedMedia) ?>" selected>Previously selected video is unavailable</option><?php endif; ?></select><span class="club-help">Only videos from your own private media library are listed.</span></label>
     <div class="club-schedule-heading club-wide"><strong>Release timing</strong><p>Leave the time blank to publish after approval, or choose a future release. Staff must approve every submitted version. Approved scheduled posts release on the next automatic check after the requested time.</p></div>
@@ -120,6 +125,9 @@ function az_creator_club_failed_post_form(array $user,array $submitted):void
         'tier_id'=>$value('tierId','tier_id'),'media_id'=>$value('mediaId','media_id'),
         'rights_confirmed'=>$value('rightsConfirmed','rights_confirmed')==='1',
         'form_local'=>$value('publishLocal'),'form_timezone'=>$value('publishTimezone','','America/Phoenix')];
+    if ($value('card_id') !== '') {
+        $row['selected_card'] = ['card_id' => $value('card_id'), 'card_revision' => (int)$value('card_revision'), 'name' => 'Card selected'];
+    }
     $tiers=[];$media=[];
     try{$tiers=az_creator_club_tiers((int)$user['id'],true);}catch(Throwable $e){}
     try{$media=az_personal_media_list((int)$user['id']);}catch(Throwable $e){}

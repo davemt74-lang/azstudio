@@ -65,6 +65,7 @@ if ($fixture === '') {
     az_upgrade_creative_studio_schema($db);
     az_upgrade_creative_print_schema($db);
     az_upgrade_creative_print_jobs_schema($db);
+    az_upgrade_creative_post_cards_schema($db);
     $q = $db->prepare('SELECT title FROM creator_club_posts WHERE id=?');
     $q->execute([$legacy['id']]);
     feed_test_ok($q->fetchColumn() === 'PRIVATE_LEGACY_DRAFT', 'An existing Club draft must survive the 57-to-58 migration.');
@@ -146,7 +147,7 @@ PHP);
     exit;
 }
 try {
-    feed_test_ok(az_schema_version($db) === 71, 'Fresh schema must include the main feed and engagement.');
+    feed_test_ok(az_schema_version($db) === 72, 'Fresh schema must include the main feed and engagement.');
     az_upgrade_news_schema($db);
     foreach ([$admin, $model, $fan, $other] as $actor) {
         feed_test_ok(az_account_home($actor) === 'feed.php', 'Every signed-in role lands on the feed.');

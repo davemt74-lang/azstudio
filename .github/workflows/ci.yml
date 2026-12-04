@@ -168,6 +168,8 @@ jobs:
         run: python tests/header-cart-browser.py
       - name: Print card listings and order PDFs
         run: python tests/print-shop-browser.py
+      - name: Card posts and member feed
+        run: python tests/news-feed-browser.py
       - run: |
           python tests/commerce_browser.py
           python tests/commerce_local_browser.py
@@ -201,7 +203,6 @@ jobs:
           python tests/shop-hero-v1571-browser.py
           python tests/admin-navigation-v1571-browser.py
           python tests/live-shopping-v141-browser.py
-          python tests/news-feed-browser.py
           python tests/feed-engagement-browser.py
           python tests/shop-store-browser.py
           python tests/shop-cart-browser.py
