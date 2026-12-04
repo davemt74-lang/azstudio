@@ -1,4 +1,4 @@
-"""Create a direct-deploy ZIP without private runtime, test, or repository files."""
+"""Package the application at the ZIP root without private runtime, test, or repository files."""
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 import hashlib
@@ -30,17 +30,18 @@ def files_for_release():
 def main():
     files = list(files_for_release())
     expected = {'index.php', 'agent-chat-api.php', 'live-director.php', 'storage/.htaccess'}
-    actual = {str(rel) for _, rel in files}
+    actual = {rel.as_posix() for _, rel in files}
     missing = expected - actual
     if missing:
         raise RuntimeError(f'Missing critical release files: {sorted(missing)}')
     DEST.parent.mkdir(exist_ok=True)
     with ZipFile(DEST, 'w', ZIP_DEFLATED, compresslevel=9) as archive:
         for file, rel in files:
-            archive.write(file, 'azhottie-studio/' + rel.as_posix())
+            archive.write(file, rel.as_posix())
     with ZipFile(DEST) as archive:
         assert archive.testzip() is None
         assert len(archive.namelist()) == len(files)
+        assert set(archive.namelist()) == actual, 'Deploy ZIP paths must match the application root'
     digest = hashlib.sha256(DEST.read_bytes()).hexdigest()
     print(f'Built {DEST.name}: {len(files)} files, {DEST.stat().st_size} bytes; sha256 {digest}')
 
