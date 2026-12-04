@@ -8,16 +8,21 @@ test('Creator subscriptions are per model, not a shared platform-wide pass',()=>
  assert.match(core,/creator_id=\?/);
  assert.match(core,/role='model'/);
  assert.match(core,/function az_creator_club_can_view\(/);
- assert.match(core,/origin='admin_test'/);
+ assert.match(core,/az_club_access_origin_sql/);
+ assert.match(read('includes/creator-club-billing.php'),/origin='admin_test'/);
  assert.match(core,/creator_club_test_grants/);
 });
-test('Subscription payments are disabled and cannot be activated from club forms',()=>{
+test('Approved Club tiers use the configured Stripe connection and a CSRF-protected billing form',()=>{
  const page=read('creator-club.php'),handler=read('creator-club-action.php');
+ const billing=read('creator-club-billing.php');
  assert.match(page,/Subscription checkout not available/);
  assert.match(page,/No charges are made/);
  assert.match(page,/staff review/);
  assert.doesNotMatch(handler,/stripe|payment_intent|charge|payout|connect|subscription_create/i);
- assert.doesNotMatch(page,/action=["']subscribe["']/);
+ assert.match(page,/action="creator-club-billing\.php"/);
+ assert.match(page,/az_club_billing_available/);
+ assert.match(billing,/az_require_csrf\(\)/);
+ assert.match(billing,/az_club_subscription_start/);
 });
 test('Exclusive content requires a server-authorized post, not merely hidden UI',()=>{
  const media=read('creator-club-media.php');

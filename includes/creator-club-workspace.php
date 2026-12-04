@@ -188,13 +188,20 @@ function az_creator_club_notification_preference(array $actor,int $creator,bool 
     if(!$q->fetchColumn())throw new AzHttpError(409,'Follow this creator before changing post alerts.','not_following');
     $db->prepare('UPDATE creator_club_follows SET notifications_enabled=? WHERE fan_id=? AND creator_id=?')->execute([$enabled?1:0,(int)$actor['id'],$creator]);
 }
-function az_creator_club_access_status(array $row,?string $now=null):string
+function az_creator_club_access_status(array $row,?string $now=null,?PDO $db=null):string
 {
     $now??=az_now();
     if(!empty($row['revoked_at']))return 'revoked';
     if(($row['creator_status']??'active')!=='active'||($row['tier_state']??'approved')!=='approved')return 'unavailable';
     if($row['ends_at']<=$now)return 'expired';
     if($row['begins_at']>$now)return 'scheduled';
+    if(in_array($row['origin'],['stripe_club_test','stripe_club_live'],true)){
+        $db??=az_db();
+        $allowed=az_club_access_origin_sql($db);
+        $query=$db->prepare("SELECT 1 FROM creator_club_entitlements e WHERE e.id=? AND $allowed");
+        $query->execute([$row['id']]);
+        return $query->fetchColumn() ? ($row['origin']==='stripe_club_test'?'active_stripe_test':'active_paid') : 'payment_hold';
+    }
     if($row['origin']!=='admin_test')return 'unsupported';
     if(!(az_config()['features']['creator_club_test_grants']??false))return 'test_disabled';
     return 'active_test';
@@ -209,7 +216,7 @@ function az_creator_club_my_memberships(array $viewer,?PDO $db=null):array
         $row['available']=$row['creator_status']==='active'&&(int)$row['is_creator']===1&&(in_array($row['visibility'],['public','members'],true)||az_has_role($viewer,'admin')||$fan===$row['creator_id']);
         if(!$row['available'])$row['name']='Unavailable creator';
         $access->execute([$fan,$row['creator_id']]);$row['access']=$access->fetchAll(PDO::FETCH_ASSOC);
-        foreach($row['access'] as &$grant){$grant['creator_status']=$row['available']?'active':'unavailable';$grant['status']=az_creator_club_access_status($grant);if(!$row['available'])$grant['tier_title']='Unavailable tier';unset($grant['created_by']);}unset($grant);
+        foreach($row['access'] as &$grant){$grant['creator_status']=$row['available']?'active':'unavailable';$grant['status']=az_creator_club_access_status($grant,null,$db);if(!$row['available'])$grant['tier_title']='Unavailable tier';unset($grant['created_by']);}unset($grant);
         $row['available_posts']=$row['available']?count(az_creator_club_posts($row['creator_id'],$viewer,$db)):0;
     }unset($row);return $rows;
 }
@@ -228,7 +235,7 @@ function az_creator_club_access_history(array $actor,?int $creator=null,?PDO $db
     $db??=az_db();az_creator_club_require_active($actor,$db);
     if(!az_has_role($actor,'admin')){$creator??=(int)$actor['id'];az_creator_club_require_creator($actor,$creator,$db);}
     $q=$db->prepare('SELECT e.*,u.name AS fan_name,c.name AS creator_name,c.status AS creator_status,t.title AS tier_title,t.state AS tier_state,t.archived AS tier_archived FROM creator_club_entitlements e JOIN users u ON u.id=e.fan_id JOIN users c ON c.id=e.creator_id JOIN creator_club_tiers t ON t.id=e.tier_id AND t.creator_id=e.creator_id'.($creator!==null?' WHERE e.creator_id=?':'').' ORDER BY e.created_at DESC,e.id DESC LIMIT 200');$q->execute($creator!==null?[$creator]:[]);$rows=$q->fetchAll(PDO::FETCH_ASSOC);
-    foreach($rows as &$row)$row['status']=az_creator_club_access_status($row);unset($row);return $rows;
+    foreach($rows as &$row)$row['status']=az_creator_club_access_status($row,null,$db);unset($row);return $rows;
 }
 function az_creator_club_revoke_access(array $actor,string $id,?PDO $db=null):void
 {

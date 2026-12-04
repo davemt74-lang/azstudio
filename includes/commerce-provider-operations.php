@@ -92,7 +92,10 @@ function az_provider_stripe_request(string $method,string $path,array $params,ar
  $checkoutRead=$method==='GET'&&preg_match('#^/checkout/sessions/cs_[A-Za-z0-9_]{8,}(?:/line_items)?$#D',$path);
  $checkoutExpire=$method==='POST'&&preg_match('#^/checkout/sessions/cs_[A-Za-z0-9_]{8,}/expire$#D',$path);
  $couponCreate=$method==='POST'&&$path==='/coupons';
- if(!in_array($method,['GET','POST'],true)||(!$checkoutRead&&!$checkoutExpire&&!$couponCreate&&
+ $invoiceRead=$method==='GET'&&preg_match('#^/invoices/in_[A-Za-z0-9_]{5,185}$#D',$path);
+ $subscriptionRead=$method==='GET'&&preg_match('#^/subscriptions/sub_[A-Za-z0-9_]{4,185}$#D',$path);
+ $billingPortal=$method==='POST'&&$path==='/billing_portal/sessions';
+ if(!in_array($method,['GET','POST'],true)||(!$checkoutRead&&!$checkoutExpire&&!$couponCreate&&!$invoiceRead&&!$subscriptionRead&&!$billingPortal&&
   !preg_match('#^/(?:refunds(?:/re_[A-Za-z0-9_]{6,})?|transfers(?:/tr_[A-Za-z0-9_]{6,})?|accounts/acct_[A-Za-z0-9_]{6,})$#D',$path)))
   throw new InvalidArgumentException('Unsupported Stripe API operation');
  if(PHP_SAPI==='cli'&&isset($GLOBALS['az_provider_stripe_test_transport'])&&is_callable($GLOBALS['az_provider_stripe_test_transport']))
@@ -102,6 +105,7 @@ function az_provider_stripe_request(string $method,string $path,array $params,ar
  $encoded=http_build_query($params,'','&',PHP_QUERY_RFC3986);
  if($method==='GET'&&$encoded!=='')$url.='?'.$encoded;
  $headers=['Authorization: Bearer '.$cfg['key'],'Accept: application/json'];
+ if($invoiceRead)$headers[]='Stripe-Version: 2025-06-30.basil';
  if($idempotency!==null)$headers[]='Idempotency-Key: '.$idempotency;
  $ch=curl_init($url);
  curl_setopt_array($ch,[CURLOPT_RETURNTRANSFER=>true,CURLOPT_CONNECTTIMEOUT=>5,CURLOPT_TIMEOUT=>25,

@@ -3,8 +3,7 @@ declare(strict_types=1);
 require_once __DIR__.'/creator-club-workspace.php';
 /**
  * Creator clubs: free follows and admin-reviewed tier / exclusive-post drafts.
- * Production billing is deliberately DISABLED. Staff test grants are available
- * only behind an explicit private config flag. This module does not charge cards.
+ * Staff test grants and verified paid periods share the tier access rules.
  */
 function az_upgrade_creator_memberships_schema(PDO $db):void
 {
@@ -250,9 +249,10 @@ function az_creator_club_can_view(?array $viewer,array $post,?PDO $db=null,?stri
     if(($post['audience']??'tier')!=='tier')return false;
     $q=$db->prepare("SELECT 1 FROM creator_club_tiers WHERE id=? AND creator_id=? AND state='approved'");
     $q->execute([$post['tier_id'],$creator]);if(!$q->fetchColumn())return false;
-    if(!(az_config()['features']['creator_club_test_grants']??false))return false;
     $now??=az_now();
-    $q=$db->prepare("SELECT 1 FROM creator_club_entitlements WHERE fan_id=? AND creator_id=? AND tier_id=? AND origin='admin_test' AND revoked_at IS NULL AND begins_at<=? AND ends_at>? LIMIT 1");
+    $allowed=az_club_access_origin_sql($db);
+    $q=$db->prepare("SELECT 1 FROM creator_club_entitlements e WHERE fan_id=? AND creator_id=? AND tier_id=?
+        AND $allowed AND revoked_at IS NULL AND begins_at<=? AND ends_at>? LIMIT 1");
     $q->execute([$viewerId,$creator,$post['tier_id'],$now,$now]);
     return (bool)$q->fetchColumn();
 }
@@ -276,8 +276,9 @@ function az_creator_club_posts(int $creator,?array $viewer,?PDO $db=null):array
         // Apply audiences before pagination so locked tier posts cannot bury older
         // posts that are actually available to a free follower.
         $sql.=" AND rights_confirmed=1 AND ((audience='followers' AND EXISTS(SELECT 1 FROM creator_club_follows f WHERE f.creator_id=p.creator_id AND f.fan_id=?))";$args[]=(int)$viewer['id'];
-        if(az_config()['features']['creator_club_test_grants']??false){
-            $sql.=" OR (audience='tier' AND EXISTS(SELECT 1 FROM creator_club_tiers t WHERE t.id=p.tier_id AND t.creator_id=p.creator_id AND t.state='approved') AND EXISTS(SELECT 1 FROM creator_club_entitlements e WHERE e.fan_id=? AND e.creator_id=p.creator_id AND e.tier_id=p.tier_id AND e.origin='admin_test' AND e.revoked_at IS NULL AND e.begins_at<=? AND e.ends_at>?))";
+        $allowed=az_club_access_origin_sql($db);
+        if($allowed!=='1=0'){
+            $sql.=" OR (audience='tier' AND EXISTS(SELECT 1 FROM creator_club_tiers t WHERE t.id=p.tier_id AND t.creator_id=p.creator_id AND t.state='approved') AND EXISTS(SELECT 1 FROM creator_club_entitlements e WHERE e.fan_id=? AND e.creator_id=p.creator_id AND e.tier_id=p.tier_id AND $allowed AND e.revoked_at IS NULL AND e.begins_at<=? AND e.ends_at>?))";
             $args[]=(int)$viewer['id'];$args[]=az_now();$args[]=az_now();
         }
         $sql.=')';

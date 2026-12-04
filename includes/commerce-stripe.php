@@ -95,8 +95,9 @@ function az_stripe_config(): array
     $allowedLive=filter_var($liveSetting !== false && $liveSetting !== '' ? $liveSetting : ($config['stripe_allow_live']??false),FILTER_VALIDATE_BOOLEAN);
     $automaticTax=filter_var($taxSetting !== false && $taxSetting !== '' ? $taxSetting : ($config['stripe_automatic_tax']??false),FILTER_VALIDATE_BOOLEAN);
     $enabled=filter_var($config['stripe_enabled']??true,FILTER_VALIDATE_BOOLEAN);
+    $clubSubscriptions=filter_var($config['stripe_club_subscriptions']??false,FILTER_VALIDATE_BOOLEAN);
     return ['key'=>$secret,'webhook'=>$webhook,'base'=>$safe?$base:'',
-        'mode'=>$live?'live':'test','allowLive'=>$allowedLive,'automaticTax'=>$automaticTax,'enabled'=>$enabled,
+        'mode'=>$live?'live':'test','allowLive'=>$allowedLive,'automaticTax'=>$automaticTax,'enabled'=>$enabled,'clubSubscriptions'=>$clubSubscriptions,
         'ready'=>$enabled&&(str_starts_with($secret,'sk_test_')||$live)&&strlen($secret)>=16
             &&str_starts_with($webhook,'whsec_')&&strlen($webhook)>=12
             &&$safe && (!$live||$allowedLive)];
@@ -368,16 +369,32 @@ function az_stripe_webhook_receive(string $raw,string $signature): array
     $type=(string)($event['type']??'');
     $obj=$event['data']['object']??null;
     if(!is_array($obj))throw new AzHttpError(400,'Webhook event did not contain an object.','webhook_invalid');
+    $db=az_db();
+    $invoice=in_array($type,['invoice.paid','invoice.payment_succeeded'],true) ? az_club_prepare_invoice($db,$obj,$c) : null;
+    $epoch=is_int($event['created']??null)?$event['created']:0;
     $lock=az_community_lock();$recognized=false;
     try {
-        $db=az_db();$db->beginTransaction();
+        $clubPayment=in_array($type,['charge.refunded','charge.dispute.created','charge.dispute.closed'],true)
+            && az_club_payment_event($db,$type,$obj,$epoch);
+        $db->beginTransaction();
         try{
             $check=$db->prepare('SELECT event_id FROM commerce_stripe_events WHERE event_id=?');
             $check->execute([$event['id']]);
             if($check->fetchColumn()){
                 $db->commit();return ['duplicate'=>true,'processed'=>false];
             }
-            if(isset($obj['metadata']['azh_cart_checkout_id'])&&in_array($type,['checkout.session.completed','checkout.session.async_payment_succeeded','checkout.session.async_payment_failed','checkout.session.expired'],true)){
+            if($invoice){
+                az_club_apply_invoice($db,$invoice);$recognized=true;
+            }elseif($clubPayment){
+                $recognized=true;
+            }elseif(in_array($type,['customer.subscription.updated','customer.subscription.deleted'],true)){
+                $recognized=az_club_subscription_event($db,$obj,$type,$epoch);
+            }elseif($type==='invoice.payment_failed'){
+                $recognized=az_club_invoice_failed($db,$obj,$epoch);
+            }elseif(in_array($type,['checkout.session.completed','checkout.session.async_payment_succeeded','checkout.session.async_payment_failed','checkout.session.expired'],true)
+                && (($obj['mode']??'')==='subscription'||isset($obj['metadata']['azh_club_checkout']))){
+                if(isset($obj['metadata']['azh_club_checkout'])){az_club_checkout_event($db,$type,$obj);$recognized=true;}
+            }elseif(isset($obj['metadata']['azh_cart_checkout_id'])&&in_array($type,['checkout.session.completed','checkout.session.async_payment_succeeded','checkout.session.async_payment_failed','checkout.session.expired'],true)){
                 if(in_array($type,['checkout.session.completed','checkout.session.async_payment_succeeded'],true))az_cart_apply_payment($db,$obj);
                 else az_cart_close_checkout($db,az_cart_session_row($obj,true),$type==='checkout.session.expired'?'expired':'failed');
                 $recognized=true;

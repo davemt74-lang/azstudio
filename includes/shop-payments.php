@@ -37,7 +37,8 @@ function az_shop_payment_settings_save(array $actor, array $body): void
     if ($webhook !== '' && !preg_match('/\Awhsec_[A-Za-z0-9_]{6,}\z/D', $webhook)) throw new AzHttpError(400, 'Enter a valid webhook signing secret.', 'invalid_webhook_secret');
     az_shop_payment_settings_write(['stripe_enabled' => az_bool($body['enabled'] ?? false, 'Stripe Checkout'), 'stripe_secret_key' => $secret, 'stripe_webhook_secret' => $webhook,
         'public_base_url' => $base, 'stripe_allow_live' => az_bool($body['allowLive'] ?? false, 'Live payments'),
-        'stripe_automatic_tax' => az_bool($body['automaticTax'] ?? false, 'Automatic tax')]);
+        'stripe_automatic_tax' => az_bool($body['automaticTax'] ?? false, 'Automatic tax'),
+        'stripe_club_subscriptions' => az_bool($body['clubSubscriptions'] ?? ($stored['stripe_club_subscriptions'] ?? $fallback['stripe_club_subscriptions'] ?? false), 'Club subscriptions')]);
 }
 
 function az_shop_payment_status(): array
@@ -46,7 +47,7 @@ function az_shop_payment_status(): array
     $q = az_db()->query('SELECT received_at FROM commerce_stripe_events ORDER BY received_at DESC LIMIT 1');
     return ['available' => $config['ready'], 'enabled' => $config['enabled'], 'mode' => $config['mode'], 'base' => $config['base'],
         'secretConfigured' => $config['key'] !== '', 'webhookConfigured' => $config['webhook'] !== '',
-        'allowLive' => $config['allowLive'], 'automaticTax' => $config['automaticTax'],
+        'allowLive' => $config['allowLive'], 'automaticTax' => $config['automaticTax'], 'clubSubscriptions' => $config['clubSubscriptions'],
         'lastWebhook' => $q->fetchColumn() ?: null,
         'webhookUrl' => $config['base'] ? $config['base'] . '/commerce-stripe-webhook.php' : '',
         'environmentOverrides' => array_values(array_filter(['AZH_STRIPE_SECRET_KEY','AZH_STRIPE_WEBHOOK_SECRET','AZH_PUBLIC_BASE_URL','AZH_STRIPE_ALLOW_LIVE','AZH_STRIPE_AUTOMATIC_TAX'], static fn(string $key): bool => getenv($key) !== false && getenv($key) !== ''))];

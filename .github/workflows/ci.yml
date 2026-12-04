@@ -76,6 +76,7 @@ jobs:
           php tests/creator-club-v159.php
           php tests/agent-clubs-v159.php
           php tests/creator-club-v160.php
+          php tests/creator-club-billing.php
           php tests/admin-navigation-v1571.php
           php tests/news-feed.php
           php tests/feed-engagement.php

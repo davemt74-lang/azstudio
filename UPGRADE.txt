@@ -1,3 +1,5 @@
+1.76.0 adds monthly Club subscriptions through Stripe Checkout. Schema 72 upgrades automatically to 73. Keep your configuration, database, and private storage. Configure the Club events and customer portal listed under Shop → Stripe payments, then enable Club subscriptions and verify a test payment before enabling live payments.
+
 1.75.0 adds saved cards to posts with a 3D viewer and a Club / Subscriptions audience control in model posts. Schema 71 upgrades automatically to 72. Extract the flat deploy archive into the folder containing index.php while preserving configuration, database, and private storage.
 
 1.74.0 adds print jobs for paid card orders, pre-sale batches, promotions and giveaways, and test prints. Schema 70 upgrades automatically to 71. Extract the flat deploy archive in the folder containing index.php. Preserve configuration, database, and private storage. Existing paid card orders appear in Print Jobs under All jobs.
