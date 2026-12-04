@@ -58,6 +58,7 @@ if (composer && create && typeof composer.showModal === 'function') {
     composer.showModal();
   });
   composer.querySelector('[data-close-feed-composer]').addEventListener('click', () => composer.close());
+  composer.addEventListener('close', () => create.focus());
   const destination = composer.querySelector('[data-feed-composer-destination]');
   destination?.addEventListener('change', () => {
     for (const pane of composer.querySelectorAll('[data-feed-composer-pane]')) {

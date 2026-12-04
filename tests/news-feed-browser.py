@@ -122,7 +122,7 @@ def check_card_posts(base, app, contexts, pages):
     expect(posts.frame_locator('[data-post-card-view]').locator('#profile-3d')).to_have_attribute('aria-pressed', 'true')
     assert 'A card for the Studio circle' not in contexts[103].request.get(base + 'user.php?id=101').text()
     model.goto(base + 'user.php')
-    card = model.locator('#profile-posts [data-post-id="' + post_id + '"]')
+    card = model.locator('#profile-posts article[data-post-key="club/' + post_id + '"]')
     card.get_by_label('Post options').click()
     delete = card.get_by_role('link', name='Delete post', exact=True)
     victim_url = delete.get_attribute('href')
@@ -188,13 +188,13 @@ def check_basic_feed_and_profiles(base, app, contexts, pages, browser):
     keys = profile.locator('[data-post-key]')
     assert keys.count() == 12
     profile.get_by_role('link', name='Load more').click()
-    expect(profile.get_by_role('status')).to_have_text('All posts loaded.')
+    expect(profile.locator('#feed-load-status')).to_have_text('All posts loaded.')
     all_keys = keys.evaluate_all('(posts) => posts.map(post => post.dataset.postKey)')
     assert len(all_keys) > 12 and len(all_keys) == len(set(all_keys))
     form = {'origin': 'news', 'id': post_id, 'revision': str(revision), 'returnTo': 'profile'}
     assert contexts[100].request.post(base + 'post-delete.php', form=form).status == 403
     assert contexts[102].request.post(base + 'post-delete.php', form={**form, 'csrf': csrf(fan)}).status == 403
-    post = profile.locator('[data-post-id="' + post_id + '"]')
+    post = profile.locator('article[data-post-key="news/' + post_id + '"]')
     post.get_by_label('Post options').click()
     post.get_by_role('link', name='Delete post', exact=True).click()
     admin.get_by_role('button', name='Delete post', exact=True).click()
