@@ -1,7 +1,6 @@
 /* Social profile is a standalone full-width page, not the authenticated app sidebar. */
 .azh-social-profile-body{background:#f8f6f7;color:#29222b;color-scheme:light;min-height:100vh}
 .azh-social-profile-body #azh-global-header{background:#fff}
-.azh-social-profile-body #azh-global-header .azh-global-header__menu-toggle--member{display:none!important}
 /* Member social pages (public/members/private by explicit owner choice) */
 .social-profile-page,.social-profile-page *{box-sizing:border-box}
 .social-profile-page{--social-ink:#29222b;--social-sub:#786872;--social-border:#eadfe6;--social-pink:#bc376f;--social-soft:#fdf5f8;color:var(--social-ink);width:min(1360px,100%);margin:0 auto;padding:0 clamp(14px,2.5vw,34px) 70px;font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif}
