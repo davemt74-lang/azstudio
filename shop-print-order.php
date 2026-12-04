@@ -14,8 +14,12 @@ try {
         throw new AzHttpError(404, 'Print file unavailable.', 'print_file_missing');
     }
     if (!az_print_job_can_print($job, $actor)) throw new AzHttpError(403, 'This job is assigned to another printer.', 'print_access');
-    $images = $source === 'order' ? json_decode($job['images'], true, 8, JSON_THROW_ON_ERROR)
-        : ['outside' => $job['outside_asset'], 'inside' => $job['inside_asset']];
+    if ($job['print_state'] === 'batched') {
+        http_response_code(409);
+        echo 'Download this job from its print batch.';
+        exit;
+    }
+    $images = az_print_job_artwork($job);
     $owner = (int)$job['owner_id'];
     $pdf = az_print_pdf(['outside' => az_creative_asset($images['outside'], $owner),
         'inside' => az_creative_asset($images['inside'], $owner)]);

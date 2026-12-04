@@ -4,7 +4,7 @@ declare(strict_types=1);
 const AZ_PRINT_METHODS = ['self' => 'Self print', 'azhottie' => 'AZHottie printing'];
 const AZ_PRINT_PURPOSES = ['pre_sale' => 'Pre-sale batch', 'promotion' => 'Promotion or giveaway', 'test' => 'Test print'];
 const AZ_PRINT_STATES = ['queued' => 'Queued', 'printing' => 'Printing', 'printed' => 'Printed',
-    'cancelled' => 'Cancelled', 'previous' => 'Previous order'];
+    'batched' => 'In batch', 'cancelled' => 'Cancelled', 'previous' => 'Previous order'];
 
 function az_upgrade_creative_print_jobs_schema(PDO $db): void
 {
@@ -94,7 +94,7 @@ function az_print_job_rows(PDO $db, array $actor, string $view, int $page): arra
     $admin = az_has_role($actor, 'admin');
     $orderOwner = $admin ? '' : ' AND e.owner_id=?';
     $jobOwner = $admin ? '' : ' WHERE owner_id=?';
-    $open = $view === 'queue' ? "WHERE j.print_state IN ('queued','printing')
+    $open = $view === 'queue' ? "WHERE j.print_state IN ('queued','printing','batched')
         AND (j.order_state IS NULL OR j.order_state IN ('paid','partially_refunded'))" : '';
     $offset = ($page - 1) * 24;
     $query = $db->prepare("SELECT j.*, u.name AS creator, updater.name AS updated_by FROM (
@@ -116,7 +116,7 @@ function az_print_job_rows(PDO $db, array $actor, string $view, int $page): arra
 function az_print_job_row(PDO $db, string $source, string $id, array $actor): array
 {
     $sql = $source === 'order'
-        ? "SELECT e.*,p.*,o.state AS order_state FROM creative_print_orders p
+        ? "SELECT e.*,p.*,o.quantity,o.state AS order_state FROM creative_print_orders p
             JOIN commerce_orders o ON o.id=p.order_id JOIN creative_print_editions e ON e.id=p.edition_id
             WHERE o.id=? AND o.state IN ('paid','partially_refunded','refunded','disputed','reversed')"
         : 'SELECT *,NULL AS order_state FROM creative_print_jobs WHERE id=?';
@@ -138,6 +138,12 @@ function az_print_job_can_print(array $job, array $actor): bool
 {
     if (!az_creative_can_author($actor) || !az_print_job_available($job)) return false;
     return $job['print_method'] === 'self' ? (int)$job['owner_id'] === (int)$actor['id'] : az_has_role($actor, 'admin');
+}
+
+function az_print_job_artwork(array $job): array
+{
+    return $job['source'] === 'order' ? json_decode($job['images'], true, 8, JSON_THROW_ON_ERROR)
+        : ['outside' => $job['outside_asset'], 'inside' => $job['inside_asset']];
 }
 
 function az_print_job_actions(array $job, array $actor): array
@@ -164,11 +170,20 @@ function az_print_job_update(PDO $db, array $actor, array $body): void
     $job = az_print_job_row($db, $source, $id, $actor);
     if ($job['print_state'] !== $expected) throw new AzHttpError(409, 'This job changed. Review its current status.', 'print_job_changed');
     if (!isset(az_print_job_actions($job, $actor)[$state])) throw new AzHttpError(403, 'This print action is unavailable.', 'print_action_unavailable');
+    if (!az_print_job_set_state($db, $source, $id, $state, $expected, (int)$actor['id'])) {
+        throw new AzHttpError(409, 'This job changed. Review its current status.', 'print_job_changed');
+    }
+}
+
+function az_print_job_set_state(PDO $db, string $source, string $id, string $state, string $expected, int $actor, bool $requirePayable = true): bool
+{
     $sql = $source === 'order'
-        ? "UPDATE creative_print_orders SET print_state=?,print_updated_at=?,print_updated_by=? WHERE order_id=? AND print_state=?
-            AND EXISTS(SELECT 1 FROM commerce_orders o WHERE o.id=creative_print_orders.order_id AND o.state IN ('paid','partially_refunded'))"
+        ? 'UPDATE creative_print_orders SET print_state=?,print_updated_at=?,print_updated_by=? WHERE order_id=? AND print_state=?'
         : 'UPDATE creative_print_jobs SET print_state=?,print_updated_at=?,print_updated_by=? WHERE id=? AND print_state=?';
+    if ($source === 'order' && $requirePayable) {
+        $sql .= " AND EXISTS(SELECT 1 FROM commerce_orders o WHERE o.id=creative_print_orders.order_id AND o.state IN ('paid','partially_refunded'))";
+    }
     $query = $db->prepare($sql);
-    $query->execute([$state, az_now(), $actor['id'], $id, $expected]);
-    if ($query->rowCount() !== 1) throw new AzHttpError(409, 'This job changed. Review its current status.', 'print_job_changed');
+    $query->execute([$state, az_now(), $actor, $id, $expected]);
+    return $query->rowCount() === 1;
 }

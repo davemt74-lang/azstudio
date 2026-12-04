@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../includes/bootstrap.php';
 require_once __DIR__ . '/../includes/shop-homepage-view.php';
+require_once __DIR__ . '/../includes/creative-print-batches.php';
 
 function require_recovery_check(bool $condition, string $message): void
 {
@@ -99,3 +100,28 @@ require_recovery_check(az_schema_version($db) === 73 && !az_post_cards_ready($db
 unset($GLOBALS['az_database']);
 require_recovery_check(az_post_cards_ready(az_db()), 'Startup did not restore the missing post-card table.');
 echo "MySQL storefront stays available while the missing Stillroom table is repaired. Existing cards and catalog links survive.\n";
+
+$db = az_print_batches_db();
+require_recovery_check(az_print_batches_db() === $db && az_schema_version($db) === 73, 'Print batches must initialize on the existing database.');
+$newOrder = str_repeat('2', 32);
+$job = str_repeat('3', 32);
+$db->prepare('UPDATE creative_print_editions SET images=? WHERE id=?')
+    ->execute([json_encode(['outside' => $asset, 'inside' => $asset], JSON_THROW_ON_ERROR), $edition]);
+$db->prepare("INSERT INTO commerce_orders(id,external_reference,product_id,quantity,amount_cents,commission_bps,
+    commission_cents,state,recorded_by,created_at,paid_at,updated_at) VALUES(?,'batch-print-fixture',?,3,3600,0,0,'paid',100,?,?,?)")
+    ->execute([$newOrder, $product, $now, $now, $now]);
+$db->prepare("INSERT INTO creative_print_orders(order_id,edition_id,print_state) VALUES(?,?,'queued')")->execute([$newOrder, $edition]);
+$db->prepare("INSERT INTO creative_print_jobs(id,owner_id,card_id,card_revision,title,print_size,purpose,quantity,
+    print_method,print_state,outside_asset,inside_asset,request_hash,created_at)
+    VALUES(?,100,?,1,'Promotion fixture','4x6','promotion',2,'azhottie','queued',?,?,?,?)")
+    ->execute([$job, $card, $asset, $asset, str_repeat('4', 64), $now]);
+$selection = az_print_batch_selection(['order:' . $newOrder, 'job:' . $job]);
+$batchId = str_repeat('5', 32);
+az_print_batch_start($db, $actor, $batchId, $selection, 'super-b', 4);
+$batch = az_print_batch_get($db, $actor, $batchId);
+az_print_batch_require_jobs($db, $actor, $batch);
+require_recovery_check($batch['plan']['copies'] === 5 && $batch['plan']['sheets'] === 3, 'The batch did not retain both job quantities.');
+az_print_batch_finish($db, $actor, $batchId, 'printed');
+require_recovery_check(az_print_job_row($db, 'order', $newOrder, $actor)['print_state'] === 'printed'
+    && az_print_job_row($db, 'job', $job, $actor)['print_state'] === 'printed', 'Both MySQL print job types must commit together.');
+echo "MySQL lazily adds print batches and commits queued editions and promotion jobs together.\n";
