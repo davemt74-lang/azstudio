@@ -1,3 +1,9 @@
+## v1.76.0 — Paid Creator Club subscriptions
+
+Members can join approved monthly tiers through Stripe Checkout and manage billing from **My Clubs → Club billing**. A verified paid invoice grants access for its service period. Renewals extend access, and refunded, disputed, or ended subscriptions are checked before a member can load restricted posts and card images.
+
+Enable **Club subscriptions** in **Shop → Stripe payments** after configuring the Club webhook events and Stripe customer portal. Verify a test-mode subscription before enabling live checkout.
+
 ## v1.75.0 — Card posts and Club audiences
 
 Choose **Card** in **News & posts**, then pick one of your saved cards. The member feed and post page show its artwork in a touch-friendly 3D viewer. Models can use **Choose Card** in their Creator Club composer and select **Club / Subscriptions** to require access to an approved tier. The post and every card face use the same audience and review rules. Subscription checkout is still required for live paid access.

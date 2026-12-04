@@ -125,7 +125,7 @@ def check_upgrade_isolation(base, app, ids, creator, admin, guest):
                 store.sql(app, 'DROP TRIGGER block_print_upgrade')
 
         assert guest.request.get(base).status == 200
-        assert store.sql(app, 'SELECT version FROM studio_schema')[0]['version'] == 72
+        assert store.sql(app, 'SELECT version FROM studio_schema')[0]['version'] == 73
         assert store.sql(app, 'SELECT id FROM commerce_products WHERE id=?', (ids['hoodie'],))
     print('Storefront and catalog survive Stillroom upgrade failures and recover on retry: PASS', base, flush=True)
 

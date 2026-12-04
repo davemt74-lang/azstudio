@@ -19,6 +19,15 @@ try{
 }
 $owner=(int)$viewer['id']===$creatorId&&az_has_role($viewer,'model');
 $admin=az_has_role($viewer,'admin');
+$billingConfig=az_stripe_config();
+$billingAllowed=az_club_billing_available($billingConfig,az_db());
+$currentSubscriptions=[];
+if(!$owner){
+    foreach(az_club_subscription_rows(az_db(),(int)$viewer['id'],$creatorId) as $subscription){
+        if($subscription['mode']===$billingConfig['mode']&&!in_array($subscription['state'],['ended','expired'],true))
+            $currentSubscriptions[$subscription['tier_id']]=$subscription;
+    }
+}
 $tiers=az_creator_club_tiers($creatorId,$owner||$admin);
 $cursor=az_creator_club_request_value('cursor');
 $pageError='';
@@ -56,13 +65,22 @@ az_creator_club_navigation($owner?'manage':'',$viewer);
 <?php if($post['state']==='approved'&&!empty($post['published_at']))az_render_feed_engagement('club',$post['id'],$viewer); ?></article><?php endforeach; ?>
 <?php if(!empty($postPage['nextCursor'])): ?><div class="club-pagination"><a class="club-secondary" rel="next" href="<?= az_h(az_creator_club_link('creator-club.php',['creator'=>$creatorId,'cursor'=>$postPage['nextCursor']],'club-posts')) ?>">Load older posts <span aria-hidden="true">↓</span></a></div><?php endif; ?>
 </section>
-<section class="club-section" id="club-tiers"><header><div><p class="club-eyebrow">MEMBERSHIP PLANS</p><h2><?= $owner?'Manage membership tiers':'Creator subscriptions' ?></h2></div><span class="club-badge">Payments are not enabled</span></header><p class="club-muted"><?= $owner?'Approved tiers keep their benefits fixed. Archive a tier to hide it from new choices while preserving existing access.':'These are proposed membership plans. Following is free, and no subscription payment is taken here.' ?></p>
+<section class="club-section" id="club-tiers"><header><div><p class="club-eyebrow">MEMBERSHIP PLANS</p><h2><?= $owner?'Manage membership tiers':'Creator subscriptions' ?></h2></div><?php if(!$billingAllowed): ?><span class="club-badge">Payments are not enabled</span><?php elseif($billingConfig['mode']==='test'): ?><span class="club-badge">Stripe test mode</span><?php endif; ?></header><p class="club-muted"><?= $owner?'Approved tiers keep their benefits fixed. Archive a tier to hide it from new choices while preserving existing access.':($billingAllowed?'Memberships renew monthly. You can manage billing and cancel from My Clubs.':'You can follow this creator for free while subscription checkout is unavailable.') ?></p>
 <div class="club-grid">
-<?php foreach($tiers as $tier): ?><article class="club-card" data-club-tier="<?= az_h($tier['id']) ?>"><div class="club-card-top"><span class="club-badge club-badge-<?= az_h($tier['state']) ?>"><?= az_h(ucfirst($tier['state'])) ?></span><?php if(!empty($tier['archived'])): ?><span class="club-badge">Archived</span><?php endif; ?></div><h3><?= az_h($tier['title']) ?></h3><strong class="club-price">$<?= number_format(((int)$tier['monthly_cents'])/100,2) ?><span>/month · proposed</span></strong><p><?= nl2br(az_h($tier['description'])) ?></p>
+<?php foreach($tiers as $tier): ?><article class="club-card" data-club-tier="<?= az_h($tier['id']) ?>"><div class="club-card-top"><span class="club-badge club-badge-<?= az_h($tier['state']) ?>"><?= az_h(ucfirst($tier['state'])) ?></span><?php if(!empty($tier['archived'])): ?><span class="club-badge">Archived</span><?php endif; ?></div><h3><?= az_h($tier['title']) ?></h3><strong class="club-price">$<?= number_format(((int)$tier['monthly_cents'])/100,2) ?><span>/month<?= $tier['state']==='approved'&&$billingAllowed?'':' · proposed' ?></span></strong><p><?= nl2br(az_h($tier['description'])) ?></p>
 <?php if($owner||$admin)az_creator_club_feedback($tier); ?>
 <?php if($owner): ?>
 <?php if(in_array($tier['state'],['pending','rejected'],true)&&empty($tier['archived'])): ?><details class="club-disclosure"><summary>Edit &amp; resubmit tier</summary><div class="club-disclosure-body"><form class="club-form club-form-stacked" method="post" action="creator-club-action.php" data-club-form><?php az_creator_club_form_hidden('tier_update',$creatorId,$tier);az_creator_club_tier_fields($tier); ?><button type="submit" class="club-primary">Resubmit tier for review</button></form></div></details><?php endif; ?>
 <form class="club-inline" method="post" action="creator-club-action.php" data-club-form><?php az_creator_club_form_hidden(!empty($tier['archived'])?'tier_restore':'tier_archive',$creatorId,$tier); ?><button type="submit"><?= !empty($tier['archived'])?'Restore tier':'Archive tier' ?></button></form>
+<?php elseif (isset($currentSubscriptions[$tier['id']])): ?>
+  <a class="club-secondary" href="creator-club-billing.php">View Club billing</a>
+<?php elseif ($billingAllowed && $tier['state']==='approved' && empty($tier['archived'])): ?>
+  <form method="post" action="creator-club-billing.php" class="club-inline">
+    <input type="hidden" name="csrf" value="<?= az_h(az_csrf_token()) ?>">
+    <input type="hidden" name="tierId" value="<?= az_h($tier['id']) ?>">
+    <input type="hidden" name="revision" value="<?= (int)$tier['revision'] ?>">
+    <button type="submit" class="club-primary" name="action" value="subscribe"><?= $billingConfig['mode']==='test'?'Start test subscription':'Subscribe monthly' ?></button>
+  </form>
 <?php else: ?><button type="button" disabled aria-disabled="true">Subscription checkout not available</button><?php endif; ?></article><?php endforeach; ?>
 <?php if(!$tiers): ?><div class="club-empty"><h3>Membership tiers coming soon</h3><p><?= $owner?'Propose your first tier below when you are ready. Free follower posts work without a tier.':'You can follow this creator for free while membership plans are prepared.' ?></p></div><?php endif; ?>
 </div>
@@ -74,5 +92,5 @@ az_creator_club_navigation($owner?'manage':'',$viewer);
 ?>
 <section class="club-section" id="club-records"><header><div><p class="club-eyebrow">YOUR CLUB RECORDS</p><h2>Review &amp; access history</h2></div></header><details class="club-disclosure"><summary>Recent review activity <span><?= count($history) ?></span></summary><div class="club-disclosure-body"><?php if(!$history): ?><p class="club-muted">Staff decisions and your content changes will appear here.</p><?php else: ?><ol class="club-history"><?php foreach($history as $event): ?><li><strong><?= az_h(ucwords(str_replace('_',' ',(string)($event['event']??'')))) ?></strong><p><?= az_h((string)($event['object_title']??$event['object_type']??'Club item')) ?></p><?php if(!empty($event['note'])): ?><p><?= nl2br(az_h((string)$event['note'])) ?></p><?php endif; ?><small><?= az_h(substr((string)$event['created_at'],0,16)) ?> UTC</small></li><?php endforeach; ?></ol><?php endif; ?></div></details><details class="club-disclosure"><summary>Member access records <span><?= count($access) ?></span></summary><div class="club-disclosure-body"><p class="club-help">These records show granted access, not paid subscriber counts or revenue. Staff test access is disabled on production by default.</p><?php if(!$access): ?><p class="club-muted">No access records yet. Fans can follow your club for free.</p><?php else: ?><?php foreach($access as $record): ?><div class="club-access-record"><div><strong><?= az_h((string)($record['fan_name']??'Member')) ?></strong><p><?= az_h((string)($record['tier_title']??'Membership tier')) ?></p></div><div><span class="club-badge"><?= az_h(ucwords(str_replace('_',' ',(string)($record['status']??'recorded')))) ?></span><small>Ends <?= az_h(substr((string)$record['ends_at'],0,10)) ?></small></div></div><?php endforeach; ?><?php endif; ?></div></details></section>
 <?php endif; ?>
-<p class="club-footnote">Following is free. Subscription payments are not enabled.</p>
+<p class="club-footnote">Following is free. <?= $billingAllowed?'Subscriptions grant access to the selected tier after Stripe confirms payment.':'Subscription payments are not enabled.' ?></p>
 <?php az_creator_club_page_end($owner); ?>

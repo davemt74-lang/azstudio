@@ -101,10 +101,11 @@ function az_creator_club_feed_predicate(array $viewer,string $now,bool $includeM
         AND (p.media_id IS NULL OR EXISTS(SELECT 1 FROM personal_media pm WHERE pm.id=p.media_id AND pm.user_id=p.creator_id AND pm.revision=p.media_revision))
         AND ((p.audience='followers' AND EXISTS(SELECT 1 FROM creator_club_follows f WHERE f.creator_id=p.creator_id AND f.fan_id=?))";
     array_push($args,$now,$fan);
-    if(az_config()['features']['creator_club_test_grants']??false){
+    $allowed=az_club_access_origin_sql(az_db());
+    if($allowed!=='1=0'){
         $sql.=" OR (p.audience='tier' AND EXISTS(SELECT 1 FROM creator_club_tiers t WHERE t.id=p.tier_id AND t.creator_id=p.creator_id AND t.state='approved')
             AND EXISTS(SELECT 1 FROM creator_club_entitlements e WHERE e.fan_id=? AND e.creator_id=p.creator_id AND e.tier_id=p.tier_id
-                AND e.origin='admin_test' AND e.revoked_at IS NULL AND e.begins_at<=? AND e.ends_at>?))";
+                AND $allowed AND e.revoked_at IS NULL AND e.begins_at<=? AND e.ends_at>?))";
         array_push($args,$fan,$now,$now);
     }
     if($includeManaged){
