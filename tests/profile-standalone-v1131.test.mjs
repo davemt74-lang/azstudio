@@ -27,17 +27,16 @@ test('social profile starts with its cover directly under the universal header',
  assert.match(css,/@media\(max-width:720px\)/);
 });
 
-test('profile header keeps account menu, but shows no useless mobile sidebar button',()=>{
- const header=read('includes/universal-header.php');
- assert.match(header,/if \(\$current !== 'user' \&\& \$current !== 'live-director'/);
+test('profile header provides a working sidebar target and account menu',()=>{
  const code=`function az_has_role($u,$r){return in_array($r,$u['roles'],true);}function az_agent_activity_available($u){return ($u['status']??'active')==='active'&&(az_has_role($u,'admin')||az_has_role($u,'model')||az_has_role($u,'fan'));}function az_h($v){return htmlspecialchars((string)$v,ENT_QUOTES);}function az_is_installed(){return false;}function az_social_empty($id){return ['avatar_storage_name'=>null];}function az_url($p=''){return $p;}function az_csrf_token(){return 'fixture-token';}require ${JSON.stringify(new URL('includes/universal-header.php',root).pathname)}; $v=['id'=>10,'name'=>'Model Example','roles'=>['model']];ob_start();az_render_universal_header('user',$v);$social=ob_get_clean();ob_start();az_render_universal_header('dashboard',$v);$workspace=ob_get_clean();echo json_encode(['social'=>$social,'workspace'=>$workspace]);`;
  const result=spawnSync('php',['-d','display_errors=1','-r',code],{encoding:'utf8'});
  assert.equal(result.status,0,result.stderr||result.stdout);
  const rendered=JSON.parse(result.stdout);
  assert.match(rendered.social,/azh-global-header/);
  assert.match(rendered.social,/azh-account-menu/);
- assert.doesNotMatch(rendered.social,/id="azh-member-menu-button"/);
- assert.doesNotMatch(rendered.social,/class="azh-floating-sidebar"/);
+ assert.match(rendered.social,/id="azh-member-menu-button"/);
+ assert.match(rendered.social,/class="azh-floating-sidebar" id="azh-side-navigation"/);
  assert.match(rendered.workspace,/id="azh-member-menu-button"/);
+ assert.doesNotMatch(rendered.workspace,/class="azh-floating-sidebar"/);
 });
 

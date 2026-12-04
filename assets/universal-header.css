@@ -103,12 +103,10 @@
 .azh-floating-sidebar .azh-side-label { margin:16px 11px 5px; }
 .azh-floating-sidebar nav > .azh-side-label:first-child { margin-top:4px; }
 .azh-floating-sidebar .azh-side-foot { font-size:11px; color:#81737c; }
-.azh-floating-sidebar .azh-side-signout button { border:0; background:none; width:100%; text-align:left; cursor:pointer; }
 
 /* v1.11: desktop already has its full sidebar, so hamburger is mobile-only. */
 @media(min-width:851px){
-  #azh-global-header[data-authenticated="true"] .azh-global-header__menu-toggle--member{display:none!important}
-  .azh-floating-sidebar{display:none!important}
+  #azh-global-header[data-authenticated="true"] .azh-global-header__menu-toggle--member:not(.azh-global-header__menu-toggle--floating){display:none!important}
 }
 @media(max-width:850px){
   #azh-global-header[data-authenticated="true"] .azh-global-header__menu-toggle--member{display:inline-flex!important}

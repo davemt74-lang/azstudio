@@ -1,3 +1,9 @@
+## v1.77.0 — Feed, profile posts, and account navigation
+
+The news feed opens directly to posts. Administrators and models can open Create post from the header. Profile Posts show published updates available to the current viewer, with the same member, follower, and tier access as the feed. Authors can delete their posts from Post options.
+
+The account menu contains profile, settings, wishlist, order history and updates, and sign-out. Site tools are available from the sidebar.
+
 ## v1.76.0 — Paid Creator Club subscriptions
 
 Members can join approved monthly tiers through Stripe Checkout and manage billing from **My Clubs → Club billing**. A verified paid invoice grants access for its service period. Renewals extend access, and refunded, disputed, or ended subscriptions are checked before a member can load restricted posts and card images.

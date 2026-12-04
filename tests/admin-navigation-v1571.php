@@ -64,7 +64,7 @@ foreach ($hrefs[1] as $href) {
     nav_check(is_string($path) && is_file(__DIR__ . '/../' . $path), 'Navigation target does not exist: ' . $href);
 }
 
-$pages = ['shop-mail-admin'=>'commerce','shop-cart-admin'=>'commerce','shop-coupons'=>'commerce','shop-promotions'=>'commerce','accounts'=>'account','settings'=>'account','director'=>'content','interview'=>'content','editor'=>'content','publishing'=>'content','creator-analytics'=>'content','commerce'=>'commerce','creator-club-admin'=>'commerce','agent-chat'=>'agentic','admin'=>'platform','admin-studio'=>'platform'];
+$pages = ['shop-mail-admin'=>'commerce','shop-cart-admin'=>'commerce','shop-coupons'=>'commerce','shop-promotions'=>'commerce','shop-card-reviews'=>'commerce','shop-print-jobs'=>'commerce','accounts'=>'account','director'=>'content','interview'=>'content','editor'=>'content','publishing'=>'content','creator-analytics'=>'content','commerce'=>'commerce','creator-club-admin'=>'commerce','agent-chat'=>'agentic','admin'=>'platform','admin-studio'=>'platform'];
 foreach ($pages as $page => $group) {
     $pageHtml = navigation_fixture($page);
     $pageGroups = navigation_groups($pageHtml);
@@ -84,10 +84,18 @@ foreach (['shop-homepage-editor','creator-club-admin','creator-analytics','publi
 $editor = navigation_fixture('live-director', 'editor');
 nav_check(array_keys(navigation_groups($editor)) === ['content','platform'], 'Live editors only see their existing allowed navigation categories.');
 foreach (['accounts.php','admin.php','shop-homepage-editor.php','creator-club-admin.php','shop-mail-admin.php','shop-cart-admin.php','shop-coupons.php','shop-promotions.php'] as $href) nav_check(!str_contains($editor, 'href="' . $href . '"'), 'Admin destination leaked to live editor: ' . $href);
-foreach (['fan','model','professional'] as $role) {
-    $member = navigation_fixture('dashboard', $role);
-    nav_check(!str_contains($member, 'data-side-group='), 'Member workspace navigation must not change into admin navigation.');
-    nav_check(str_contains($member, 'MEMBERSHIP') && str_contains($member, 'href="account-settings.php"'), 'Member links must be preserved.');
+foreach (['admin','fan','model','professional','editor'] as $role) {
+    $route = $role === 'admin' ? 'news-admin' : 'dashboard';
+    $member = navigation_fixture($route, $role);
+    $full = navigation_fixture($route, $role, '', true);
+    if ($role !== 'admin') nav_check(!str_contains($member, 'data-side-group='), 'Members keep their system sidebar.');
+    foreach (['user.php','account-settings.php','wishlist.php','shop-orders.php','shop-notifications.php','logout.php'] as $url) {
+        nav_check(!str_contains($member, '"' . $url . '"'), 'Personal destination leaked into the sidebar: ' . $url);
+        nav_check(substr_count($full, '"' . $url . '"') === 1, 'Account destination must appear once: ' . $url);
+    }
+    nav_check(str_contains($member, 'href="feed.php"'), 'The news feed remains in the sidebar.');
+    nav_check(substr_count($member, 'href="shop.php"') === 1, 'The shop must appear once in the sidebar.');
+    if ($role !== 'fan') nav_check(substr_count($full, 'href="creative-studio.php"') === 1, 'The card builder must appear once across both menus.');
 }
 nav_check(!str_contains(navigation_fixture('dashboard'), 'data-side-group='), 'Admins returning to the member dashboard keep the member workspace navigation.');
 echo "Admin categories, existing routes, current groups, header integration and role visibility: PASS\n";

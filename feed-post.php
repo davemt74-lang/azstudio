@@ -3,8 +3,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/includes/bootstrap.php';
 require_once __DIR__ . '/includes/universal-header.php';
 require_once __DIR__ . '/includes/member-layout.php';
-require_once __DIR__ . '/includes/watch-views.php';
-require_once __DIR__ . '/includes/creative-card-links.php';
+require_once __DIR__ . '/includes/news-feed-view.php';
 $user = az_require_auth();
 header('Cache-Control: private, no-store');
 header('X-Content-Type-Options: nosniff');
@@ -28,7 +27,7 @@ try {
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="robots" content="noindex,nofollow"><title>Conversation · AZHottie</title>
   <link rel="stylesheet" href="assets/style.css"><link rel="stylesheet" href="assets/universal-header.css?v=1.18.1">
-  <link rel="stylesheet" href="assets/member-layout.css?v=1.57.1"><link rel="stylesheet" href="assets/news-feed.css?v=1.61.0">
+  <link rel="stylesheet" href="assets/news-feed.css?v=1.77.0">
   <link rel="stylesheet" href="assets/feed-engagement.css?v=1.62.0">
   <link rel="stylesheet" href="assets/post-card.css?v=1.75.0">
 </head>
@@ -38,7 +37,9 @@ try {
   <?php if ($error !== ''): ?><section class="azh-feed-empty" role="alert"><h1>Post unavailable</h1><p><?= az_h($error) ?></p></section>
   <?php else: ?>
     <article class="azh-feed-card">
-      <div class="azh-news-meta"><span class="azh-feed-source"><?= az_h($post['moduleLabel']) ?></span><span><?= az_h($post['credit']) ?></span><time datetime="<?= az_h($post['publishedAt']) ?>"><?= az_h(az_watch_date($post['publishedAt'])) ?></time></div>
+      <div class="azh-news-meta"><span class="azh-feed-source"><?= az_h($post['moduleLabel']) ?></span><span><?= az_h($post['credit']) ?></span><time datetime="<?= az_h($post['publishedAt']) ?>"><?= az_h(az_watch_date($post['publishedAt'])) ?></time>
+        <?php az_render_post_menu($post + ['url' => $post['originalUrl'], 'linkLabel' => 'Open original post'], $user); ?>
+      </div>
       <?php if ($post['title'] !== ''): ?><h1><?= az_h($post['title']) ?></h1><?php else: ?><h1 class="sr-only">Post conversation</h1><?php endif; ?>
       <p class="azh-feed-excerpt"><?= az_h($post['body']) ?></p>
       <?php if ($post['origin'] === 'news' && ($post['kind'] ?? '') === 'card') az_render_news_post_card($post['id']); ?>

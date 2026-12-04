@@ -24,8 +24,12 @@
    toggle.setAttribute('aria-label',currentOpen?'Close sidebar navigation':'Open sidebar navigation');
  };
  sync();
- toggle.addEventListener('click',()=>{if(!narrow())return;currentOpen=!currentOpen;sync();});
- document.addEventListener('keydown',event=>{if(event.key==='Escape'&&currentOpen){currentOpen=false;sync();toggle.focus();}});
+ toggle.addEventListener('click',()=>{if(layout&&!narrow())return;currentOpen=!currentOpen;sync();});
+ document.addEventListener('keydown',event=>{
+   if(event.key==='Escape'&&currentOpen&&(floating||narrow())&&!document.querySelector('dialog[open]')){
+     currentOpen=false;sync();toggle.focus();
+   }
+ });
  document.addEventListener('click',event=>{
    if(floating&&!floating.hidden&&!floating.contains(event.target)&&!toggle.contains(event.target)){currentOpen=false;sync();}
  });

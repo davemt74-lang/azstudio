@@ -12,7 +12,8 @@ test('shared sidebar removes redundant intro for all roles and routes', () => {
   assert.match(php,/ADMIN WORKSPACE/);
   assert.match(php,/MEMBERSHIP/);
   assert.match(php,/User Submissions/);
-  assert.match(php,/Sign out/);
+  assert.doesNotMatch(php,/Sign out/);
+  assert.match(read('includes/universal-header.php'),/Sign out/);
 });
 
 test('public pages and admin workspaces share updated sidebar navigation', () => {

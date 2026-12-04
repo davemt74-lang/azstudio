@@ -86,9 +86,9 @@ def check_card_posts(base, app, contexts, pages):
     fan.goto(base + 'feed-post.php?origin=news&id=' + news_id)
     expect(fan.frame_locator('[data-post-card-view]').locator('#profile-3d')).to_have_attribute('aria-pressed', 'true')
 
-    model.goto(base + 'creator-club.php')
-    model.locator('#club-new-post summary').click()
-    form = model.locator('#club-new-post form')
+    model.goto(base + 'feed.php')
+    model.get_by_role('link', name='Create post').click()
+    form = model.get_by_role('dialog', name='Create post').locator('form')
     form.get_by_role('button', name='Choose Card', exact=True).click()
     picker = model.get_by_role('dialog', name='Choose from My Cards')
     expect(picker.get_by_role('button', name='Model saved card')).to_be_visible()
@@ -100,7 +100,7 @@ def check_card_posts(base, app, contexts, pages):
     form.locator('[name="title"]').fill('A card for the Studio circle')
     form.locator('[name="rights_confirmed"]').check()
     form.get_by_role('button', name='Submit for review').click()
-    expect(model).to_have_url(base + 'creator-club.php?creator=101&done=1')
+    expect(model.get_by_text('Your post was submitted for review.')).to_be_visible()
     with sqlite3.connect(app / 'storage/interviews.sqlite') as db:
         post_id, revision = db.execute("SELECT id,revision FROM creator_club_posts WHERE title='A card for the Studio circle'").fetchone()
     path = base + 'creator-card.php?origin=club&post=' + post_id
@@ -114,7 +114,94 @@ def check_card_posts(base, app, contexts, pages):
     assert contexts[102].request.head(face).status == 200
     assert contexts[103].request.get(path).status == 404
     assert contexts[103].request.get(face, headers={'Range': 'bytes=0-31'}).status == 404
-    print('Owner-only card catalog, draft and member 3D posts, and tier-protected card artwork: PASS', flush=True)
+    fan.goto(base + 'user.php?id=101')
+    fan.get_by_role('link', name='Posts', exact=True).click()
+    expect(fan).to_have_url(base + 'user.php?id=101#profile-posts')
+    posts = fan.locator('#profile-posts')
+    expect(posts.get_by_role('heading', name='A card for the Studio circle')).to_be_visible()
+    expect(posts.frame_locator('[data-post-card-view]').locator('#profile-3d')).to_have_attribute('aria-pressed', 'true')
+    assert 'A card for the Studio circle' not in contexts[103].request.get(base + 'user.php?id=101').text()
+    model.goto(base + 'user.php')
+    card = model.locator('#profile-posts [data-post-id="' + post_id + '"]')
+    card.get_by_label('Post options').click()
+    delete = card.get_by_role('link', name='Delete post', exact=True)
+    victim_url = delete.get_attribute('href')
+    assert contexts[102].request.get(victim_url).status == 404
+    delete.click()
+    expect(model.get_by_role('heading', name='Delete post?')).to_be_visible()
+    model.get_by_role('link', name='Cancel').click()
+    expect(card).to_be_visible()
+    card.get_by_label('Post options').click()
+    card.get_by_role('link', name='Delete post', exact=True).click()
+    model.get_by_role('button', name='Delete post', exact=True).click()
+    expect(card).to_have_count(0)
+    assert contexts[102].request.get(path).status == 404
+    assert contexts[102].request.head(face).status == 404
+    print('Card catalog, model post modal, protected 3D cards on profiles and author deletion: PASS', flush=True)
+
+
+def check_basic_feed_and_profiles(base, app, contexts, pages, browser):
+    admin, model, fan = (pages[user] for user in (100, 101, 102))
+    for page in (admin, model, fan):
+        page.goto(base + 'feed.php')
+        assert page.locator('.azh-feed-card').count()
+        assert page.locator('.azh-feed-toolbar, .azh-feed-aside, .azh-canvas-topline, .azh-news-heading, #azh-agent-dock').count() == 0
+    assert fan.get_by_role('link', name='Create post').count() == 0
+    admin.locator('#azh-account-menu summary').click()
+    account = admin.locator('#azh-account-menu')
+    for name in ['My profile', 'Account settings', 'My wishlist', 'My orders', 'Order updates']:
+        expect(account.get_by_role('link', name=name, exact=True)).to_be_visible()
+        assert admin.locator('#azh-side-navigation').get_by_role('link', name=name, exact=True).count() == 0
+    assert account.get_by_role('link', name='Photo Editor & Card Builder').count() == 0
+    expect(admin.locator('#azh-side-navigation').get_by_role('link', name='Photo Editor & Card Builder')).to_be_visible()
+    create = admin.get_by_role('link', name='Create post')
+    create.click()
+    dialog = admin.get_by_role('dialog', name='Create post')
+    expect(dialog).to_be_visible()
+    admin.keyboard.press('Escape')
+    expect(dialog).not_to_be_visible()
+    expect(create).to_be_focused()
+    create.click()
+    dialog.locator('[name="title"]').fill('Published from the feed popup')
+    dialog.get_by_role('button', name='Post', exact=True).click()
+    expect(dialog.get_by_role('alert')).to_contain_text('Write a post')
+    expect(dialog.locator('[name="title"]')).to_have_value('Published from the feed popup')
+    dialog.locator('[name="body"]').fill('This post was published directly from the feed.')
+    dialog.get_by_role('button', name='Post', exact=True).click()
+    expect(admin.get_by_role('status').filter(has_text='Your post is published')).to_be_visible()
+    with sqlite3.connect(app / 'storage/interviews.sqlite') as db:
+        post_id, revision = db.execute("SELECT id,revision FROM news_posts WHERE title='Published from the feed popup'").fetchone()
+        db.execute("UPDATE user_social_profiles SET visibility='public' WHERE user_id=101")
+    with browser.new_context() as guest:
+        guest_page = guest.new_page()
+        guest_page.goto(base + 'user.php?id=101')
+        expect(guest_page.get_by_role('link', name='Sign in to view posts')).to_be_visible()
+        assert guest_page.locator('#profile-posts [data-post-key]').count() == 0
+
+    admin.goto(base + 'user.php')
+    admin.locator('#azh-member-menu-button').click()
+    expect(admin.locator('.azh-floating-sidebar').get_by_role('link', name='News feed')).to_be_visible()
+    admin.keyboard.press('Escape')
+    expect(admin.locator('.azh-floating-sidebar')).not_to_be_visible()
+    profile = admin.locator('#profile-posts')
+    expect(profile.get_by_role('heading', name='Published from the feed popup')).to_be_visible()
+    keys = profile.locator('[data-post-key]')
+    assert keys.count() == 12
+    profile.get_by_role('link', name='Load more').click()
+    expect(profile.get_by_role('status')).to_have_text('All posts loaded.')
+    all_keys = keys.evaluate_all('(posts) => posts.map(post => post.dataset.postKey)')
+    assert len(all_keys) > 12 and len(all_keys) == len(set(all_keys))
+    form = {'origin': 'news', 'id': post_id, 'revision': str(revision), 'returnTo': 'profile'}
+    assert contexts[100].request.post(base + 'post-delete.php', form=form).status == 403
+    assert contexts[102].request.post(base + 'post-delete.php', form={**form, 'csrf': csrf(fan)}).status == 403
+    post = profile.locator('[data-post-id="' + post_id + '"]')
+    post.get_by_label('Post options').click()
+    post.get_by_role('link', name='Delete post', exact=True).click()
+    admin.get_by_role('button', name='Delete post', exact=True).click()
+    expect(post).to_have_count(0)
+    assert contexts[102].request.get(base + 'feed.php?post=' + post_id).status == 404
+    assert contexts[100].request.get(base + 'news-admin.php?edit=' + post_id).status == 404
+    print('Feed-only landing, menus, popup validation, profile pagination and authorized post deletion: PASS', flush=True)
 
 
 def check_feed(browser, base, app, seeded, clip):
@@ -244,12 +331,19 @@ def check_feed(browser, base, app, seeded, clip):
     fan.reload()
     assert fan.locator('.azh-feed-card').count() == 0
 
+    check_basic_feed_and_profiles(base, app, contexts, pages, browser)
     for width in [1440, 768, 390, 320]:
         for actor, route in [(100, 'news-admin.php'), (101, 'feed.php'), (102, 'feed.php')]:
             page = pages[actor]
             page.set_viewport_size({'width': width, 'height': 900})
             page.goto(base + route)
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 2'), (route, width)
+            if actor == 101:
+                page.get_by_role('link', name='Create post').click()
+                modal = page.get_by_role('dialog', name='Create post')
+                expect(modal.get_by_role('button', name='Club / Subscriptions')).to_be_visible()
+                assert modal.evaluate('(node) => node.scrollWidth <= node.clientWidth + 2')
+                modal.get_by_role('button', name='Close', exact=True).click()
             page.screenshot(path=str(OUT / f'{actor}-{width}.png'))
     assert errors == [], errors
     print('Current product eligibility and responsive feed/composer at 1440, 768, 390 and 320 pixels: PASS', flush=True)
