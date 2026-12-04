@@ -137,8 +137,12 @@ def new_print_job(studio, purpose, quantity, printer, button='Create print job')
     form.get_by_label('Number of cards').fill(str(quantity))
     form.get_by_label('Who prints this job?').select_option(printer)
     form.get_by_role('button', name='Create job', exact=True).click()
-    expect(studio.locator('#toast-text')).to_have_text('Print job queued', timeout=60000)
-    expect(form).to_be_hidden()
+    # The previous request can leave the same success text in the toast.
+    try:
+        expect(form).to_be_hidden(timeout=60000)
+    except AssertionError as error:
+        raise AssertionError(f'Print job did not finish: {form.locator("#print-job-status").text_content()}') from error
+    expect(studio.locator('#toast-text')).to_have_text('Print job queued')
 
 
 def check_local_prints(studio, page, app):
