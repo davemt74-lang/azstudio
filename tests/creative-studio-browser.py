@@ -43,6 +43,90 @@ def publish(workspace, name, club_post=None, protect=False):
     expect(workspace.get_by_role('button', name='Copy card link for ' + name)).to_be_visible()
 
 
+def legacy_photo(app, photo_id):
+    photo = store.sql(app, 'SELECT name,revision,payload FROM creative_projects WHERE id=?', (photo_id,))[0]
+    payload = json.loads(photo['payload'])
+    payload.pop('adjustments', None)
+    for layer in payload['layers']:
+        for field in ('adjustments', 'feather', 'pulseBorder', 'borderColor'):
+            layer.pop(field, None)
+    photo['payload'] = json.dumps(payload, separators=(',', ':'))
+    store.sql(app, 'UPDATE creative_projects SET payload=? WHERE id=?', (photo['payload'], photo_id))
+    return photo
+
+
+def verify_photo_effects(studio):
+    canvas = studio.locator('#canvas')
+    top = studio.get_by_role('button', name='shop-demo-lounge-v157', exact=True)
+    bottom = studio.get_by_role('button', name='shop-demo-bottle-v157', exact=True)
+    bottom.click()
+    expect(bottom).to_have_attribute('aria-pressed', 'true')
+    canvas.click()
+    expect(top).to_have_attribute('aria-pressed', 'true')
+    layer_alpha = """() => {
+        const bitmap = activeLayer().bitmap;
+        return bitmap.getContext("2d").getImageData(bitmap.width >> 1, bitmap.height >> 1, 1, 1).data[3];
+    }"""
+    assert canvas.evaluate(layer_alpha) == 255
+    studio.locator('[data-tool=erase]').click()
+    studio.get_by_label('Eraser strength').fill('50')
+    canvas.click()
+    assert 119 <= canvas.evaluate(layer_alpha) <= 135
+    studio.get_by_label('Eraser strength').fill('100')
+    canvas.click()
+    assert canvas.evaluate(layer_alpha) == 0
+    studio.locator('#undo').click()
+    assert 119 <= canvas.evaluate(layer_alpha) <= 135
+    studio.locator('[data-tool=move]').click()
+    pixel = """async canvas => {
+        await new Promise(requestAnimationFrame);
+        return [...canvas.getContext("2d").getImageData(canvas.width >> 2, canvas.height >> 2, 1, 1).data];
+    }"""
+    before = canvas.evaluate(pixel)
+    studio.locator('#layer-effects summary').click()
+    expect(studio.locator('#adjust-hue')).to_have_value('0')
+    studio.locator('#adjust-hue').fill('35')
+    studio.locator('#adjust-saturation').fill('-35')
+    studio.locator('#adjust-contrast').fill('20')
+    studio.locator('#adjust-brightness').fill('-25')
+    studio.locator('#adjust-hdr').fill('45')
+    assert canvas.evaluate(pixel) != before
+    studio.locator('#feather').fill('26')
+    studio.locator('#pulse-border').check()
+    expect(studio.locator('#feather-value')).to_have_text('26%')
+    layer_pixel = canvas.evaluate(pixel)
+    studio.locator('#adjust-image').click()
+    expect(studio.locator('#adjust-hue')).to_have_value('0')
+    expect(studio.locator('#feather')).to_be_hidden()
+    studio.locator('#adjust-brightness').fill('32')
+    assert canvas.evaluate(pixel) != layer_pixel
+
+
+def verify_saved_effects(studio, name):
+    studio.locator('#saved-link').click()
+    studio.get_by_role('button', name='Edit ' + name, exact=True).click()
+    expect(studio.locator('#photo-name')).to_have_value(name)
+    expect(studio.locator('#layer-list .layer-row')).to_have_count(2)
+    studio.locator('#layer-effects summary').click()
+    for slider, value in [('hue', '35'), ('saturation', '-35'), ('contrast', '20'), ('brightness', '-25'), ('hdr', '45')]:
+        expect(studio.locator('#adjust-' + slider)).to_have_value(value)
+    expect(studio.locator('#feather')).to_have_value('26')
+    expect(studio.locator('#pulse-border')).to_be_checked()
+    studio.locator('#adjust-image').click()
+    expect(studio.locator('#adjust-brightness')).to_have_value('32')
+
+
+def add_account_photos(studio, button, names, multiple):
+    button.click()
+    picker = studio.locator('#studio-photo-dialog')
+    expect(picker).to_be_visible()
+    for name in names:
+        picker.get_by_role('button', name=name, exact=True).click()
+    if multiple:
+        picker.get_by_role('button', name='Add selected', exact=True).click()
+    expect(picker).to_be_hidden()
+
+
 def check(browser, base, app, ids):
     club_post = php_fixture(app, """
     az_social_save(['revision'=>0,'visibility'=>'public','handle'=>'card-fixture-model'],101);
@@ -78,6 +162,7 @@ def check(browser, base, app, ids):
     workspace.locator('#save').click()
     expect(workspace.locator('#toast-text')).to_have_text('Saved to Saved Photos')
     photo_id = store.sql(app, "SELECT id FROM creative_projects WHERE kind='photo'")[0]['id']
+    original = legacy_photo(app, photo_id)
     private_asset = store.sql(app, 'SELECT preview_asset FROM creative_projects WHERE id=?', (photo_id,))[0]['preview_asset']
     assert customer.request.get(base + 'creative-studio-api.php?action=project&id=' + photo_id).status == 403
     assert guest.request.get(base + 'creative-media.php?id=' + private_asset).status == 401
@@ -90,12 +175,64 @@ def check(browser, base, app, ids):
     studio.locator('#saved-link').click()
     studio.get_by_role('button', name='Edit Account photo').click()
     expect(studio.locator('#layer-list .layer-row')).to_have_count(2)
+    build.emulate_media(reduced_motion='reduce')
+    verify_photo_effects(studio)
+    studio.locator('#photo-name').fill('Adjusted copy')
+    expect(studio.locator('#save')).to_have_accessible_name('Save copy')
+    lost_responses = []
+
+    def lose_save_confirmation(route):
+        response = route.fetch()
+        lost_responses.append(response.ok)
+        route.abort()
+
+    build.route(re.compile(r'/creative-studio-api\.php\?action=save$'), lose_save_confirmation, times=1)
+    studio.locator('#save').click()
+    expect(studio.locator('#toast-text')).to_contain_text(re.compile('Failed to fetch|could not save', re.I))
+    assert lost_responses == [True]
+    copies = store.sql(app, "SELECT id,revision FROM creative_projects WHERE name='Adjusted copy'")
+    assert len(copies) == 1 and copies[0]['revision'] == 1
+    studio.locator('#save').click()
+    expect(studio.locator('#toast-text')).to_have_text('Copy saved to Saved Photos')
+    assert copies == store.sql(app, "SELECT id,revision FROM creative_projects WHERE name='Adjusted copy'")
+    assert original == store.sql(app, 'SELECT name,revision,payload FROM creative_projects WHERE id=?', (photo_id,))[0]
+    assert customer.request.get(base + 'creative-studio-api.php?action=project&id=' + copies[0]['id']).status == 403
+
+    photo.emulate_media(reduced_motion='reduce')
+    verify_saved_effects(workspace, 'Adjusted copy')
+    for width in (390, 320):
+        photo.set_viewport_size({'width': width, 'height': 844})
+        assert workspace.locator('#layer-effects .effects-panel').evaluate(
+            'panel => panel.getBoundingClientRect().left >= 0 && panel.getBoundingClientRect().right <= innerWidth'
+        )
+    photo.set_viewport_size({'width': 1280, 'height': 800})
+    workspace.locator('#export').click()
+    workspace.locator('#export-format').select_option('project')
+    with photo.expect_download() as download:
+        workspace.locator('#export-form').get_by_role('button', name='Download', exact=True).click()
+    assert download.value.suggested_filename == 'Adjusted copy.stillroom'
+    project_path = download.value.path()
+    project = json.loads(project_path.read_text())
+    assert project['adjustments'] == {'brightness': 32}
+    assert project['layers'][-1]['adjustments'] == {'hue': 35, 'saturation': -35, 'contrast': 20, 'brightness': -25, 'hdr': 45}
+    assert project['layers'][-1]['feather'] == 26 and project['layers'][-1]['pulseBorder']
+    workspace.locator('#project-input').set_input_files({
+        'name': 'Adjusted copy.stillroom', 'mimeType': 'application/json', 'buffer': project_path.read_bytes(),
+    })
+    expect(workspace.locator('#toast-text')).to_have_text('Editable project opened')
+    workspace.locator('#layer-effects summary').click()
+    expect(workspace.locator('#adjust-hue')).to_have_value('35')
+    workspace.locator('#adjust-image').click()
+    expect(workspace.locator('#adjust-brightness')).to_have_value('32')
+
     studio.locator('#card-maker-link').click()
     builder = studio.frame_locator('#card-maker-frame')
+    add_account_photos(studio, builder.locator('#single-upload [data-studio-photo]'), ['Adjusted copy'], False)
+    expect(builder.locator('#photo-file-name')).to_have_text('Adjusted copy.png')
     builder.locator('#panel-plugin').select_option('collage')
-    builder.locator('#collage-photos [data-studio-photo]').click()
-    studio.get_by_role('button', name='Account photo', exact=True).click()
-    expect(studio.locator('#studio-photo-dialog')).to_be_hidden()
+    add_account_photos(studio, builder.locator('#collage-photos [data-studio-photo]'),
+                       ['Adjusted copy', 'Account photo'], True)
+    expect(builder.locator('#collage-tile option')).to_have_count(2)
     builder.locator('#edit-collage').click()
     builder.locator('#canvas-video').click()
     with build.expect_file_chooser() as chooser:
@@ -104,13 +241,28 @@ def check(browser, base, app, ids):
     expect(builder.locator('#tile-video-file')).to_have_text(movie.name)
     builder.locator('#tile-video-form').get_by_role('button', name='Apply', exact=True).click()
     expect(builder.locator('#tile-video-dialog')).to_be_hidden()
+    builder.locator('#edit-collage').click()
+    builder.locator('#tab-left').click()
+    builder.locator('#panel-plugin').select_option('centerfold-multi')
+    builder.locator('#edit-overlays').click()
+    builder.locator('#saved-overlays').click()
+    studio.locator('#studio-photo-close').click()
+    expect(builder.locator('#saved-overlays')).to_be_enabled()
+    add_account_photos(studio, builder.locator('#saved-overlays'), ['Adjusted copy', 'Account photo'], True)
+    expect(builder.locator('#overlay-layer option')).to_have_count(2)
+    builder.locator('#overlay-angle').fill('26')
+    builder.locator('#overlay-angle').press('Tab')
     studio.locator('#save-card').click()
     studio.locator('#card-name').fill('Studio print card')
     studio.locator('#confirm-save-card').click()
     expect(studio.locator('#toast-text')).to_contain_text('Card saved')
     card = store.sql(app, "SELECT id,payload FROM creative_projects WHERE kind='card'")[0]
     card_id = card['id']
-    clips = json.loads(card['payload'])['media']['clips']
+    card_data = json.loads(card['payload'])
+    overlays = card_data['design']['centerfold']['overlays']
+    assert [layer['fileName'] for layer in overlays] == ['Adjusted copy.png', 'Account photo.png']
+    assert overlays[1]['angle'] == 26
+    clips = card_data['media']['clips']
     assert len(clips) == 1 and clips[0].get('file'), clips
     clip_id = clips[0]['id']
     card_url = base + 'creator-card.php?id=' + card_id
@@ -214,7 +366,7 @@ def check(browser, base, app, ids):
     assert customer.request.get(card_url).status == 404
     assert customer.request.get(stream).status == 404
     assert not errors, errors
-    print('Account photo layers and card saves, password-protected uploads, model profile, product link, signed live purchase and Club revocation: PASS', base, flush=True)
+    print('Stillroom photo effects, Save Copy retry, legacy and cross-device projects, Saved Photos overlays, publishing, live checkout and Club access: PASS', base, flush=True)
     for context in [creator, second_device, customer, admin, guest]:
         context.close()
 

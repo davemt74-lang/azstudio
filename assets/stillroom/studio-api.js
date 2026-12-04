@@ -109,7 +109,7 @@ const studioStore = (() => {
     return {...await decode(data), ...project};
   }
 
-  const template = name => fetch('assets/stillroom/' + name, {credentials: 'same-origin'}).then(response => {
+  const template = name => fetch('assets/stillroom/' + name, {credentials: 'same-origin', cache: 'no-cache'}).then(response => {
     if (!response.ok) throw new Error('This Creative Studio view could not be loaded.');
     return response.text();
   });

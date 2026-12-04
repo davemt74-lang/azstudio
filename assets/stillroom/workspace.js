@@ -226,7 +226,7 @@ async function loadCardProfile(rawId) {
     const card = await studioStore.read(id, "cardPreview");
     if (run !== cardLibraryRun) return;
     if (!card) {
-      status.textContent = "This card was not found in this browser.";
+      status.textContent = "This card is unavailable.";
       return;
     }
     const html = await makePublicProfile(card);
@@ -437,20 +437,22 @@ const canvas = $("canvas");
 const ctx = canvas.getContext("2d");
 const stage = $("work-scroll");
 const frame = $("canvas-frame");
-const state = { width: 0, height: 0, layers: [], activeId: null, name: "", photoId: null };
+const state = { width: 0, height: 0, layers: [], activeId: null, name: "", photoId: null, adjustments: null };
 let tool = "move";
 let zoom = 1;
 let fit = true;
 let selection = null;
 let gesture = null;
 let clipboard = null;
-let opacityEdit = null;
+let propertyEdit = null;
+let adjustmentScope = "layer";
 let draggedId = null;
 let dragDepth = 0;
 let fileAction = "open";
 let textLayerId = null;
 let change = Symbol();
 let savedChange = change;
+let pendingPhotoSave = null;
 let busy = false;
 let cardMakerReady = false;
 let lastEditorImageAvailability;
@@ -466,6 +468,15 @@ const MAX_PROJECT_PIXELS = 128_000_000;
 const PROJECT_FORMAT = "stillroom-project";
 const PROJECT_VERSION = 1;
 const PNG_DATA_PREFIX = "data:image/png;base64,";
+const DEFAULT_BORDER_COLOR = "#6139ca";
+const PREVIEW_LAYER_EFFECT_SIDE = 1600;
+const MAX_LAYER_EFFECT_PREVIEWS = 8;
+const MAX_EFFECT_PREVIEW_PIXELS = 1_600_000;
+const layerEffectPreviews = new Map();
+const COLOR_ADJUSTMENTS = {
+  hue: [-180, 180], saturation: [-100, 100], contrast: [-100, 100], brightness: [-100, 100], hdr: [0, 100]
+};
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const TEXT_FONTS = { sans: "Arial, sans-serif", serif: "Georgia, serif", mono: '"Courier New", monospace' };
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
@@ -487,12 +498,15 @@ function duplicate(source) {
 }
 
 function layerRecord(bitmap, name, type = "Image layer", x = 0, y = 0) {
-  return { id: makeId(), bitmap, name, type, x, y, opacity: 1, visible: true };
+  return {
+    id: makeId(), bitmap, name, type, x, y, opacity: 1, visible: true,
+    feather: 0, pulseBorder: false, borderColor: DEFAULT_BORDER_COLOR
+  };
 }
 
 function setActive(id) {
-  if (gesture) return;
-  finishOpacity();
+  if (gesture || id === state.activeId) return;
+  finishPropertyEdit();
   state.activeId = id;
   renderLayers();
   updateControls();
@@ -508,7 +522,7 @@ function restoreFocus(callback) {
 function snapshot() {
   return {
     width: state.width, height: state.height, activeId: state.activeId,
-    change, layers: state.layers.map(layer => ({ ...layer }))
+    change, adjustments: state.adjustments, layers: state.layers.map(layer => ({ ...layer }))
   };
 }
 
@@ -542,7 +556,7 @@ function commit(before, fullRender = true) {
 
 function restore(from, to) {
   if (gesture || busy) return;
-  finishOpacity();
+  finishPropertyEdit();
   if (!from.length) return;
   to.push(snapshot());
   const next = from.pop();
@@ -550,6 +564,7 @@ function restore(from, to) {
   state.height = next.height;
   state.layers = next.layers;
   state.activeId = next.activeId;
+  state.adjustments = next.adjustments;
   change = next.change;
   selection = null;
   render();
@@ -602,12 +617,148 @@ function layerMatrix(layer) {
     .translateSelf(-layer.bitmap.width / 2, -layer.bitmap.height / 2);
 }
 
-function drawLayer(target, layer, offsetX = 0, offsetY = 0) {
+function normalizeAdjustments(value) {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid color adjustment settings.");
+  const result = {};
+  for (const [name, [min, max]] of Object.entries(COLOR_ADJUSTMENTS)) {
+    const amount = value[name] ?? 0;
+    if (!Number.isInteger(amount) || amount < min || amount > max) throw new Error("Invalid color adjustment settings.");
+    if (amount) result[name] = amount;
+  }
+  return Object.keys(result).length ? result : null;
+}
+
+function sameAdjustments(first, second) {
+  return Object.keys(COLOR_ADJUSTMENTS).every(name => (first?.[name] ?? 0) === (second?.[name] ?? 0));
+}
+
+function applyColorAdjustments(target, width, height, adjustments) {
+  const hue = (adjustments.hue ?? 0) * Math.PI / 180;
+  const saturation = 1 + (adjustments.saturation ?? 0) / 100;
+  const brightness = 1 + (adjustments.brightness ?? 0) / 100;
+  const contrast = 1 + (adjustments.contrast ?? 0) / 100;
+  const hdr = (adjustments.hdr ?? 0) / 100;
+  const tone = new Uint8ClampedArray(256);
+  for (let input = 0; input < tone.length; input++) {
+    const value = clamp((input / 255 * brightness - .5) * contrast + .5, 0, 1);
+    // Compress the tonal range while anchoring black, middle gray, and white.
+    const lift = 1.6 * hdr * value * (1 - value) * (1 - 2 * value);
+    tone[input] = 255 * (value + lift);
+  }
+  const colorMix = hue !== 0 || saturation !== 1;
+  const cosine = Math.cos(hue);
+  const sine = Math.sin(hue);
+  const rr = .213 + .787 * cosine - .213 * sine;
+  const rg = .715 - .715 * cosine - .715 * sine;
+  const rb = .072 - .072 * cosine + .928 * sine;
+  const gr = .213 - .213 * cosine + .143 * sine;
+  const gg = .715 + .285 * cosine + .140 * sine;
+  const gb = .072 - .072 * cosine - .283 * sine;
+  const br = .213 - .213 * cosine - .787 * sine;
+  const bg = .715 - .715 * cosine + .715 * sine;
+  const bb = .072 + .928 * cosine + .072 * sine;
+  const image = target.getImageData(0, 0, width, height);
+  const data = image.data;
+  for (let index = 0; index < data.length; index += 4) {
+    if (!data[index + 3]) continue;
+    const r = data[index];
+    const g = data[index + 1];
+    const b = data[index + 2];
+    if (colorMix) {
+      const red = rr * r + rg * g + rb * b;
+      const green = gr * r + gg * g + gb * b;
+      const blue = br * r + bg * g + bb * b;
+      const gray = .213 * red + .715 * green + .072 * blue;
+      data[index] = tone[clamp(Math.round(gray + saturation * (red - gray)), 0, 255)];
+      data[index + 1] = tone[clamp(Math.round(gray + saturation * (green - gray)), 0, 255)];
+      data[index + 2] = tone[clamp(Math.round(gray + saturation * (blue - gray)), 0, 255)];
+    } else {
+      data[index] = tone[r];
+      data[index + 1] = tone[g];
+      data[index + 2] = tone[b];
+    }
+  }
+  target.putImageData(image, 0, 0);
+}
+
+function layerEffectsBitmap(layer, preview) {
+  const { bitmap, feather, adjustments } = layer;
+  if (!feather && !adjustments) return bitmap;
+  const cached = preview && layerEffectPreviews.get(layer.id);
+  if (cached?.bitmap === bitmap && cached.feather === feather && cached.adjustments === adjustments) return cached.canvas;
+  const scale = preview ? Math.min(1, PREVIEW_LAYER_EFFECT_SIDE / Math.max(bitmap.width, bitmap.height)) : 1;
+  const width = Math.max(1, Math.round(bitmap.width * scale));
+  const height = Math.max(1, Math.round(bitmap.height * scale));
+  const result = cached?.canvas ?? surface(width, height);
+  if (result.width !== width) result.width = width;
+  if (result.height !== height) result.height = height;
+  const target = result.getContext("2d");
+  target.clearRect(0, 0, width, height);
+  target.drawImage(bitmap, 0, 0, width, height);
+  if (adjustments) applyColorAdjustments(target, width, height, adjustments);
+  if (feather) {
+    // Both ramps have the same pixel width, even on a non-square layer.
+    const radius = Math.min(width, height) * feather / 200;
+    target.globalCompositeOperation = "destination-in";
+    for (const [x, y] of [[width, 0], [0, height]]) {
+      const stop = radius / (x || y);
+      const mask = target.createLinearGradient(0, 0, x, y);
+      mask.addColorStop(0, "transparent");
+      mask.addColorStop(stop, "#000");
+      mask.addColorStop(1 - stop, "#000");
+      mask.addColorStop(1, "transparent");
+      target.fillStyle = mask;
+      target.fillRect(0, 0, width, height);
+    }
+    target.globalCompositeOperation = "source-over";
+  }
+  if (preview) {
+    layerEffectPreviews.delete(layer.id);
+    layerEffectPreviews.set(layer.id, { bitmap, feather, adjustments, canvas: result });
+    if (layerEffectPreviews.size > MAX_LAYER_EFFECT_PREVIEWS) layerEffectPreviews.delete(layerEffectPreviews.keys().next().value);
+  }
+  return result;
+}
+
+function borderWidth(bitmap) {
+  return Math.min(bitmap.width, bitmap.height) * .025;
+}
+
+function drawLayer(target, layer, offsetX = 0, offsetY = 0, pulse = 1, preview = false) {
+  const { bitmap } = layer;
   const matrix = layerMatrix(layer);
   target.save();
   target.transform(matrix.a, matrix.b, matrix.c, matrix.d, matrix.e + offsetX, matrix.f + offsetY);
-  target.drawImage(layer.bitmap, 0, 0);
+  target.drawImage(layerEffectsBitmap(layer, preview), 0, 0, bitmap.width, bitmap.height);
+  if (layer.pulseBorder) {
+    const border = borderWidth(bitmap);
+    target.globalAlpha *= pulse;
+    target.fillStyle = layer.borderColor ?? DEFAULT_BORDER_COLOR;
+    target.beginPath();
+    target.rect(0, 0, bitmap.width, bitmap.height);
+    target.rect(border, border, bitmap.width - 2 * border, bitmap.height - 2 * border);
+    target.fill("evenodd");
+  }
   target.restore();
+}
+
+function layerAt(pos) {
+  for (let index = state.layers.length - 1; index >= 0; index--) {
+    const layer = state.layers[index];
+    if (!layer.visible || layer.opacity <= 0) continue;
+    const { bitmap } = layer;
+    const { x, y } = layerMatrix(layer).invertSelf().transformPoint(pos);
+    if (x < 0 || y < 0 || x >= bitmap.width || y >= bitmap.height) continue;
+    const dx = Math.min(x, bitmap.width - x);
+    const dy = Math.min(y, bitmap.height - y);
+    if (layer.pulseBorder && Math.min(dx, dy) <= borderWidth(bitmap)) return layer;
+    const radius = Math.min(bitmap.width, bitmap.height) * (layer.feather ?? 0) / 200;
+    const fade = radius ? Math.min(1, dx / radius) * Math.min(1, dy / radius) : 1;
+    const alpha = bitmap.getContext("2d").getImageData(Math.floor(x), Math.floor(y), 1, 1).data[3];
+    if (alpha * fade * layer.opacity >= 1) return layer;
+  }
+  return null;
 }
 
 function renderLayerArea(layer, bounds) {
@@ -616,35 +767,47 @@ function renderLayerArea(layer, bounds) {
   return result;
 }
 
-function renderComposite(target, source = state, white = false) {
+function renderComposite(target, source = state, white = false, pulse = 1, preview = false) {
   target.clearRect(0, 0, source.width, source.height);
-  if (white) {
-    target.fillStyle = "#fff";
-    target.fillRect(0, 0, source.width, source.height);
-  }
   for (const layer of source.layers) {
     if (!layer.visible || layer.opacity <= 0) continue;
     target.globalAlpha = layer.opacity;
-    drawLayer(target, layer);
+    drawLayer(target, layer, 0, 0, pulse, preview);
   }
   target.globalAlpha = 1;
+  if (source.adjustments) applyColorAdjustments(target, target.canvas.width, target.canvas.height, source.adjustments);
+  if (white) {
+    target.save();
+    target.globalCompositeOperation = "destination-over";
+    target.fillStyle = "#fff";
+    target.fillRect(0, 0, source.width, source.height);
+    target.restore();
+  }
 }
 
-function paint() {
+function paint(time = performance.now()) {
   if (!state.width) return;
-  if (canvas.width !== state.width || canvas.height !== state.height) {
-    canvas.width = state.width;
-    canvas.height = state.height;
+  const animate = !reducedMotion.matches && !document.hidden && !$("editor").hidden &&
+    state.layers.some(layer => layer.visible && layer.opacity > 0 && layer.pulseBorder);
+  const scale = animate || state.adjustments ? Math.min(1, Math.sqrt(MAX_EFFECT_PREVIEW_PIXELS / (state.width * state.height))) : 1;
+  const width = Math.max(1, Math.round(state.width * scale));
+  const height = Math.max(1, Math.round(state.height * scale));
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width;
+    canvas.height = height;
   }
-  renderComposite(ctx);
+  const pulse = animate ? .65 + .35 * Math.cos(time * 2 * Math.PI / 1600) : 1;
+  ctx.setTransform(width / state.width, 0, 0, height / state.height, 0, 0);
+  renderComposite(ctx, state, false, pulse, true);
+  if (animate) schedulePaint();
 }
 
 let paintFrame = 0;
 function schedulePaint() {
   if (paintFrame) return;
-  paintFrame = requestAnimationFrame(() => {
+  paintFrame = requestAnimationFrame(time => {
     paintFrame = 0;
-    paint();
+    paint(time);
   });
 }
 
@@ -694,20 +857,49 @@ function zoomBy(multiplier) {
   stage.scrollTop += next.top - viewport.top + centerY * zoom - stage.clientHeight / 2;
 }
 
+function adjustmentTarget(layer = activeLayer()) {
+  return adjustmentScope === "layer" && layer ? layer : state;
+}
+
+function updateAdjustmentControls(layer) {
+  const target = adjustmentTarget(layer);
+  const layerScope = target !== state;
+  $("layer-effects").hidden = !state.width;
+  $("effect-layer-controls").hidden = !layerScope;
+  $("adjust-layer").setAttribute("aria-pressed", String(layerScope));
+  $("adjust-image").setAttribute("aria-pressed", String(!layerScope));
+  $("adjust-layer").disabled = !layer || busy;
+  $("adjust-image").disabled = !state.width || busy;
+  $("reset-adjustments").disabled = !target.adjustments || busy;
+  for (const name of Object.keys(COLOR_ADJUSTMENTS)) {
+    const amount = target.adjustments?.[name] ?? 0;
+    const control = $("adjust-" + name);
+    control.value = amount;
+    control.disabled = !state.width || busy;
+    $("adjust-" + name + "-value").textContent = amount + (name === "hue" ? "°" : "%");
+  }
+}
+
 function updateControls() {
   const layer = activeLayer();
   const index = state.layers.indexOf(layer);
   const lower = state.layers[index - 1];
-  const name = $("photo-name").value.trim() || "Untitled photo";
-  const saved = state.photoId && change === savedChange && state.name === name;
+  const name = currentName();
+  const saveCopy = state.photoId && state.name !== name;
+  const saved = state.photoId && change === savedChange && !saveCopy;
   $("document-detail").textContent = !state.width ? "No photo open" :
-    saved ? "Saved in this browser" :
+    saved ? "Saved to your account" :
     state.photoId || state.name !== name ? "Unsaved changes" : dimensionText();
   $("status-detail").textContent = state.width ?
     `${dimensionText()} · ${state.layers.length} ${state.layers.length === 1 ? "layer" : "layers"}` : "";
   $("undo").disabled = !undo.length || busy;
   $("redo").disabled = !redo.length || busy;
-  $("save").disabled = !state.width || busy;
+  const saveButton = $("save");
+  const saveLabel = saveCopy ? "Save copy" : "Save image";
+  saveButton.disabled = !state.width || busy;
+  saveButton.setAttribute("aria-label", saveLabel);
+  saveButton.title = saveCopy ? "Save as a new image" : saveLabel;
+  $("save-label").textContent = saveLabel;
   $("export").disabled = !state.width || busy;
   $("copy").disabled = !layer || busy;
   $("blank-layer").disabled = !state.width || busy;
@@ -719,6 +911,20 @@ function updateControls() {
   $("merge").title = lower && layer.visible !== lower.visible ? "Set both layers to the same visibility before merging" : "Merge layer down";
   $("photo-name").disabled = !state.width || busy;
   $("open").disabled = busy;
+  const upload = state.width ? "Add image layer" : "Upload image";
+  $("open").setAttribute("aria-label", upload);
+  $("open").title = upload;
+  $("open-label").textContent = state.width ? "Add image" : upload;
+  updateAdjustmentControls(layer);
+  $("feather").disabled = !layer || busy;
+  $("feather").value = layer?.feather ?? 0;
+  $("feather-value").textContent = `${$("feather").value}%`;
+  $("pulse-border").checked = Boolean(layer?.pulseBorder);
+  $("pulse-border").disabled = !layer || busy;
+  $("border-color").value = layer?.borderColor ?? DEFAULT_BORDER_COLOR;
+  $("border-color").disabled = !layer?.pulseBorder || busy;
+  $("erase-strength").disabled = busy;
+  $("brush-size").disabled = busy;
   $("gallery-upload").disabled = busy;
   $("gallery-project").disabled = busy;
   $("empty-project").disabled = busy;
@@ -771,7 +977,7 @@ function renameLayer(layer, button) {
 
 function reorder(id, targetId, after) {
   if (gesture || busy) return;
-  finishOpacity();
+  finishPropertyEdit();
   const layers = [...state.layers].reverse();
   const source = layers.findIndex(layer => layer.id === id);
   if (source < 0 || id === targetId) return;
@@ -797,7 +1003,7 @@ function renderLayers() {
     const visibility = actionButton("icon-button visibility", layer.visible ? `Hide ${layer.name}` : `Show ${layer.name}`, layer.visible ? "eye" : "hidden");
     visibility.addEventListener("click", () => {
       if (busy || gesture) return;
-      finishOpacity();
+      finishPropertyEdit();
       const before = snapshot();
       layer.visible = !layer.visible;
       commit(before);
@@ -809,7 +1015,7 @@ function renderLayers() {
     const scale = Math.min(84 / bounds.width, 72 / bounds.height);
     const thumbContext = thumbnail.getContext("2d");
     thumbContext.scale(scale, scale);
-    drawLayer(thumbContext, layer, (84 / scale - bounds.width) / 2 - bounds.x, (72 / scale - bounds.height) / 2 - bounds.y);
+    drawLayer(thumbContext, layer, (84 / scale - bounds.width) / 2 - bounds.x, (72 / scale - bounds.height) / 2 - bounds.y, 1, true);
     const details = document.createElement("div");
     const name = document.createElement("button");
     name.className = "layer-name";
@@ -844,11 +1050,11 @@ function renderLayers() {
     const opacityValue = document.createElement("output");
     opacityValue.textContent = `${opacitySlider.value}%`;
     opacitySlider.addEventListener("input", () => {
-      setOpacity(layer, Number(opacitySlider.value));
+      setPhotoProperty(layer, "opacity", opacitySlider.valueAsNumber / 100);
       opacityValue.textContent = `${Math.round(layer.opacity * 100)}%`;
     });
-    opacitySlider.addEventListener("change", finishOpacity);
-    opacitySlider.addEventListener("blur", finishOpacity);
+    opacitySlider.addEventListener("change", finishPropertyEdit);
+    opacitySlider.addEventListener("blur", finishPropertyEdit);
     opacity.append("Opacity", opacitySlider, opacityValue);
     row.addEventListener("click", event => {
       if (event.target.closest(".visibility, .row-opacity, .layer-row-actions, input") || busy || layer.id === state.activeId) return;
@@ -952,6 +1158,7 @@ function setTool(next) {
   tool = next;
   canvas.dataset.tool = tool;
   canvas.closest(".work-area").classList.toggle("transforming", tool === "transform");
+  canvas.closest(".work-area").classList.toggle("erasing", tool === "erase");
   $("brush-ring").hidden = true;
   for (const button of document.querySelectorAll("[data-tool].tool")) {
     const selected = button.dataset.tool === tool;
@@ -962,7 +1169,7 @@ function setTool(next) {
   $("crop-options").hidden = tool !== "crop";
   $("erase-options").hidden = tool !== "erase";
   const hints = {
-    move: "Drag the selected layer to move it",
+    move: "Click to select a layer. Drag to move the selected layer.",
     select: "Drag to select an area to copy",
     crop: "Drag to choose a crop",
     transform: "Drag a corner to resize, or the round handle to rotate. Hold Shift to constrain.",
@@ -1030,7 +1237,7 @@ function applyLayerTransform(width, height, angle) {
   if (!layer || gesture || busy) return;
   const old = layerSize(layer);
   if (width === old.width && height === old.height && normalizeAngle(angle) === old.angle) return;
-  finishOpacity();
+  finishPropertyEdit();
   const before = snapshot();
   transformLayer(layer, width, height, angle, centerOf(layer, old));
   commit(before);
@@ -1061,7 +1268,7 @@ function fitCanvasToLayer() {
   try { safeSize(bounds.width, bounds.height); }
   catch (error) { notify(error.message, true); return; }
   if (!bounds.x && !bounds.y && state.width === bounds.width && state.height === bounds.height) return;
-  finishOpacity();
+  finishPropertyEdit();
   const before = snapshot();
   state.width = bounds.width;
   state.height = bounds.height;
@@ -1077,7 +1284,7 @@ function fitCanvasToLayer() {
 function startTransform(event) {
   const layer = activeLayer();
   if (!layer?.visible || busy || gesture || event.button !== 0) return;
-  finishOpacity();
+  finishPropertyEdit();
   event.preventDefault();
   const target = event.currentTarget;
   target.setPointerCapture(event.pointerId);
@@ -1130,24 +1337,58 @@ function area(start, end) {
   };
 }
 
-function drawEraser(layer, from, to) {
-  const brush = Number($("brush-size").value);
+function drawEraser(stroke, from, to) {
+  const { layer, brush, strength, inverse, source, path } = stroke;
+  if (from.x !== to.x || from.y !== to.y) {
+    path.lineTo(to.x, to.y);
+    stroke.hasLine = true;
+  }
+  const radius = brush / 2;
+  const left = Math.min(from.x, to.x) - radius;
+  const right = Math.max(from.x, to.x) + radius;
+  const top = Math.min(from.y, to.y) - radius;
+  const bottom = Math.max(from.y, to.y) + radius;
+  const corners = [
+    inverse.transformPoint({ x: left, y: top }), inverse.transformPoint({ x: right, y: top }),
+    inverse.transformPoint({ x: left, y: bottom }), inverse.transformPoint({ x: right, y: bottom })
+  ];
+  const x = Math.max(0, Math.floor(Math.min(...corners.map(point => point.x))) - 1);
+  const y = Math.max(0, Math.floor(Math.min(...corners.map(point => point.y))) - 1);
+  const width = Math.min(source.width, Math.ceil(Math.max(...corners.map(point => point.x))) + 1) - x;
+  const height = Math.min(source.height, Math.ceil(Math.max(...corners.map(point => point.y))) + 1) - y;
+  if (width <= 0 || height <= 0) return;
+  if (!stroke.changed) layer.bitmap = duplicate(source);
+  stroke.changed = true;
+  const mask = stroke.mask ??= surface(width, height);
+  if (mask.width < width) mask.width = width;
+  if (mask.height < height) mask.height = height;
+  const maskContext = mask.getContext("2d");
+  maskContext.clearRect(0, 0, width, height);
+  maskContext.save();
+  maskContext.setTransform(inverse.a, inverse.b, inverse.c, inverse.d, inverse.e - x, inverse.f - y);
+  maskContext.globalAlpha = strength;
+  maskContext.lineWidth = brush;
+  maskContext.lineCap = "round";
+  maskContext.lineJoin = "round";
+  if (stroke.hasLine) {
+    maskContext.stroke(path);
+  } else {
+    const dot = new Path2D();
+    dot.arc(to.x, to.y, radius, 0, Math.PI * 2);
+    maskContext.fill(dot);
+  }
+  maskContext.restore();
+  // Reapply the stroke mask to the original pixels in this region, so a
+  // crossing uses the chosen strength once during the stroke.
   const target = layer.bitmap.getContext("2d");
   target.save();
-  target.setTransform(layerMatrix(layer).invertSelf());
+  target.clearRect(x, y, width, height);
+  target.drawImage(source, x, y, width, height, x, y, width, height);
   target.globalCompositeOperation = "destination-out";
-  target.lineWidth = brush;
-  target.lineCap = "round";
-  target.beginPath();
-  if (from.x === to.x && from.y === to.y) {
-    target.arc(to.x, to.y, brush / 2, 0, Math.PI * 2);
-    target.fill();
-  } else {
-    target.moveTo(from.x, from.y);
-    target.lineTo(to.x, to.y);
-    target.stroke();
-  }
+  target.drawImage(mask, 0, 0, width, height, x, y, width, height);
   target.restore();
+  const preview = layerEffectPreviews.get(layer.id);
+  if (preview) preview.bitmap = null;
   schedulePaint();
 }
 
@@ -1164,9 +1405,15 @@ function positionBrush(pos) {
 
 function startGesture(event) {
   if (busy || !state.width || event.button !== 0 || gesture) return;
-  const layer = activeLayer();
+  let layer = activeLayer();
   const canvasTool = tool === "transform" ? "move" : tool;
-  if ((canvasTool === "move" || canvasTool === "erase") && (!layer || !layer.visible)) {
+  const pos = point(event);
+  if (canvasTool === "move" && !layer?.visible) {
+    layer = layerAt(pos);
+    if (!layer) return;
+    setActive(layer.id);
+  }
+  if (canvasTool === "erase" && !layer?.visible) {
     notify("Choose a visible layer first.", true);
     return;
   }
@@ -1174,10 +1421,11 @@ function startGesture(event) {
     notify("Select an image layer to erase, or use Edit text.", true);
     return;
   }
-  finishOpacity();
+  const strength = $("erase-strength").valueAsNumber / 100;
+  if (canvasTool === "erase" && strength === 0) return;
+  finishPropertyEdit();
   event.preventDefault();
   canvas.setPointerCapture(event.pointerId);
-  const pos = point(event);
   gesture = { pointerId: event.pointerId, tool: canvasTool, layer, start: pos, last: pos };
   if (tool === "pan") {
     gesture.scroll = { x: stage.scrollLeft, y: stage.scrollTop, clientX: event.clientX, clientY: event.clientY };
@@ -1191,9 +1439,13 @@ function startGesture(event) {
     gesture.layerY = layer.y;
     gesture.bounds = layerBounds(layer);
     if (tool === "erase") {
-      layer.bitmap = duplicate(layer.bitmap);
-      drawEraser(layer, pos, pos);
-      gesture.changed = true;
+      gesture.source = layer.bitmap;
+      gesture.brush = $("brush-size").valueAsNumber;
+      gesture.strength = strength;
+      gesture.inverse = layerMatrix(layer).invertSelf();
+      gesture.path = new Path2D();
+      gesture.path.moveTo(pos.x, pos.y);
+      drawEraser(gesture, pos, pos);
     }
   }
 }
@@ -1210,11 +1462,13 @@ function moveGesture(event) {
     selection = area(start, pos);
     redrawSelection();
   } else if (gesture.tool === "erase") {
-    drawEraser(layer, gesture.last, pos);
+    if (gesture.last.x !== pos.x || gesture.last.y !== pos.y) drawEraser(gesture, gesture.last, pos);
     gesture.last = pos;
   } else if (gesture.tool === "transform") {
     moveTransform(event, pos);
   } else if (gesture.tool === "move") {
+    if (!gesture.moved && Math.hypot(pos.x - start.x, pos.y - start.y) * zoom < 3) return;
+    gesture.moved = true;
     const { bounds, layerX, layerY } = gesture;
     layer.x = layerX + clamp(Math.round(pos.x - start.x), Math.min(0, 1 - bounds.x - bounds.width), Math.max(0, state.width - 1 - bounds.x));
     layer.y = layerY + clamp(Math.round(pos.y - start.y), Math.min(0, 1 - bounds.y - bounds.height), Math.max(0, state.height - 1 - bounds.y));
@@ -1235,16 +1489,20 @@ function finishGesture(event, cancel = false) {
     render();
   } else if (ended.changed) {
     commit(ended.before);
+  } else if (ended.tool === "move" && !ended.moved) {
+    const picked = layerAt(ended.start);
+    if (picked) setActive(picked.id);
   }
   if (event.pointerType !== "mouse") $("brush-ring").hidden = true;
 }
 
 function crop() {
   if (!selection?.width || !selection?.height || gesture || busy) return;
+  finishPropertyEdit();
   const before = snapshot();
   const bounds = selection;
   state.layers = state.layers.map(layer => {
-    if (layer.text) return { ...layer, x: layer.x - bounds.x, y: layer.y - bounds.y };
+    if (layer.text || layer.feather || layer.pulseBorder || layer.adjustments) return { ...layer, x: layer.x - bounds.x, y: layer.y - bounds.y };
     const image = layerBounds(layer);
     const x = Math.max(image.x, bounds.x);
     const y = Math.max(image.y, bounds.y);
@@ -1271,7 +1529,7 @@ function mergeDown() {
   const index = state.layers.indexOf(upper);
   const lower = state.layers[index - 1];
   if (!lower || upper.visible !== lower.visible || busy || gesture) return;
-  finishOpacity();
+  finishPropertyEdit();
   const before = snapshot();
   const bitmap = surface(state.width, state.height);
   renderComposite(bitmap.getContext("2d"), {
@@ -1289,7 +1547,7 @@ function mergeDown() {
 function duplicateLayer(layer) {
   const index = state.layers.indexOf(layer);
   if (index < 0 || busy || gesture) return;
-  finishOpacity();
+  finishPropertyEdit();
   const before = snapshot();
   const copy = { ...layer, id: makeId(), name: `${layer.name.slice(0, 95)} copy` };
   state.layers.splice(index + 1, 0, copy);
@@ -1301,7 +1559,7 @@ function duplicateLayer(layer) {
 function removeLayer(layer) {
   const index = state.layers.indexOf(layer);
   if (index < 0 || busy || gesture) return;
-  finishOpacity();
+  finishPropertyEdit();
   const before = snapshot();
   state.layers.splice(index, 1);
   if (state.activeId === layer.id) state.activeId = state.layers[Math.max(0, index - 1)]?.id ?? null;
@@ -1315,15 +1573,18 @@ function encode(bitmap, type = "image/png") {
   });
 }
 
-function initialize(width, height, name, layers, photoId = null, activeId = layers.at(-1)?.id ?? null) {
+function initialize(width, height, name, layers, photoId = null, activeId = layers.at(-1)?.id ?? null, adjustments = null) {
   undo.length = 0;
   redo.length = 0;
   change = Symbol();
   savedChange = change;
+  pendingPhotoSave = null;
   selection = null;
-  opacityEdit = null;
+  propertyEdit = null;
+  adjustmentScope = "layer";
+  layerEffectPreviews.clear();
   fit = true;
-  Object.assign(state, { width, height, name, layers, activeId, photoId });
+  Object.assign(state, { width, height, name, layers, activeId, photoId, adjustments });
   $("photo-name").value = name;
   setTool("move");
   render();
@@ -1362,6 +1623,7 @@ async function bitmapFrom(blob) {
 
 function addBitmaps(items, replace = false) {
   if (!items.length) return;
+  finishPropertyEdit();
   if (!state.width || replace) {
     const first = items[0];
     const initial = layerRecord(first.bitmap, first.name);
@@ -1389,6 +1651,7 @@ function canReplace() {
 
 async function importFiles(files, replace = false) {
   if (busy || gesture || !files.length || (replace && !canReplace())) return;
+  const adding = state.width && !replace;
   busy = true;
   updateControls();
   const imported = [];
@@ -1403,7 +1666,10 @@ async function importFiles(files, replace = false) {
     addBitmaps(imported, replace);
     if (imported.length) location.hash = "editor";
     if (issue) notify(issue, true);
-    else if (imported.length) notify(imported.length === 1 ? "Image opened" : `${imported.length} images opened`);
+    else if (imported.length) {
+      if (adding) notify(imported.length === 1 ? "Image added as a layer" : `${imported.length} image layers added`);
+      else notify(imported.length === 1 ? "Image opened" : `${imported.length} images opened`);
+    }
   } finally {
     busy = false;
     updateControls();
@@ -1412,7 +1678,7 @@ async function importFiles(files, replace = false) {
 
 function addBlank() {
   if (busy || gesture || !state.width) return;
-  finishOpacity();
+  finishPropertyEdit();
   const before = snapshot();
   const layer = layerRecord(surface(state.width, state.height), "Blank layer", "Blank layer");
   state.layers.push(layer);
@@ -1465,7 +1731,7 @@ function textLayerName(text) {
 
 function showTextDialog(layer = activeLayer()) {
   if (!state.width || busy || gesture || $("text-dialog").open) return;
-  finishOpacity();
+  finishPropertyEdit();
   closeLayerActions();
   const editing = layer?.text;
   textLayerId = editing ? layer.id : null;
@@ -1577,22 +1843,28 @@ function toggleAdd(open) {
   if (open) $("add-image").focus();
 }
 
-function setOpacity(layer, value) {
-  if (busy || gesture) return;
-  if (opacityEdit?.id !== layer.id) {
-    finishOpacity();
-    opacityEdit = { id: layer.id, before: snapshot(), start: layer.opacity };
+function setPhotoProperty(target, property, value) {
+  if (!target || busy || gesture) return;
+  const sameValue = property === "adjustments" ? sameAdjustments(target[property], value) : target[property] === value;
+  if (sameValue) return;
+  if (propertyEdit?.target !== target || propertyEdit.property !== property) {
+    finishPropertyEdit();
+    propertyEdit = { target, property, before: snapshot(), start: target[property] };
   }
-  layer.opacity = value / 100;
-  paint();
+  target[property] = value;
+  schedulePaint();
 }
 
-function finishOpacity() {
-  if (!opacityEdit) return;
-  const { id, before, start } = opacityEdit;
-  opacityEdit = null;
-  const layer = state.layers.find(item => item.id === id);
-  if (layer && start !== layer.opacity) commit(before, false);
+function finishPropertyEdit() {
+  if (!propertyEdit) return;
+  const { target, property, before, start } = propertyEdit;
+  propertyEdit = null;
+  if (target !== state && !state.layers.includes(target)) return;
+  const sameValue = property === "adjustments" ? sameAdjustments(start, target[property]) : start === target[property];
+  if (!sameValue) {
+    if (target !== state && property !== "opacity") renderLayers();
+    commit(before, false);
+  }
 }
 
 const photoRevisions = new Map();
@@ -1648,15 +1920,16 @@ function validateProjectSize(layers) {
 async function downloadProject(source) {
   const layers = [];
   for (const layer of source.layers) {
-    const { name, type, x, y, viewWidth, viewHeight, angle, opacity, visible, text } = layer;
+    const { name, type, x, y, viewWidth, viewHeight, angle, opacity, visible, text, feather, pulseBorder, borderColor, adjustments } = layer;
     layers.push({
-      name, type, x, y, viewWidth, viewHeight, angle, opacity, visible, text, image: await dataUrl(layer.image)
+      name, type, x, y, viewWidth, viewHeight, angle, opacity, visible, text, feather, pulseBorder, borderColor,
+      adjustments, image: await dataUrl(layer.image)
     });
   }
   validateProjectSize(layers);
   const project = {
     format: PROJECT_FORMAT, version: PROJECT_VERSION, name: source.name, width: source.width, height: source.height,
-    activeLayer: source.layers.findIndex(layer => layer.id === source.activeId), layers
+    activeLayer: source.layers.findIndex(layer => layer.id === source.activeId), adjustments: source.adjustments, layers
   };
   const blob = new Blob([JSON.stringify(project)], { type: "application/json" });
   if (blob.size > MAX_PROJECT_BYTES) throw new Error("This project exceeds 192 MB. Try a smaller project.");
@@ -1671,18 +1944,25 @@ function projectLayerMetadata(layer) {
       Math.abs(layer.x) > 1_000_000 || Math.abs(layer.y) > 1_000_000 ||
       !validSize(layer.viewWidth) || !validSize(layer.viewHeight) ||
       (layer.angle !== undefined && (!Number.isFinite(layer.angle) || Math.abs(layer.angle) > 360)) ||
-      !Number.isFinite(layer.opacity) || layer.opacity < 0 || layer.opacity > 1 || typeof layer.visible !== "boolean") {
+      !Number.isFinite(layer.opacity) || layer.opacity < 0 || layer.opacity > 1 || typeof layer.visible !== "boolean" ||
+      (layer.feather !== undefined && (!Number.isInteger(layer.feather) || layer.feather < 0 || layer.feather > 100)) ||
+      (layer.pulseBorder !== undefined && typeof layer.pulseBorder !== "boolean") ||
+      (layer.borderColor !== undefined && (typeof layer.borderColor !== "string" || !/^#[\da-f]{6}$/i.test(layer.borderColor)))) {
     throw new Error("A project layer has invalid properties.");
   }
   const { name, x, y, viewWidth, viewHeight, angle, opacity, visible } = layer;
   const text = layer.text === undefined ? undefined : validateText(layer.text);
   const type = text ? "Text layer" : ["Blank layer", "Merged layer"].includes(layer.type) ? layer.type : "Image layer";
-  return { id: makeId(), name, type, x, y, viewWidth, viewHeight, angle, opacity, visible, text };
+  return {
+    id: makeId(), name, type, x, y, viewWidth, viewHeight, angle, opacity, visible, text,
+    feather: layer.feather ?? 0, pulseBorder: layer.pulseBorder ?? false, borderColor: layer.borderColor ?? DEFAULT_BORDER_COLOR,
+    adjustments: normalizeAdjustments(layer.adjustments)
+  };
 }
 
 async function importProject(file) {
   if (!file || busy || gesture) return;
-  finishOpacity();
+  finishPropertyEdit();
   busy = true;
   updateControls();
   try {
@@ -1696,6 +1976,7 @@ async function importProject(file) {
       throw new Error("Choose a supported Stillroom project file.");
     }
     safeSize(project.width, project.height);
+    const adjustments = normalizeAdjustments(project.adjustments);
     const metadata = project.layers.map(projectLayerMetadata);
     validateProjectSize(project.layers);
     if (!canReplace()) return;
@@ -1706,7 +1987,7 @@ async function importProject(file) {
       const bitmap = await bitmapFrom(new Blob([bytes], { type: "image/png" }));
       layers.push({ ...metadata[index], bitmap });
     }
-    initialize(project.width, project.height, project.name, layers, null, layers[project.activeLayer]?.id ?? null);
+    initialize(project.width, project.height, project.name, layers, null, layers[project.activeLayer]?.id ?? null, adjustments);
     location.hash = "editor";
     notify("Editable project opened");
   } catch (error) {
@@ -1719,14 +2000,20 @@ async function importProject(file) {
 
 async function savePhoto() {
   if (!state.width || busy || gesture) return;
-  finishOpacity();
+  finishPropertyEdit();
   const name = currentName();
-  if (state.photoId && name === state.name && change === savedChange) {
+  const saveCopy = state.photoId && name !== state.name;
+  if (state.photoId && !saveCopy && change === savedChange) {
     notify("Photo is already saved");
     return;
   }
   const source = snapshot();
-  const id = state.photoId ?? studioStore.id();
+  if (pendingPhotoSave?.fromId !== state.photoId || pendingPhotoSave?.change !== source.change || pendingPhotoSave?.name !== name) {
+    const id = saveCopy || !state.photoId ? studioStore.id() : state.photoId;
+    pendingPhotoSave = { id, fromId: state.photoId, change: source.change, name, updated: Date.now() };
+  }
+  // Keep the draft identity and payload stable if the server saved it before a connection failed.
+  const { id, updated } = pendingPhotoSave;
   busy = true;
   updateControls();
   try {
@@ -1740,13 +2027,14 @@ async function savePhoto() {
     ]);
     await writePhoto({
       id, name, image, preview, layers, width: source.width, height: source.height,
-      updated: Date.now(), activeId: source.activeId
+      updated, activeId: source.activeId, adjustments: source.adjustments
     });
+    pendingPhotoSave = null;
     state.photoId = id;
     state.name = name;
     savedChange = source.change;
     $("photo-name").value = name;
-    notify("Saved to Saved Photos");
+    notify(saveCopy ? "Copy saved to Saved Photos" : "Saved to Saved Photos");
     if (location.hash === "#saved") await loadGallery();
   } catch (error) {
     notify(error.message || "AZHottie could not save this photo. Export a local copy to keep your work.", true);
@@ -1768,9 +2056,9 @@ async function reopenPhoto(id) {
       return;
     }
     const layers = await Promise.all(photo.layers.map(async ({ image, ...layer }) => ({
-      ...layer, bitmap: await bitmapFrom(image)
+      ...layer, adjustments: normalizeAdjustments(layer.adjustments), bitmap: await bitmapFrom(image)
     })));
-    initialize(photo.width, photo.height, photo.name, layers, photo.id, photo.activeId);
+    initialize(photo.width, photo.height, photo.name, layers, photo.id, photo.activeId, normalizeAdjustments(photo.adjustments));
     location.hash = "editor";
     notify("Saved photo opened");
   } catch {
@@ -1796,7 +2084,7 @@ function download(blob, name, extension = "png") {
 async function exportImage(event) {
   event.preventDefault();
   if (busy || gesture || !state.width) return;
-  finishOpacity();
+  finishPropertyEdit();
   const format = $("export-format").value;
   const source = snapshot();
   const name = currentName();
@@ -1955,10 +2243,50 @@ async function openCardMaker() {
   }
 }
 
+function syncSavedPhotoPicker(selection) {
+  const multiple = selection.mode !== "single";
+  const full = selection.photos.size >= selection.limit;
+  const waiting = selection.busy || selection.loading;
+  const add = $("studio-photo-add");
+  add.hidden = !multiple;
+  add.disabled = waiting || !selection.photos.size;
+  $("studio-photo-more").disabled = waiting;
+  for (const button of $("studio-photo-list").children) {
+    const selected = selection.photos.has(button.dataset.photoId);
+    if (multiple) button.setAttribute("aria-pressed", String(selected));
+    button.disabled = waiting || (full && !selected);
+  }
+}
+
+async function addSavedPhotos(selection, photos) {
+  if (selection !== cardPicker || selection.busy || !photos.length) return;
+  selection.busy = true;
+  syncSavedPhotoPicker(selection);
+  $("studio-photo-status").textContent = "Opening saved photos…";
+  try {
+    const entries = [];
+    for (const photo of photos) {
+      const saved = await studioStore.read(photo.id, "image");
+      if (selection !== cardPicker) return;
+      const file = new File([saved.image], saved.name + ".png", { type: saved.image.type });
+      entries.push({ file, path: saved.name });
+    }
+    sendToCardMaker({ type: "stillroom:card-photo", requestId: selection.id, entries, saved: true });
+    cardPicker = null;
+    $("studio-photo-dialog").close();
+  } catch (error) {
+    if (selection === cardPicker) $("studio-photo-status").textContent = error.message;
+  } finally {
+    selection.busy = false;
+    if (selection === cardPicker) syncSavedPhotoPicker(selection);
+  }
+}
+
 async function showPickerPage(page) {
   const selection = cardPicker;
-  if (!selection) return;
-  $("studio-photo-more").disabled = true;
+  if (!selection || selection.loading || selection.busy) return;
+  selection.loading = true;
+  syncSavedPhotoPicker(selection);
   $("studio-photo-status").textContent = "Loading saved photos…";
   try {
     const {items, hasMore} = await studioStore.list("photo", page);
@@ -1969,49 +2297,50 @@ async function showPickerPage(page) {
     for (const photo of items) {
       const button = document.createElement("button");
       button.className = "button";
+      button.type = "button";
+      button.dataset.photoId = photo.id;
       const image = document.createElement("img");
       image.src = photo.previewUrl;
       image.alt = "";
       image.loading = "lazy";
       button.append(image, photo.name);
-      button.addEventListener("click", async () => {
-        if (selection.busy || selection !== cardPicker) return;
-        selection.busy = true;
-        $("studio-photo-status").textContent = "Opening " + photo.name + "…";
-        try {
-          const saved = await studioStore.read(photo.id, "image");
-          if (selection !== cardPicker) return;
-          const file = new File([saved.image], saved.name + ".png", {type: saved.image.type});
-          sendToCardMaker({type: "stillroom:card-photo", requestId: selection.id, entries: [{file, name: file.name}]});
-          cardPicker = null;
-          $("studio-photo-dialog").close();
-        } catch (error) {
-          if (selection === cardPicker) $("studio-photo-status").textContent = error.message;
-        } finally {
-          selection.busy = false;
-        }
+      button.addEventListener("click", () => {
+        if (selection.mode === "single") return addSavedPhotos(selection, [photo]);
+        if (selection.photos.has(photo.id)) selection.photos.delete(photo.id);
+        else if (selection.photos.size < selection.limit) selection.photos.set(photo.id, photo);
+        syncSavedPhotoPicker(selection);
+        $("studio-photo-status").textContent = `${selection.photos.size} of ${selection.limit} selected.`;
       });
       list.append(button);
     }
     $("studio-photo-more").hidden = !hasMore;
-    $("studio-photo-status").textContent = list.childElementCount ? "" : "Save an image in Photo Editor to use it here.";
+    $("studio-photo-status").textContent = !list.childElementCount ? "Save an image in Photo Editor to use it here."
+      : selection.mode === "single" ? "" : `${selection.photos.size} of ${selection.limit} selected.`;
   } catch (error) {
     if (selection === cardPicker) $("studio-photo-status").textContent = error.message;
   } finally {
-    $("studio-photo-more").disabled = false;
+    selection.loading = false;
+    if (selection === cardPicker) syncSavedPhotoPicker(selection);
   }
 }
 
-function chooseSavedPhoto(id) {
+function chooseSavedPhoto(id, mode, limit) {
   if (!Number.isSafeInteger(id) || $("card-maker").hidden || cardPicker) return;
-  cardPicker = {id, page: 1, busy: false};
+  const max = { single: 1, photos: 9, overlays: 12 };
+  if (!Object.hasOwn(max, mode) || !Number.isInteger(limit) || limit < 1 || limit > max[mode]) {
+    sendToCardMaker({ type: "stillroom:card-photo", requestId: id, entries: [] });
+    return;
+  }
+  cardPicker = { id, mode, limit, page: 0, photos: new Map(), busy: false, loading: false };
   $("studio-photo-list").replaceChildren();
+  $("studio-photo-more").hidden = true;
   $("studio-photo-dialog").showModal();
   showPickerPage(1);
 }
 
 $("studio-photo-close").addEventListener("click", () => $("studio-photo-dialog").close());
 $("studio-photo-more").addEventListener("click", () => { if (cardPicker) showPickerPage(cardPicker.page + 1); });
+$("studio-photo-add").addEventListener("click", () => { if (cardPicker) addSavedPhotos(cardPicker, [...cardPicker.photos.values()]); });
 $("studio-photo-dialog").addEventListener("close", () => {
   if (cardPicker) sendToCardMaker({type: "stillroom:card-photo", requestId: cardPicker.id, entries: []});
   cardPicker = null;
@@ -2022,7 +2351,7 @@ async function sendCurrentEditorImage(requestId) {
   try {
     if (!state.width) throw new Error("Open an image in the editor first.");
     if (busy || gesture) throw new Error("Wait for the editor to finish and try again.");
-    finishOpacity();
+    finishPropertyEdit();
     const source = snapshot();
     const scale = Math.min(1, 3000 / Math.max(source.width, source.height));
     const picture = surface(Math.max(1, Math.round(source.width * scale)), Math.max(1, Math.round(source.height * scale)));
@@ -2092,7 +2421,7 @@ window.addEventListener("message", event => {
   } else if (message?.type === "stillroom:request-image" && cardMakerReady) {
     sendCurrentEditorImage(message.requestId);
   } else if (message?.type === "stillroom:choose-saved-photo" && cardMakerReady) {
-    chooseSavedPhoto(message.requestId);
+    chooseSavedPhoto(message.requestId, message.mode, message.limit);
   } else if (message?.type === "stillroom:choose-card-photo" && cardMakerReady) {
     chooseCardPhoto(message.requestId, message.mode);
   } else if (message?.type === "stillroom:print-pdf" && cardMakerReady &&
@@ -2119,12 +2448,16 @@ function route() {
   $("card-maker-actions").hidden = page !== "card-maker";
   closeLayerActions();
   toggleAdd(false);
+  $("layer-effects").open = false;
   if (page === "saved") {
     loadGallery();
   } else {
     galleryVersion++;
     $("gallery").replaceChildren();
-    if (page === "editor") sizeCanvas();
+    if (page === "editor") {
+      sizeCanvas();
+      paint();
+    }
     else if (page === "card-maker") openCardMaker();
     else if (page === "my-cards") loadMyCards();
     else loadCardProfile(key ?? "");
@@ -2141,11 +2474,20 @@ window.addEventListener("keydown", event => {
       toggleAdd(false);
       $("add-layer").focus();
     }
+    if ($("layer-effects").open) {
+      $("layer-effects").open = false;
+      $("layer-effects").querySelector("summary").focus();
+    }
   }
-  if ($("editor").hidden || event.target.closest?.("input, textarea, select, [contenteditable], dialog")) return;
+  if ($("editor").hidden || event.target.closest?.("dialog")) return;
   const key = event.key.toLowerCase();
+  if ((event.ctrlKey || event.metaKey) && key === "s") {
+    event.preventDefault();
+    savePhoto();
+    return;
+  }
+  if (event.target.closest?.("input, textarea, select, [contenteditable]")) return;
   if (event.ctrlKey || event.metaKey) {
-    if (key === "s") { event.preventDefault(); savePhoto(); }
     if (key === "c" && activeLayer()) { event.preventDefault(); copyImage(); }
     if (key === "z" || key === "y") {
       event.preventDefault();
@@ -2178,6 +2520,7 @@ window.addEventListener("resize", closeLayerActions);
 document.addEventListener("click", event => {
   if (!event.target.closest("#add-layer, #add-menu")) toggleAdd(false);
   if (!event.target.closest(".layer-actions, .layer-grip")) closeLayerActions();
+  if (!event.target.closest("#layer-effects, #canvas, .layer-row")) $("layer-effects").open = false;
 });
 for (const button of document.querySelectorAll(".tool[data-tool]")) {
   button.addEventListener("click", () => setTool(button.dataset.tool));
@@ -2186,7 +2529,7 @@ for (const close of document.querySelectorAll("[data-close]")) {
   close.addEventListener("click", () => close.closest("dialog").close());
 }
 for (const [id, action] of Object.entries({
-  open: () => openFiles("open"), "empty-open": () => openFiles("open"), "gallery-upload": () => openFiles("open"),
+  open: () => openFiles(state.width ? "add" : "open"), "empty-open": () => openFiles("open"), "gallery-upload": () => openFiles("open"),
   "gallery-project": () => $("project-input").click(), "empty-project": () => $("project-input").click(),
   "text-tool": () => showTextDialog(), "edit-text": () => showTextDialog(),
   save: savePhoto, export: () => $("export-dialog").showModal(), help: () => $("help-dialog").showModal(),
@@ -2214,6 +2557,50 @@ $("project-input").addEventListener("change", event => {
 });
 $("photo-name").addEventListener("input", updateControls);
 $("brush-size").addEventListener("input", () => { $("brush-value").textContent = `${$("brush-size").value} px`; });
+$("erase-strength").addEventListener("input", () => { $("erase-value").textContent = `${$("erase-strength").value}%`; });
+for (const scope of ["layer", "image"]) {
+  $("adjust-" + scope).addEventListener("click", () => {
+    if (busy || gesture) return;
+    finishPropertyEdit();
+    adjustmentScope = scope;
+    updateAdjustmentControls(activeLayer());
+  });
+}
+for (const name of Object.keys(COLOR_ADJUSTMENTS)) {
+  const control = $("adjust-" + name);
+  control.addEventListener("input", event => {
+    const target = adjustmentTarget();
+    const amount = event.currentTarget.valueAsNumber;
+    const adjustments = normalizeAdjustments({ ...target.adjustments, [name]: amount });
+    setPhotoProperty(target, "adjustments", adjustments);
+    $("adjust-" + name + "-value").textContent = amount + (name === "hue" ? "°" : "%");
+  });
+  control.addEventListener("change", finishPropertyEdit);
+  control.addEventListener("blur", finishPropertyEdit);
+}
+$("reset-adjustments").addEventListener("click", () => {
+  finishPropertyEdit();
+  setPhotoProperty(adjustmentTarget(), "adjustments", null);
+  finishPropertyEdit();
+});
+$("feather").addEventListener("input", event => {
+  const amount = event.currentTarget.valueAsNumber;
+  setPhotoProperty(activeLayer(), "feather", amount);
+  $("feather-value").textContent = `${amount}%`;
+});
+$("pulse-border").addEventListener("change", event => {
+  setPhotoProperty(activeLayer(), "pulseBorder", event.currentTarget.checked);
+  finishPropertyEdit();
+});
+$("border-color").addEventListener("input", event => {
+  setPhotoProperty(activeLayer(), "borderColor", event.currentTarget.value);
+});
+for (const id of ["feather", "border-color"]) {
+  $(id).addEventListener("change", finishPropertyEdit);
+  $(id).addEventListener("blur", finishPropertyEdit);
+}
+document.addEventListener("visibilitychange", schedulePaint);
+reducedMotion.addEventListener?.("change", schedulePaint);
 $("export-form").addEventListener("submit", exportImage);
 $("text-form").addEventListener("submit", applyText);
 
