@@ -34,7 +34,7 @@ try {
 try {
     $page = az_integer($_GET['page'] ?? 1, 1, 100000, 'Page');
     $offset = ($page - 1) * 24;
-    $query = az_db()->query("SELECT e.*,u.name AS creator,p.id AS product_id,p.state AS product_state,l.edition_id AS current_edition
+    $query = az_creative_db(70)->query("SELECT e.*,u.name AS creator,p.id AS product_id,p.state AS product_state,l.edition_id AS current_edition
         FROM creative_print_editions e LEFT JOIN users u ON u.id=e.owner_id
         LEFT JOIN creative_print_products l ON l.card_id=e.card_id LEFT JOIN commerce_products p ON p.id=l.product_id
         ORDER BY CASE WHEN e.state='pending' THEN 0 ELSE 1 END,e.created_at DESC,e.id DESC LIMIT 25 OFFSET $offset");
@@ -49,8 +49,8 @@ az_shop_page_start('Card reviews', $actor, 'shop-card-reviews', true);
 <p>Review the outside and inside sheets before adding a print card to the catalog.</p>
 <?php az_shop_admin_navigation('shop-card-reviews.php'); ?>
 <?php if ($error): ?><p class="azh-store-error" role="alert"><?= az_h($error) ?></p><?php endif; ?>
-<?php if (isset($_GET['reviewed'])): ?><p class="azh-store-success" role="status">Review saved.</p><?php endif; ?>
-<?php if (!$rows): ?><p>No print card submissions yet.</p><?php endif; ?>
+<?php if (!$error && isset($_GET['reviewed'])): ?><p class="azh-store-success" role="status">Review saved.</p><?php endif; ?>
+<?php if (!$error && !$rows): ?><p>No print card submissions yet.</p><?php endif; ?>
 <?php foreach (array_slice($rows, 0, 24) as $row):
     $status = match ($row['state']) {
         'pending' => 'Awaiting review',

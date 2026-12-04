@@ -6,7 +6,7 @@ function az_upgrade_creative_studio_schema(PDO $db): void
     $version = az_schema_version($db);
     if ($version < 68 || $version >= 69) return;
     az_prepare_storage();
-    $lock = fopen(AZ_STORAGE . '/schema-migration.lock', 'c+b');
+    $lock = @fopen(AZ_STORAGE . '/schema-migration.lock', 'c+b');
     if (!$lock || !flock($lock, LOCK_EX)) throw new RuntimeException('Creative Studio upgrade unavailable.');
     try {
         if (az_schema_version($db) >= 69) return;
@@ -65,10 +65,21 @@ function az_creative_can_author(array $user): bool
     );
 }
 
+function az_creative_db(int $minimumVersion = 69): PDO
+{
+    $db = az_db();
+    if (az_schema_version($db) < $minimumVersion) {
+        $feature = $minimumVersion === 70 ? 'Print listings' : 'Photo Editor and Card Builder';
+        throw new AzHttpError(503, "$feature are temporarily unavailable. Please try again later.", 'creative_upgrade_pending');
+    }
+    return $db;
+}
+
 function az_creative_require_author(): array
 {
     $user = az_require_auth(true);
     if (!az_creative_can_author($user)) throw new AzHttpError(403, 'Creator access is required.', 'role_required');
+    az_creative_db();
     return $user;
 }
 

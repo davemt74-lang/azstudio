@@ -4,6 +4,13 @@ require_once __DIR__ . '/includes/bootstrap.php';
 require_once __DIR__ . '/includes/universal-header.php';
 $user = az_require_roles(['model', 'professional', 'editor', 'admin']);
 header('Cache-Control: private, no-store');
+$unavailable = null;
+try {
+    az_creative_db();
+} catch (AzHttpError $error) {
+    http_response_code($error->status);
+    $unavailable = $error->getMessage();
+}
 $tool = ($_GET['tool'] ?? '') === 'card' ? 'card-maker' : 'editor';
 ?><!doctype html>
 <html lang="en">
@@ -19,7 +26,11 @@ $tool = ($_GET['tool'] ?? '') === 'card' ? 'card-maker' : 'editor';
 <body class="azh-creative-shell">
 <?php az_render_universal_header('creative-studio', $user); ?>
 <main class="azh-creative-shell-main" id="main-content">
-    <iframe src="<?= az_h(az_url('creative-workspace.php#' . $tool)) ?>" title="Photo Editor and Card Builder"></iframe>
+    <?php if ($unavailable): ?>
+        <p role="status"><?= az_h($unavailable) ?></p>
+    <?php else: ?>
+        <iframe src="<?= az_h(az_url('creative-workspace.php#' . $tool)) ?>" title="Photo Editor and Card Builder"></iframe>
+    <?php endif; ?>
 </main>
 </body>
 </html>

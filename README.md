@@ -1,3 +1,7 @@
+## v1.73.1 — Storefront availability during Stillroom upgrades
+
+Shop stays available if the Photo Editor, Card Builder or print listing database upgrade needs to retry. The affected tools show a temporary availability message and their upgrades resume once storage and database access are restored.
+
 ## v1.73.0 — List print cards in Shop
 
 In **My Cards**, use **List in Shop** to submit a saved card and price. Staff review both print sheets in **Commerce → Products & inventory → Card reviews**, then configure stock and shipping and publish the draft product. Shop uses the approved cover for catalog tiles and opens the interactive 3D card on its product page. The same product can be featured in Live. A creator can submit a new saved edition for review.

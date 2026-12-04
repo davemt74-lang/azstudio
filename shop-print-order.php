@@ -8,7 +8,7 @@ header('X-Content-Type-Options: nosniff');
 header('X-Robots-Tag: noindex, nofollow');
 try {
     $id = az_creative_project_id($_GET['id'] ?? null);
-    $query = az_db()->prepare("SELECT e.* FROM creative_print_orders p
+    $query = az_creative_db(70)->prepare("SELECT e.* FROM creative_print_orders p
         JOIN commerce_orders o ON o.id=p.order_id JOIN creative_print_editions e ON e.id=p.edition_id
         WHERE o.id=? AND o.state IN ('paid','partially_refunded')");
     $query->execute([$id]);
