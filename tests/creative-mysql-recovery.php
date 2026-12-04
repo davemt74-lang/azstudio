@@ -20,10 +20,17 @@ $db = az_connect_database($configuration);
 $empty = $db->query('SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()');
 require_recovery_check((int)$empty->fetchColumn() === 0, 'The MySQL test database must be empty.');
 az_prepare_storage();
-$GLOBALS['az_database'] = $db;
-$GLOBALS['az_config_cache'] = [
+$fixtureConfig = [
     'installed' => true, 'database' => $configuration, 'app_secret' => str_repeat('fixture-only-', 6),
 ];
+$file = fopen(AZ_CONFIG_FILE, 'x');
+require_recovery_check(is_resource($file), 'Could not create the disposable test configuration.');
+register_shutdown_function(static function (): void { unlink(AZ_CONFIG_FILE); });
+$contents = '<?php return ' . var_export($fixtureConfig, true) . ';';
+$written = fwrite($file, $contents);
+fclose($file);
+require_recovery_check($written === strlen($contents) && chmod(AZ_CONFIG_FILE, 0600), 'Could not install the test configuration.');
+$GLOBALS['az_database'] = $db;
 $_SESSION = [];
 az_create_schema($db);
 $now = az_now();
