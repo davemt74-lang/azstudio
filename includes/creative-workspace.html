@@ -8,6 +8,16 @@
   <title>Photo Editor &amp; Card Builder · AZHottie</title>
   <link rel="stylesheet" href="assets/stillroom/editor.css?v=1.73.0">
 
+<style>
+.card-print-actions { display: flex; flex-wrap: wrap; gap: 7px; justify-content: flex-end; }
+.card-print-choice { display: flex; align-items: center; gap: 5px; font-size: 13px; cursor: pointer; }
+.card-print-choice input { accent-color: var(--accent); }
+#print-batch-dialog { width: min(950px, calc(100vw - 16px)); max-height: calc(100vh - 16px); padding: 8px; }
+.print-batch-tools { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.print-batch-tools p { margin: 3px auto 3px 6px; }
+.card-batch-frame { display: block; border: 0; width: 100%; height: min(77vh, 690px); }
+
+</style>
 </head>
 <body>
   <header class="app-header">
@@ -199,7 +209,10 @@
   <main id="my-cards" class="saved-page" aria-labelledby="my-cards-title" hidden>
     <div class="gallery-heading">
       <div><h1 id="my-cards-title">My Cards</h1><p>Drafts and published cards in your AZHottie account.</p></div>
-      <button id="new-card" class="button primary"><span data-icon="plus"></span>New card</button>
+      <div class="card-print-actions">
+        <button id="print-selected-cards" class="button" type="button" disabled>Print selected</button>
+        <button id="new-card" class="button primary"><span data-icon="plus"></span>New card</button>
+      </div>
     </div>
     <div class="gallery-toolbar"><span id="my-cards-count"></span></div>
     <div id="my-cards-list" class="gallery"></div>
@@ -247,6 +260,15 @@
       </div>
     </form>
   </dialog>
+<dialog id="print-batch-dialog" aria-label="Batch print setup">
+    <div class="print-batch-tools">
+      <p id="print-batch-status" role="status"></p>
+      <button id="print-batch-close" class="button ghost compact" type="button">Close batch</button>
+    </div>
+    <div id="print-batch-stage"></div>
+  </dialog>
+
+
   <dialog id="save-card-dialog" aria-labelledby="save-card-title">
     <form id="save-card-form">
       <div class="dialog-heading"><h2 id="save-card-title">Save card</h2></div>
@@ -333,6 +355,6 @@
     </dl>
   </dialog>
 <script src="assets/stillroom/studio-api.js?v=1.73.0"></script>
-<script src="assets/stillroom/workspace.js?v=1.73.0"></script>
+<script src="assets/stillroom/workspace.js?v=print-batch-1"></script>
 </body>
 </html>
