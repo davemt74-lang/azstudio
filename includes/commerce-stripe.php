@@ -276,6 +276,7 @@ function az_stripe_checkout_start(array $body): array
                 $q->execute([$attemptId,$attemptKey,$id,$promotionId,$channel,$sourceRef,$qty,
                     (int)$product['price_cents'],(int)$product['price_cents']*$qty,
                     $commission,'USD',$mode,$shippingFee,$ship,$now,$now,(int)$buyer['id']]);
+                az_print_pin_checkout($db,$attemptId,$id,(int)$product['revision']);
                 az_sale_snapshot($attemptId,$product);
                 if($needsQuote){
                     $selected=az_customer_ship_select($db,$attemptId,$product,$stock,$qty,$body,$mode);
@@ -453,6 +454,7 @@ function az_stripe_apply_payment(PDO $db,array $session): void
         $price,'USD',(int)$attempt['commission_bps'],$commission,$pi,(int)$product['owner_id'],az_now(),az_now(),az_now(),$pi,
         (int)$session['amount_total'],(int)$session['total_details']['amount_tax']]);
     // This entire payment, stock, shipping, and notification change commits or rolls back together.
+    az_print_pin_paid_order($db,$orderId,$attempt['id']);
     if($option)az_variant_resolve($attempt['id'],'consumed');else az_inventory_resolve($db,hash('sha256','stripe|'.$attempt['id']),'consumed');
     if (!empty($attempt['buyer_id'])) $db->prepare('UPDATE commerce_orders SET buyer_id=? WHERE id=?')->execute([(int)$attempt['buyer_id'], $orderId]);
     az_fulfillment_create_shipment($db,$orderId,$attempt,$session,(string)$product['title']);

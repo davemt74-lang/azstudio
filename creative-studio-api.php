@@ -38,6 +38,8 @@ try {
             'chunk' => az_creative_upload_chunk(az_creative_project_id($body['id'] ?? null), az_integer($body['offset'] ?? -1, 0, PHP_INT_MAX, 'Upload position'), az_uploaded_file('chunk')['tmp_name'], $owner),
             'save' => az_creative_save($body, $owner),
             'publish' => az_creative_publish($user, $body),
+            'list-card' => az_print_submit($user, $body),
+            'withdraw-listing' => az_print_withdraw($user, $body),
             'delete', 'unpublish' => az_creative_remove_publication(
                 az_creative_project_id($body['id'] ?? null), $owner,
                 az_integer($body['revision'] ?? 0, 1, PHP_INT_MAX, 'Project revision'), $action === 'delete'

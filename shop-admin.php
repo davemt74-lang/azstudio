@@ -32,6 +32,7 @@ try {
     $listing = az_shop_store_page(az_shop_homepage_public(), $_GET, true);
 } catch (AzHttpError $exception) { $error = $exception->getMessage(); $listing = ['products' => [], 'total' => 0, 'hasMore' => false, 'page' => 1, 'category' => 'all', 'search' => '', 'sort' => 'featured', 'state' => 'all']; http_response_code($exception->status); }
 $catalog = $edit ? az_shop_catalog_row($edit['id']) : az_shop_catalog_default();
+$printEdition = $edit ? az_print_product_edition($edit['id']) : null;
 $cardId = $edit ? az_creative_product_card_id($edit['id']) : '';
 if ($error && is_string($_POST['creativeCardId'] ?? null)) $cardId = $_POST['creativeCardId'];
 $availableCards = az_creative_public_cards()['cards'];
@@ -55,16 +56,17 @@ az_shop_page_start('Products', $user, 'shop-admin', true);
 <p class="azh-store-note">Set actual stock, shipping details and Stripe settings before taking orders. Starting products are ready to edit and begin with zero stock.</p>
 <section class="azh-store-panel" id="product-editor"><h2><?= $edit ? 'Edit ' . az_h($edit['title']) : 'Add a product' ?></h2>
 <?php if($edit): ?><p><a class="azh-store-button" href="shop-variants.php?product=<?=az_h($edit['id'])?>">Manage sizes, colors &amp; stock</a></p><?php endif; ?>
+<?php if ($printEdition): ?><p><a class="azh-store-button" href="card-print-proof.php?edition=<?=az_h($printEdition['id'])?>&amp;sheet=outside" target="_blank" rel="noopener">Approved print proof</a></p><?php endif; ?>
 <form method="post" action="shop-admin.php<?= $edit ? '?edit=' . az_h($edit['id']) : '' ?>" class="azh-store-form" id="shop-product-editor">
 <?php az_shop_form_hidden('product'); foreach (['id','revision','catalogRevision','stockRevision'] as $key): ?><input type="hidden" name="<?= $key ?>" value="<?= az_h((string)$values[$key]) ?>"><?php endforeach; ?>
 <label>Product name<input name="title" maxlength="160" value="<?= az_h((string)$values['title']) ?>" required></label>
 <label>Price (USD)<input name="priceDollars" inputmode="decimal" value="<?= az_h((string)$values['priceDollars']) ?>" required></label>
-<label class="azh-store-wide">Published card
+<?php if (!$printEdition): ?><label class="azh-store-wide">Published card
     <input name="creativeCardId" value="<?= az_h($cardId) ?>" maxlength="900" list="shop-published-cards" autocomplete="off" placeholder="Select a recent card or paste its share link">
     <datalist id="shop-published-cards"><?php foreach ($availableCards as $card): ?>
         <option value="<?= az_h($card['id']) ?>"><?= az_h($card['name']) ?></option>
     <?php endforeach; ?></datalist>
-</label>
+</label><?php endif; ?>
 <label>Category<select aria-label="Category" name="category"><?php foreach (az_shop_categories() as $slug => $name): ?><option value="<?= az_h($slug) ?>"<?= $values['category'] === $slug ? ' selected' : '' ?>><?= az_h($name) ?></option><?php endforeach; ?></select></label>
 <label>Visibility<select aria-label="Visibility" name="state"><?php foreach (['draft' => 'Draft', 'active' => 'Published', 'archived' => 'Archived'] as $value => $label): ?><option value="<?= $value ?>"<?= $values['state'] === $value ? ' selected' : '' ?>><?= $label ?></option><?php endforeach; ?></select></label>
 <label class="azh-store-wide">Short description<input name="tagline" maxlength="180" value="<?= az_h((string)$values['tagline']) ?>"></label>
@@ -77,8 +79,13 @@ az_shop_page_start('Products', $user, 'shop-admin', true);
 <label>Reason for stock change<input name="stockAdjustmentReason" maxlength="180" value="<?= az_h(is_string($_POST['stockAdjustmentReason'] ?? null) ? $_POST['stockAdjustmentReason'] : '') ?>" placeholder="New stock received"></label>
 <?php if ($edit): ?><p class="azh-store-wide">Reserved <?= (int)($stock['reserved'] ?? 0) ?> · Available <?= $stock['available'] === null ? 'Unlimited' : (int)$stock['available'] ?></p><?php endif; ?>
 <details><summary>Payment, shipping and creator commission</summary><div class="azh-store-form">
+<?php if ($printEdition): ?>
+<input type="hidden" name="checkoutMode" value="stripe">
+<p class="azh-store-wide">Print cards use AZHottie checkout.</p>
+<?php else: ?>
 <label>Payment method<select aria-label="Payment method" name="checkoutMode"><?php foreach (['stripe' => 'Stripe Checkout', 'external' => 'External seller / existing cash settings'] as $value => $label): ?><option value="<?= $value ?>"<?= $values['checkoutMode'] === $value ? ' selected' : '' ?>><?= $label ?></option><?php endforeach; ?></select></label>
 <label>External checkout URL<input name="checkoutUrl" type="url" maxlength="500" value="<?= az_h((string)$values['checkoutUrl']) ?>"></label>
+<?php endif; ?>
 <label>Creator commission (%)<input name="commissionPercent" inputmode="decimal" value="<?= az_h((string)$values['commissionPercent']) ?>" required></label>
 <label class="azh-store-checkbox"><input name="shippingEnabled" type="checkbox"<?= $values['shippingEnabled'] ? ' checked' : '' ?>>Collect a shipping address at Stripe Checkout</label>
 <label>Shipping price<select aria-label="Shipping price" name="shippingRate"><?php foreach (['flat' => 'Flat rate', 'free' => 'Free shipping', 'carrier' => 'Live carrier rates'] as $value => $label): ?><option value="<?= $value ?>"<?= $values['shippingRate'] === $value ? ' selected' : '' ?>><?= $label ?></option><?php endforeach; ?></select></label>

@@ -134,6 +134,8 @@ jobs:
           google-chrome --version
       - name: Header cart browser acceptance
         run: python tests/header-cart-browser.py
+      - name: Print card listings and order PDFs
+        run: python tests/print-shop-browser.py
       - run: |
           python tests/commerce_browser.py
           python tests/commerce_local_browser.py

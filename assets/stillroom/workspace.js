@@ -152,6 +152,7 @@ function savedCardTile(card) {
   edit.addEventListener("click", () => editSavedCard(card.id));
   actions.append(profile, edit);
   attachPublishButtons(actions, card);
+  attachShopListing(actions, text, card);
   const remove = document.createElement("button");
   remove.className = "button";
   remove.textContent = "Delete";
@@ -174,6 +175,140 @@ async function editSavedCard(id) {
   if (activeCard?.id === id) { location.hash = "#card-maker"; return; }
   try { openEditableCard(await studioStore.read(id)); }
   catch (error) { notify(error.message, true); }
+}
+
+let shopListingRequest = null;
+
+function attachShopListing(actions, details, card) {
+  const listing = card.shopListing;
+  if (listing?.state === "declined") {
+    const note = document.createElement("p");
+    note.textContent = "Shop review · " + listing.note;
+    details.append(note);
+  }
+  if (listing?.productUrl) {
+    const shop = document.createElement("a");
+    shop.className = "button";
+    shop.textContent = "View in Shop";
+    shop.href = listing.productUrl;
+    actions.append(shop);
+  } else if (listing?.approvedRevision) {
+    const status = document.createElement("p");
+    status.textContent = "Approved for Shop";
+    details.append(status);
+  }
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "button";
+  if (listing?.state === "pending") {
+    const status = document.createElement("p");
+    status.textContent = "Awaiting Shop review";
+    details.append(status);
+    button.textContent = "Withdraw listing request";
+    button.addEventListener("click", async () => {
+      button.disabled = true;
+      try {
+        await studioStore.mutate("withdraw-listing", { id: listing.id });
+        await loadMyCards();
+        notify("Shop listing request withdrawn");
+      } catch (error) {
+        notify(error.message, true);
+      } finally {
+        button.disabled = false;
+      }
+    });
+  } else if (card.revision > (listing?.approvedRevision ?? 0)) {
+    button.textContent = listing?.approvedRevision ? "Submit Shop update" : "List in Shop";
+    button.addEventListener("click", () => openShopListing(card));
+  } else return;
+  actions.append(button);
+}
+
+function openShopListing(card) {
+  const dialog = $("shop-listing-dialog");
+  if (dialog.open) return;
+  shopListingRequest = { card, requestId: studioStore.id(), sheets: null, running: false };
+  const form = $("shop-listing-form");
+  form.reset();
+  form.elements.title.value = card.name;
+  $("shop-listing-status").hidden = true;
+  dialog.showModal();
+}
+
+async function renderListingSheets(card) {
+  const project = await studioStore.read(card.id, "print");
+  if (project.revision !== card.revision) throw new Error("Reopen the latest saved card before submitting it.");
+  const markup = await studioStore.template("card-builder.html");
+  const frame = document.createElement("iframe");
+  frame.title = "Card print renderer";
+  frame.hidden = true;
+  frame.setAttribute("sandbox", "allow-scripts allow-forms");
+  document.body.append(frame);
+  const listening = new AbortController();
+  const requestId = ++cardRequestId;
+  let timeout;
+  try {
+    return await new Promise((resolve, reject) => {
+      const send = message => frame.contentWindow.postMessage(message, "*");
+      window.addEventListener("message", event => {
+        if (event.source !== frame.contentWindow || event.origin !== "null") return;
+        const message = event.data;
+        if (message?.type === "stillroom:card-ready") {
+          send({ type: "stillroom:restore-card", requestId, design: project.design, defaultView: project.defaultView });
+        } else if (message?.requestId === requestId && message.type === "stillroom:card-loaded") {
+          if (message.error) reject(new Error(message.error));
+          else send({ type: "stillroom:capture-print", requestId });
+        } else if (message?.requestId === requestId && message.type === "stillroom:print-sheets") {
+          if (message.error) reject(new Error(message.error));
+          else if ([message.outside, message.inside].every(sheet => sheet instanceof Blob && sheet.type === "image/jpeg")) {
+            resolve({ outside: message.outside, inside: message.inside });
+          } else reject(new Error("Card Builder did not return both print sheets."));
+        }
+      }, { signal: listening.signal });
+      timeout = setTimeout(() => reject(new Error("The print sheets could not be rendered. Try again.")), 45000);
+      frame.srcdoc = markup;
+    });
+  } finally {
+    clearTimeout(timeout);
+    listening.abort();
+    frame.remove();
+  }
+}
+
+function connectShopListing() {
+  const dialog = $("shop-listing-dialog");
+  const form = $("shop-listing-form");
+  const status = $("shop-listing-status");
+  $("shop-listing-cancel").addEventListener("click", () => dialog.close());
+  dialog.addEventListener("cancel", event => {
+    if (shopListingRequest?.running) event.preventDefault();
+  });
+  dialog.addEventListener("close", () => { shopListingRequest = null; });
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    const request = shopListingRequest;
+    if (!request || request.running) return;
+    const values = Object.fromEntries(new FormData(form));
+    for (const input of form.elements) input.disabled = true;
+    request.running = true;
+    status.hidden = false;
+    status.textContent = "Preparing the saved print design…";
+    try {
+      request.sheets ??= await renderListingSheets(request.card);
+      status.textContent = "Submitting for Shop review…";
+      const listing = await studioStore.listPrintCard({
+        ...values, requestId: request.requestId, cardId: request.card.id, revision: request.card.revision,
+      }, request.sheets);
+      dialog.close();
+      await loadMyCards();
+      notify(listing.state === "pending" ? "Card submitted for Shop review" : "Shop listing status refreshed");
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      request.running = false;
+      for (const input of form.elements) input.disabled = false;
+    }
+  });
 }
 
 async function loadMyCards(page = 1) {
@@ -2680,6 +2815,7 @@ document.addEventListener("drop", event => {
 
 new ResizeObserver(sizeCanvas).observe(stage);
 connectCardLibrary();
+connectShopListing();
 connectPublisher();
 $("photos-more").addEventListener("click", () => loadGallery(galleryPage + 1));
 $("cards-more").addEventListener("click", () => loadMyCards(cardLibraryPage + 1));

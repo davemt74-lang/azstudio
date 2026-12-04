@@ -1,3 +1,9 @@
+## v1.73.0 — List print cards in Shop
+
+In **My Cards**, use **List in Shop** to submit a saved card and price. Staff review both print sheets in **Commerce → Products & inventory → Card reviews**, then configure stock and shipping and publish the draft product. Shop uses the approved cover for catalog tiles and opens the interactive 3D card on its product page. The same product can be featured in Live. A creator can submit a new saved edition for review.
+
+Checkout keeps the approved edition selected at order time. In **Commerce → Orders & earnings**, staff can download the matching two-page print PDF for each paid print order.
+
 ## v1.72.0 — Stillroom v2.13 photo tools and Saved Photos
 
 In Photo Editor, change the name of a saved photo to make a separate editable copy. Open **Effects** to adjust color and tone for the selected layer or the whole image. Layers also support feathered edges and a pulsing border. Use the Eraser strength slider to control how much each stroke removes.

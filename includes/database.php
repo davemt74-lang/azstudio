@@ -101,6 +101,7 @@ function az_db(): PDO
     if (function_exists('az_upgrade_shop_option_style_schema')) az_upgrade_shop_option_style_schema($GLOBALS['az_database']);
     if (function_exists('az_upgrade_shop_wishlists_schema')) az_upgrade_shop_wishlists_schema($GLOBALS['az_database']);
     if (function_exists('az_upgrade_creative_studio_schema')) az_upgrade_creative_studio_schema($GLOBALS['az_database']);
+    if (function_exists('az_upgrade_creative_print_schema')) az_upgrade_creative_print_schema($GLOBALS['az_database']);
     return $GLOBALS['az_database'];
 }
 
@@ -202,6 +203,7 @@ function az_create_schema(PDO $db): void
     if (function_exists('az_upgrade_shop_option_style_schema')) az_upgrade_shop_option_style_schema($db);
     if (function_exists('az_upgrade_shop_wishlists_schema')) az_upgrade_shop_wishlists_schema($db);
     if (function_exists('az_upgrade_creative_studio_schema')) az_upgrade_creative_studio_schema($db);
+    if (function_exists('az_upgrade_creative_print_schema')) az_upgrade_creative_print_schema($db);
 }
 
 

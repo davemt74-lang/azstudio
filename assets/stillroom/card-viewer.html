@@ -293,6 +293,15 @@ dialog ul { margin-block: 9px; padding-inline-start: 23px; }
 #profile-video-player iframe { aspect-ratio: 16 / 9; }
 
 .studio-public-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+[data-shop-card] { height: 100vh; height: 100dvh; }
+[data-shop-card] .public-profile {
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100%; padding: 10px; gap: 8px;
+}
+[data-shop-card] :is(.preview-bar, .preview-footer) { margin: 0; }
+[data-shop-card] .preview-bar { justify-content: flex-end; }
+[data-shop-card] .profile-title { display: none; }
+[data-shop-card] .stage { height: auto; min-height: 0; }
 </style>
 </head>
 <body>

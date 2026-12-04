@@ -132,7 +132,9 @@ function az_shop_public_products(?array $productIds=null): array
         if (isset($creativeCards[$id])) {
             $card = $creativeCards[$id];
             $product['creativeCard'] = $card;
-            if (!$product['images']) $product['images'] = [['id' => $card['id'], 'src' => $card['cover'], 'alt' => $card['name']]];
+            $cover = ['id' => $card['id'], 'src' => $card['cover'], 'alt' => $card['name']];
+            if (!empty($card['print'])) $product['images'] = array_slice([$cover, ...$product['images']], 0, 6);
+            elseif (!$product['images']) $product['images'] = [$cover];
         }
         $product['recommendation']=$recommendations[$id]??null;
         $product['bundleContents']=$components[$id]??[];
