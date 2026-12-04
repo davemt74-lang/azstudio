@@ -1,3 +1,7 @@
+## v1.73.2 — Repair missing Stillroom database tables
+
+The Shop loads its catalog if a card lookup fails. AZHottie checks the Stillroom tables during startup and repairs missing tables on an installed database. If setup is still unavailable, the editor and print listing pages show a temporary availability message.
+
 ## v1.73.1 — Storefront availability during Stillroom upgrades
 
 Shop stays available if the Photo Editor, Card Builder or print listing database upgrade needs to retry. The affected tools show a temporary availability message and their upgrades resume once storage and database access are restored.

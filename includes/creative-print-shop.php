@@ -1,14 +1,19 @@
 <?php
 declare(strict_types=1);
 
+const AZ_CREATIVE_PRINT_TABLES = [
+    'creative_print_editions', 'creative_print_asset_refs', 'creative_print_products',
+    'creative_print_checkouts', 'creative_print_orders',
+];
+
 function az_upgrade_creative_print_schema(PDO $db): void
 {
-    if (az_schema_version($db) !== 69) return;
+    if (az_schema_version($db) < 69 || az_creative_schema_ready($db, 70)) return;
     az_prepare_storage();
     $lock = @fopen(AZ_STORAGE . '/schema-migration.lock', 'c+b');
     if (!$lock || !flock($lock, LOCK_EX)) throw new RuntimeException('Print listing upgrade unavailable.');
     try {
-        if (az_schema_version($db) !== 69) return;
+        if (az_creative_schema_ready($db, 70)) return;
         $mysql = $db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql';
         $uid = $mysql ? 'BIGINT UNSIGNED' : 'INTEGER';
         $suffix = $mysql ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci' : '';
@@ -43,7 +48,7 @@ function az_upgrade_creative_print_schema(PDO $db): void
         } else {
             $db->exec('CREATE INDEX IF NOT EXISTS creative_print_card_requests ON creative_print_editions(card_id,state,created_at)');
         }
-        $db->exec('UPDATE studio_schema SET version=70 WHERE id=1');
+        $db->exec('UPDATE studio_schema SET version=70 WHERE id=1 AND version=69');
         $db->commit();
     } catch (Throwable $error) {
         if ($db->inTransaction()) $db->rollBack();
@@ -66,7 +71,7 @@ function az_print_edition(string $id): array
 function az_print_card_listing(string $cardId): ?array
 {
     $db = az_db();
-    if (az_schema_version($db) < 70) return null;
+    if (!az_creative_schema_ready($db, 70)) return null;
     $query = $db->prepare("SELECT id,state,review_note,card_revision FROM creative_print_editions WHERE card_id=?
         ORDER BY CASE WHEN state='pending' THEN 0 ELSE 1 END,created_at DESC,id DESC LIMIT 1");
     $query->execute([$cardId]);
@@ -271,7 +276,7 @@ function az_print_pin_direct_order(PDO $db, string $orderId, array $product): vo
 
 function az_print_order_paths(PDO $db, array $ids): array
 {
-    if (!$ids || az_schema_version($db) < 70) return [];
+    if (!$ids || !az_creative_schema_ready($db, 70)) return [];
     $marks = implode(',', array_fill(0, count($ids), '?'));
     $query = $db->prepare("SELECT p.order_id FROM creative_print_orders p JOIN commerce_orders o ON o.id=p.order_id
         WHERE o.state IN ('paid','partially_refunded') AND p.order_id IN ($marks)");

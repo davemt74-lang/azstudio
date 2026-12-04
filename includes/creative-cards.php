@@ -210,9 +210,10 @@ function az_creative_public_card_sql(bool $withProducts = false): string
 
 function az_creative_public_cards(?int $owner = null, int $page = 1): array
 {
-    if (az_schema_version(az_db()) < 69) return ['cards' => [], 'hasMore' => false];
+    $db = az_db();
+    if (!az_creative_schema_ready($db)) return ['cards' => [], 'hasMore' => false];
     $offset = max(0, ($page - 1) * 12);
-    $query = az_db()->prepare('SELECT p.card_id,p.name,p.version_id ' . az_creative_public_card_sql()
+    $query = $db->prepare('SELECT p.card_id,p.name,p.version_id ' . az_creative_public_card_sql()
         . ($owner !== null ? ' AND d.owner_id=?' : '') . " ORDER BY p.published_at DESC,p.card_id DESC LIMIT 13 OFFSET $offset");
     $query->execute($owner === null ? [] : [$owner]);
     $rows = $query->fetchAll();
@@ -222,7 +223,7 @@ function az_creative_public_cards(?int $owner = null, int $page = 1): array
 function az_creative_product_card_id(string $productId): string
 {
     $db = az_db();
-    if (az_schema_version($db) < 69) return '';
+    if (!az_creative_schema_ready($db)) return '';
     $query = $db->prepare('SELECT card_id FROM creative_card_products WHERE product_id=?');
     $query->execute([$productId]);
     return (string)$query->fetchColumn();
@@ -257,19 +258,26 @@ function az_creative_link_product(string $productId, mixed $input): void
 
 function az_creative_product_cards(array $productIds): array
 {
-    if (!$productIds || az_schema_version(az_db()) < 69) return [];
+    if (!$productIds) return [];
+    $db = az_db();
+    if (az_schema_version($db) < 69) return [];
     $marks = implode(',', array_fill(0, count($productIds), '?'));
-    $query = az_db()->prepare('SELECT p.card_id,p.name,p.version_id,l.product_id '
-        . az_creative_public_card_sql(true) . " AND l.product_id IN ($marks)");
-    $query->execute($productIds);
-    $cards = [];
-    foreach ($query->fetchAll() as $row) $cards[$row['product_id']] = az_creative_card_summary($row);
-    return az_print_product_cards($productIds) + $cards;
+    try {
+        $query = $db->prepare('SELECT p.card_id,p.name,p.version_id,l.product_id '
+            . az_creative_public_card_sql(true) . " AND l.product_id IN ($marks)");
+        $query->execute($productIds);
+        $cards = [];
+        foreach ($query->fetchAll() as $row) $cards[$row['product_id']] = az_creative_card_summary($row);
+        return az_print_product_cards($productIds) + $cards;
+    } catch (PDOException $exception) {
+        az_log_exception($exception);
+        return [];
+    }
 }
 
 function az_creative_club_has_card(string $postId, PDO $db): bool
 {
-    if ($postId === '' || az_schema_version($db) < 69) return false;
+    if ($postId === '' || !az_creative_schema_ready($db)) return false;
     $query = $db->prepare('SELECT 1 FROM creative_card_publications WHERE post_id=?');
     $query->execute([$postId]);
     return (bool)$query->fetchColumn();
@@ -277,8 +285,9 @@ function az_creative_club_has_card(string $postId, PDO $db): bool
 
 function az_creative_club_card(string $postId, array $viewer): ?array
 {
-    if (az_schema_version(az_db()) < 69) return null;
-    $query = az_db()->prepare('SELECT card_id,name,version_id FROM creative_card_publications WHERE post_id=?');
+    $db = az_db();
+    if (!az_creative_schema_ready($db)) return null;
+    $query = $db->prepare('SELECT card_id,name,version_id FROM creative_card_publications WHERE post_id=?');
     $query->execute([$postId]);
     $row = $query->fetch();
     if (!$row) return null;

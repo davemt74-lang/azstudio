@@ -67,16 +67,19 @@ def remove_print_tables(app):
 
 def check_upgrade_isolation(base, app, ids, creator, admin, guest):
     product_url = base + 'shop-product.php?id=' + ids['hoodie']
-    for version in (68, 69):
-        remove_print_tables(app)
+    for version in (68, 69, 70):
+        if version < 70:
+            remove_print_tables(app)
         if version == 68:
             for table in ('creative_card_products', 'creative_asset_refs', 'creative_card_publications',
                           'creative_projects', 'creative_assets'):
                 store.sql(app, 'DROP TABLE ' + table)
+        if version == 70:
+            store.sql(app, 'DROP TABLE creative_card_publications')
         store.sql(app, 'UPDATE studio_schema SET version=? WHERE id=1', (version,))
 
         lock = app / 'storage/schema-migration.lock'
-        if version == 68:
+        if version != 69:
             lock.unlink()
             lock.mkdir()
         else:
@@ -97,7 +100,7 @@ def check_upgrade_isolation(base, app, ids, creator, admin, guest):
             assert 'Print listings are temporarily unavailable' in review_page.text()
             studio_page = creator.request.get(base + 'creative-studio.php?tool=card')
             settings = creator.request.get(base + 'creative-studio-api.php?action=settings')
-            if version == 68:
+            if version != 69:
                 assert studio_page.status == 503
                 assert settings.status == 503 and settings.json()['error']['code'] == 'creative_upgrade_pending'
             else:
@@ -109,7 +112,7 @@ def check_upgrade_isolation(base, app, ids, creator, admin, guest):
                 assert not store.sql(app, "SELECT name FROM sqlite_master WHERE name LIKE 'creative_print_%'")
             assert store.sql(app, 'SELECT version FROM studio_schema')[0]['version'] == version
         finally:
-            if version == 68:
+            if version != 69:
                 lock.rmdir()
             else:
                 store.sql(app, 'DROP TRIGGER block_print_upgrade')

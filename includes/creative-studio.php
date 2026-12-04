@@ -1,15 +1,39 @@
 <?php
 declare(strict_types=1);
 
+const AZ_CREATIVE_STUDIO_TABLES = [
+    'creative_assets', 'creative_projects', 'creative_card_publications',
+    'creative_asset_refs', 'creative_card_products',
+];
+
+function az_creative_schema_ready(PDO $db, int $minimumVersion = 69): bool
+{
+    if (az_schema_version($db) < $minimumVersion) return false;
+    $tables = $minimumVersion === 70
+        ? array_merge(AZ_CREATIVE_STUDIO_TABLES, AZ_CREATIVE_PRINT_TABLES)
+        : AZ_CREATIVE_STUDIO_TABLES;
+    $marks = implode(',', array_fill(0, count($tables), '?'));
+    $catalog = $db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql'
+        ? "information_schema.tables WHERE table_schema=DATABASE() AND table_type='BASE TABLE' AND table_name"
+        : "sqlite_master WHERE type='table' AND name";
+    try {
+        $query = $db->prepare("SELECT COUNT(*) FROM $catalog IN ($marks)");
+        $query->execute($tables);
+        return (int)$query->fetchColumn() === count($tables);
+    } catch (PDOException $exception) {
+        az_log_exception($exception);
+        return false;
+    }
+}
+
 function az_upgrade_creative_studio_schema(PDO $db): void
 {
-    $version = az_schema_version($db);
-    if ($version < 68 || $version >= 69) return;
+    if (az_schema_version($db) < 68 || az_creative_schema_ready($db)) return;
     az_prepare_storage();
     $lock = @fopen(AZ_STORAGE . '/schema-migration.lock', 'c+b');
     if (!$lock || !flock($lock, LOCK_EX)) throw new RuntimeException('Creative Studio upgrade unavailable.');
     try {
-        if (az_schema_version($db) >= 69) return;
+        if (az_creative_schema_ready($db)) return;
         $mysql = $db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql';
         $owner = $mysql ? 'BIGINT UNSIGNED' : 'INTEGER';
         $text = $mysql ? 'LONGTEXT' : 'TEXT';
@@ -47,7 +71,7 @@ function az_upgrade_creative_studio_schema(PDO $db): void
             $db->exec('CREATE INDEX IF NOT EXISTS creative_projects_owner ON creative_projects(owner_id,kind,updated_at)');
             $db->exec('CREATE INDEX IF NOT EXISTS creative_asset_refs_media ON creative_asset_refs(asset_id)');
         }
-        $db->exec('UPDATE studio_schema SET version=69 WHERE id=1');
+        $db->exec('UPDATE studio_schema SET version=69 WHERE id=1 AND version=68');
         $db->commit();
     } catch (Throwable $error) {
         if ($db->inTransaction()) $db->rollBack();
@@ -68,7 +92,7 @@ function az_creative_can_author(array $user): bool
 function az_creative_db(int $minimumVersion = 69): PDO
 {
     $db = az_db();
-    if (az_schema_version($db) < $minimumVersion) {
+    if (!az_creative_schema_ready($db, $minimumVersion)) {
         $feature = $minimumVersion === 70 ? 'Print listings' : 'Photo Editor and Card Builder';
         throw new AzHttpError(503, "$feature are temporarily unavailable. Please try again later.", 'creative_upgrade_pending');
     }
