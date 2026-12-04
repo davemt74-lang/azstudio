@@ -52,6 +52,10 @@ try{
             'rightsConfirmed'=>$text('rightsConfirmed',$text('rights_confirmed'))==='1',
             'publishLocal'=>$text('publishLocal'),'publishTimezone'=>$text('publishTimezone','America/Phoenix'),
             'photo_alt'=>$text('photo_alt'),'remove_photo'=>$text('remove_photo')==='1'];
+        if (array_key_exists('card_id', $_POST)) {
+            $body['card_id'] = $text('card_id');
+            $body['card_revision'] = $text('card_revision');
+        }
         $result=az_creator_club_save_post($user,$body,$intent==='submit',null,$_FILES['photo']??null);
     }elseif($action==='publishDue'){
         az_creator_club_require_admin($user);$destination='creator-club-admin.php';
@@ -106,7 +110,7 @@ try{
     az_creator_club_page_start('Change not saved','creator-club-workspace',$user);
     ?><section class="club-section"><p class="club-eyebrow">CHANGE NOT SAVED</p><h1>Please review this change</h1><p role="alert"><?= az_h($e->getMessage()) ?></p><p>Use your browser’s Back button to return to your entries, or reload the club to see the latest version.</p><a class="club-primary" href="<?= az_h($destination) ?>">Return to clubs</a></section><?php
     $recoverPost($user);
-    az_creator_club_page_end();
+    az_creator_club_page_end(az_has_role($user, 'model'));
 }catch(Throwable $e){
     az_log_exception($e);
     if($wantsJson||!$user)az_json(['ok'=>false,'error'=>['code'=>'club_error','message'=>'Could not save your change. Your entries are still here; please try again.']],500);
@@ -117,5 +121,5 @@ try{
     az_creator_club_page_start('Change not saved','creator-club-workspace',$user);
     ?><section class="club-section"><h1>We could not save that change</h1><p role="alert">Please use your browser’s Back button to return to your entries and try again.</p><a class="club-primary" href="<?= az_h($destination) ?>">Return to clubs</a></section><?php
     $recoverPost($user);
-    az_creator_club_page_end();
+    az_creator_club_page_end(az_has_role($user, 'model'));
 }

@@ -5,14 +5,21 @@
     const form = select.closest('form');
     const field = form.querySelector('[data-club-tier-field]');
     const tier = field && field.querySelector('select');
+    const subscriptions = form.querySelector('[data-club-subscriptions]');
     if (!tier) return;
     const sync = () => {
       const isTier = select.value === 'tier';
       field.hidden = !isTier;
       tier.required = isTier;
       tier.disabled = !isTier;
+      subscriptions?.setAttribute('aria-pressed', String(isTier));
     };
     select.addEventListener('change', sync);
+    subscriptions?.addEventListener('click', () => {
+      select.value = 'tier';
+      sync();
+      tier.focus();
+    });
     sync();
   });
 

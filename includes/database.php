@@ -104,6 +104,7 @@ function az_db(): PDO
         if (function_exists('az_upgrade_creative_studio_schema')) az_upgrade_creative_studio_schema($GLOBALS['az_database']);
         if (function_exists('az_upgrade_creative_print_schema')) az_upgrade_creative_print_schema($GLOBALS['az_database']);
         if (function_exists('az_upgrade_creative_print_jobs_schema')) az_upgrade_creative_print_jobs_schema($GLOBALS['az_database']);
+        if (function_exists('az_upgrade_creative_post_cards_schema')) az_upgrade_creative_post_cards_schema($GLOBALS['az_database']);
     } catch (RuntimeException $exception) {
         // These additive migrations can retry. The installed storefront still uses its existing schema.
         az_log_exception($exception);
@@ -211,6 +212,7 @@ function az_create_schema(PDO $db): void
     if (function_exists('az_upgrade_creative_studio_schema')) az_upgrade_creative_studio_schema($db);
     if (function_exists('az_upgrade_creative_print_schema')) az_upgrade_creative_print_schema($db);
     if (function_exists('az_upgrade_creative_print_jobs_schema')) az_upgrade_creative_print_jobs_schema($db);
+    if (function_exists('az_upgrade_creative_post_cards_schema')) az_upgrade_creative_post_cards_schema($db);
 }
 
 

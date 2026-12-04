@@ -1,3 +1,7 @@
+## v1.75.0 — Card posts and Club audiences
+
+Choose **Card** in **News & posts**, then pick one of your saved cards. The member feed and post page show its artwork in a touch-friendly 3D viewer. Models can use **Choose Card** in their Creator Club composer and select **Club / Subscriptions** to require access to an approved tier. The post and every card face use the same audience and review rules. Subscription checkout is still required for live paid access.
+
 ## v1.74.0 — Card printing and print jobs
 
 Choose **Self print** or **AZHottie printing** when listing a card in Shop. Paid Shop and Live orders keep the printer and design selected at checkout. In **My Cards** or **Card Builder**, create a pre-sale batch, promotional or giveaway run, or test print from a saved design.

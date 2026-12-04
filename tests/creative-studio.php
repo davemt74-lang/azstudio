@@ -51,7 +51,7 @@ function cs_card_data(string $asset): array
     ];
 }
 
-cs_ok(az_schema_version($db) === 71, 'Fresh installations include Creative Studio.');
+cs_ok(az_schema_version($db) === 72, 'Fresh installations include Creative Studio.');
 foreach ([1 => 'admin', 2 => 'model', 3 => 'fan', 4 => 'model'] as $id => $role) {
     $db->prepare('INSERT INTO users(id,name,email,password_hash,created_at) VALUES(?,?,?,?,?)')->execute([$id, 'Studio ' . $id, 'studio-' . $id . '@example.invalid', 'fixture-hash-unused', az_now()]);
     $db->prepare('INSERT INTO user_roles(user_id,role) VALUES(?,?)')->execute([$id, $role]);
@@ -165,6 +165,43 @@ $grant = az_creator_club_test_grant($admin, 3, 2, $tier['id'], 7, $db);
 cs_ok(az_creative_card($clubCardId, $fan)['post_id'] === $tierDraft['id'], 'An exact tier grant unlocks the card through the existing Club rules.');
 az_creator_club_revoke_access($admin, $grant['id'], $db);
 cs_denied(fn() => az_creative_card($clubCardId, $fan), 404);
+
+$adminUpload = az_creative_begin_upload($body, 1);
+$assetsForCleanup[] = $adminUpload['id'];
+cs_chunk($adminUpload['id'], 0, $image, 1);
+$adminCardId = az_id();
+az_creative_save(['id' => $adminCardId, 'kind' => 'card', 'name' => 'Studio announcement',
+    'revision' => 0, 'data' => cs_card_data($adminUpload['id'])], 1);
+$newsCard = ['id' => az_id(), 'revision' => 0, 'kind' => 'card', 'card_revision' => 1, 'action' => 'save'];
+cs_denied(fn() => az_news_save($newsCard + ['card_id' => $clubCardId], $admin), 404);
+$newsCard['card_id'] = $adminCardId;
+$attached = az_news_save($newsCard, $admin);
+cs_denied(fn() => az_post_card_view('news', $attached['id'], $fan, false), 404);
+cs_denied(fn() => az_post_card_view('news', $attached['id'], $fan, true), 403);
+$postView = az_post_card_view('news', $attached['id'], $admin, true);
+cs_ok($postView['front_asset'] === $adminUpload['id'], 'Private previews use the selected saved artwork.');
+$newsCard['revision'] = 1;
+$newsCard['action'] = 'publish';
+az_news_save($newsCard, $admin);
+cs_denied(fn() => az_post_card_view('news', $attached['id'], null, false), 404);
+az_creative_remove_publication($adminCardId, 1, 1, true);
+cs_ok(az_post_card_view('news', $attached['id'], $fan, false)['id'] === $postView['id'], 'The published post keeps its exact selected design after deletion of the source card.');
+$newsCard['revision'] = 2;
+$newsCard['action'] = 'unpublish';
+az_news_save($newsCard, $admin);
+cs_denied(fn() => az_post_card_view('news', $attached['id'], $fan, false), 404);
+
+$tierAttachment = az_creator_club_save_post($model, ['title' => 'Choose a tier card', 'audience' => 'tier',
+    'tierId' => $tier['id'], 'rightsConfirmed' => true, 'card_id' => $clubCardId, 'card_revision' => 1], true, $db);
+cs_denied(fn() => az_post_card_view('club', $tierAttachment['id'], $fan, false), 404);
+az_creator_club_review($admin, 'post', $tierAttachment['id'], $tierAttachment['revision'], 'approve', $db);
+az_creator_club_follow($fan, 2, true, $db);
+cs_denied(fn() => az_post_card_view('club', $tierAttachment['id'], $fan, false), 404);
+$cardGrant = az_creator_club_test_grant($admin, 3, 2, $tier['id'], 7, $db);
+cs_ok(az_post_card_view('club', $tierAttachment['id'], $fan, false)['front_asset'] === $assetId,
+    'Tier access is checked before returning the attached artwork.');
+az_creator_club_revoke_access($admin, $cardGrant['id'], $db);
+cs_denied(fn() => az_post_card_view('club', $tierAttachment['id'], $fan, false), 404);
 
 az_creative_remove_publication($cardId, 2, 2);
 cs_denied(fn() => az_creative_card($cardId, null), 404);

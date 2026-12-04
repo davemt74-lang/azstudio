@@ -1,0 +1,14 @@
+.azh-post-card-frame { display: block; width: 100%; max-width: 540px; height: clamp(354px, 72vw, 476px); margin: 8px auto; border: 1px solid #ebdfe6; border-radius: 14px; background: #fcfaf6; }
+.azh-post-card-selection { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; min-width: 0; }
+.azh-post-card-selection span { overflow-wrap: anywhere; }
+.azh-post-card-button { padding: 8px 13px; min-height: 42px; border: 1px solid #dfcbd6; border-radius: 9px; background: #fff; color: #7e2854; font: inherit; font-weight: 650; cursor: pointer; }
+.azh-post-card-button:hover, button[data-club-subscriptions][aria-pressed="true"] { background: #f9e8f1; }
+.azh-post-card-picker { width: min(720px, calc(100% - 24px)); max-height: 85dvh; padding: clamp(14px, 3vw, 24px); border: 1px solid #dfcbd6; border-radius: 16px; background: #fff; color: #2f2533; }
+.azh-post-card-picker::backdrop { background: #28162280; }
+.azh-post-card-picker header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.azh-post-card-picker h2 { margin: 0; font-size: clamp(18px, 3.5vw, 24px); }
+.azh-post-card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 130px), 1fr)); gap: 10px; margin-block: 12px; }
+.azh-post-card-grid button { display: flex; flex-direction: column; min-width: 0; overflow: hidden; border: 1px solid #dfcbd6; padding: 0; border-radius: 10px; background: #fff; cursor: pointer; color: inherit; font: inherit; text-align: left; }
+.azh-post-card-grid button:hover { border-color: #aa3770; }
+.azh-post-card-grid img { width: 100%; aspect-ratio: 3 / 2; object-fit: contain; background: #f9f6f8; }
+.azh-post-card-grid span { padding: 8px; overflow-wrap: anywhere; }

@@ -97,6 +97,7 @@ function az_feed_engagement_source(array $viewer, string $origin, string $id): a
             'title' => $row['title'], 'body' => $row['body'], 'credit' => 'AZHottie Studio',
             'publishedAt' => $row['published_at'], 'moduleLabel' => $product ? 'Products' : 'Studio posts',
             'originalUrl' => az_url('feed.php?post=' . $id), 'product' => $product,
+            'kind' => $row['kind'],
             'coverUrl' => $row['cover_storage_name'] ? az_url('news-media.php?id=' . $id . '&v=' . $row['revision']) : null,
             'mediaUrl' => $row['media_id'] ? az_url('news-media.php?id=' . $id . '&type=video') : null];
     }

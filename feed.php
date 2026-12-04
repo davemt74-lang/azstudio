@@ -43,6 +43,7 @@ $olderUrl = $feed && $feed['nextCursor'] ? 'feed.php?' . http_build_query(['sour
   <link rel="stylesheet" href="assets/universal-header.css?v=1.18.1">
   <link rel="stylesheet" href="assets/member-layout.css?v=1.57.1">
   <link rel="stylesheet" href="assets/news-feed.css?v=1.61.0">
+  <link rel="stylesheet" href="assets/post-card.css?v=1.75.0">
   <link rel="stylesheet" href="assets/feed-engagement.css?v=1.62.0">
 </head>
 <body data-page="feed">
@@ -59,6 +60,7 @@ $olderUrl = $feed && $feed['nextCursor'] ? 'feed.php?' . http_build_query(['sour
       <?php if ($article['summary'] !== ''): ?><p class="azh-news-summary"><?= az_h($article['summary']) ?></p><?php endif; ?>
       <?php if ($article['cover_storage_name']): ?><img class="azh-news-cover" src="news-media.php?id=<?= az_h($article['id']) ?>&amp;v=<?= (int)$article['revision'] ?><?= $preview ? '&amp;preview=1' : '' ?>" alt="<?= az_h($article['cover_alt'] ?: $article['title']) ?>"><?php endif; ?>
       <div class="azh-news-body"><?= nl2br(az_h($article['body'])) ?></div>
+      <?php if ($article['kind'] === 'card') az_render_news_post_card($article['id'], $preview); ?>
       <?php if ($article['kind'] === 'video' && $article['media_id']): ?><div class="azh-feed-player"><video controls playsinline preload="none" src="news-media.php?id=<?= az_h($article['id']) ?>&amp;type=video<?= $preview ? '&amp;preview=1' : '' ?>" aria-label="<?= az_h($article['title'] ?: 'Post video') ?>"></video></div><?php endif; ?>
       <?php if ($article['product_id']): $product = az_news_product($article['product_id']); ?>
         <?php if ($product): ?><div class="azh-feed-product"><strong><?= az_h($product['title']) ?></strong><span>$<?= number_format($product['priceCents'] / 100, 2) ?> USD</span><a href="shop-product.php?id=<?= az_h($product['id']) ?>">View product</a></div><?php endif; ?>
@@ -95,6 +97,7 @@ $olderUrl = $feed && $feed['nextCursor'] ? 'feed.php?' . http_build_query(['sour
               <?php if ($post['title'] !== ''): ?><h2><a href="<?= az_h($post['url']) ?>"><?= az_h($post['title']) ?></a></h2><?php endif; ?>
               <?php if ($post['origin'] === 'club'): ?><p class="azh-feed-audience"><?= az_h($post['audienceLabel']) ?></p><?php endif; ?>
               <?php if ($post['excerpt'] !== ''): ?><p class="azh-feed-excerpt"><?= az_h($post['excerpt']) ?></p><?php endif; ?>
+              <?php if ($post['origin'] === 'news' && $post['kind'] === 'card') az_render_news_post_card($post['id']); ?>
               <?php if ($post['mediaUrl']): ?>
                 <div class="watch-player azh-feed-player"><video controls playsinline preload="none" src="<?= az_h($post['mediaUrl']) ?>"<?= $post['coverUrl'] ? ' poster="' . az_h($post['coverUrl']) . '"' : '' ?><?php if (in_array($post['origin'], ['production', 'creator'], true)): ?> data-engagement-kind="<?= az_h($post['origin']) ?>" data-engagement-id="<?= az_h($post['id']) ?>" data-engagement-csrf="<?= az_h(az_csrf_token()) ?>"<?php endif; ?> aria-label="<?= az_h($post['title'] ?: 'Post video') ?>"></video></div>
               <?php elseif ($post['coverUrl']): ?>

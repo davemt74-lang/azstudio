@@ -8,9 +8,12 @@ header('Referrer-Policy: no-referrer');
 try {
     if (!az_is_installed()) throw new AzHttpError(404, 'Card unavailable.', 'creative_missing');
     $viewer = az_current_user();
-    $id = az_creative_project_id($_GET['print'] ?? $_GET['id'] ?? null);
-    $print = isset($_GET['print']) ? az_print_public_edition($id) : null;
-    $card = $print ? null : az_creative_card($id, $viewer);
+    $id = az_creative_project_id($_GET['post'] ?? $_GET['print'] ?? $_GET['id'] ?? null);
+    $origin = isset($_GET['post']) ? az_enum($_GET['origin'] ?? '', ['news', 'club'], 'Post source') : null;
+    $preview = ($_GET['preview'] ?? '') === '1';
+    $attachment = $origin ? az_post_card_view($origin, $id, $viewer, $preview) : null;
+    $print = !$attachment && isset($_GET['print']) ? az_print_public_edition($id) : null;
+    $card = $print || $attachment ? null : az_creative_card($id, $viewer);
 } catch (AzHttpError $error) {
     http_response_code($error->status);
     header('X-Robots-Tag: noindex, nofollow');
@@ -18,12 +21,19 @@ try {
     exit;
 }
 $clubPostId = $card['post_id'] ?? null;
-if ($clubPostId !== null) header('X-Robots-Tag: noindex, nofollow');
+if ($clubPostId !== null || $attachment) header('X-Robots-Tag: noindex, nofollow');
 header("Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-src https://www.youtube-nocookie.com https://player.vimeo.com; media-src 'self' https:; frame-ancestors 'self'; base-uri 'none'");
 $faces = [];
 $shop = '';
 $printShop = '';
-if ($print) {
+if ($attachment) {
+    foreach (['front','left','right','back'] as $side) {
+        $faces[$side] = az_url('creative-media.php?post=' . $id . '&origin=' . $origin . '&face=' . $side
+            . '&v=' . $attachment['id'] . ($preview ? '&preview=1' : ''));
+    }
+    $view = ['name' => $attachment['name'], 'size' => $attachment['print_size'], 'defaultView' => 'front',
+        'faces' => $faces, 'hotspots' => [], 'protectedVideos' => false, 'clipEndpoint' => ''];
+} elseif ($print) {
     foreach (['front','left','right','back'] as $side) $faces[$side] = az_url(az_print_face_path($id, $print['id'], $side));
     $view = ['name' => $print['title'], 'size' => $print['print_size'], 'defaultView' => 'front', 'faces' => $faces,
         'hotspots' => [], 'protectedVideos' => false, 'clipEndpoint' => ''];
@@ -38,7 +48,7 @@ if ($print) {
         'clipEndpoint' => az_url('creative-card-video.php?card=' . $id),
     ];
 }
-if (!$print && $clubPostId === null) {
+if (!$print && !$attachment && $clubPostId === null) {
     $query = az_db()->prepare('SELECT product_id FROM creative_card_products WHERE card_id=?');
     $query->execute([$id]);
     if ($productId = $query->fetchColumn()) {
@@ -66,7 +76,7 @@ if ($shop !== '') $links .= ' <a class="button primary" href="' . az_h($shop) . 
 if ($printShop !== '') $links .= ' <a class="button primary" href="' . az_h($printShop) . '">Shop print edition</a>';
 $links .= '</nav>';
 $template = file_get_contents(__DIR__ . '/assets/stillroom/card-viewer.html');
-if ($print && ($_GET['embed'] ?? '') === '1') {
+if ($attachment || ($_GET['embed'] ?? '') === '1') {
     $template = str_replace('<body>', '<body data-shop-card>', $template);
     $links = '';
 }

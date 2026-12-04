@@ -160,9 +160,11 @@ function az_creative_collect_media(int $owner): void
     $jobRefs = az_creative_tables_ready($db, ['creative_print_jobs'])
         ? ' AND NOT EXISTS(SELECT 1 FROM creative_print_jobs j WHERE j.outside_asset=a.id)
             AND NOT EXISTS(SELECT 1 FROM creative_print_jobs j WHERE j.inside_asset=a.id)' : '';
+    $postRefs = az_creative_tables_ready($db, ['creative_post_cards'])
+        ? ' AND NOT EXISTS(SELECT 1 FROM creative_post_cards c WHERE a.id IN (c.front_asset,c.left_asset,c.right_asset,c.back_asset))' : '';
     $query = $db->prepare('SELECT a.id FROM creative_assets a WHERE owner_id=? AND updated_at<?
         AND NOT EXISTS(SELECT 1 FROM creative_asset_refs r WHERE r.asset_id=a.id)
-        AND NOT EXISTS(SELECT 1 FROM creative_projects p WHERE p.preview_asset=a.id)' . $printRefs . $jobRefs . ' LIMIT 50');
+        AND NOT EXISTS(SELECT 1 FROM creative_projects p WHERE p.preview_asset=a.id)' . $printRefs . $jobRefs . $postRefs . ' LIMIT 50');
     $query->execute([$owner, $age]);
     $remove = $db->prepare('DELETE FROM creative_assets WHERE id=? AND owner_id=?');
     foreach ($query->fetchAll(PDO::FETCH_COLUMN) as $id) {

@@ -4,6 +4,7 @@ require_once __DIR__ . '/includes/bootstrap.php';
 require_once __DIR__ . '/includes/universal-header.php';
 require_once __DIR__ . '/includes/member-layout.php';
 require_once __DIR__ . '/includes/watch-views.php';
+require_once __DIR__ . '/includes/creative-card-links.php';
 
 $user = az_require_admin();
 header('Cache-Control: private, no-store');
@@ -13,6 +14,7 @@ $form = ['id' => az_id(), 'revision' => 0, 'title' => '', 'body' => '', 'summary
     'state' => 'draft', 'kind' => 'post', 'media_id' => '', 'product_id' => '',
     'cover_storage_name' => null, 'cover_alt' => ''];
 $error = '';
+$cardFields = [];
 $filter = 'all';
 $page = 1;
 try {
@@ -42,6 +44,7 @@ try {
     foreach (['id', 'revision', 'title', 'body', 'kind', 'media_id', 'product_id', 'cover_alt'] as $field) {
         if (isset($_POST[$field]) && is_string($_POST[$field])) $form[$field] = $_POST[$field];
     }
+    $cardFields = array_intersect_key($_POST, ['card_id' => true, 'card_revision' => true]);
 } catch (Throwable $exception) {
     az_log_exception($exception);
     http_response_code(503);
@@ -70,6 +73,14 @@ if (!empty($form['product_id']) && !in_array($form['product_id'], array_column($
     if ($selected) $products[] = $selected;
 }
 $published = $form['state'] === 'published';
+$cardsReady = az_post_cards_ready(az_db());
+$selection = $form['kind'] === 'card' && (int)$form['revision'] > 0 ? az_post_card_attachment(az_db(), 'news', $form['id']) : null;
+if (is_string($cardFields['card_id'] ?? null) && ($selection['card_id'] ?? '') !== $cardFields['card_id']) {
+    $selection = $cardFields['card_id'] === '' ? null : ['card_id' => $cardFields['card_id'],
+        'card_revision' => is_string($cardFields['card_revision'] ?? null) ? $cardFields['card_revision'] : 0, 'name' => 'Card selected'];
+}
+$postTypes = ['post' => 'Text', 'photo' => 'Photo', 'video' => 'Video', 'product' => 'Product'];
+if ($cardsReady || $form['kind'] === 'card') $postTypes['card'] = 'Card';
 ?><!doctype html>
 <html lang="en">
 <head>
@@ -82,12 +93,13 @@ $published = $form['state'] === 'published';
   <link rel="stylesheet" href="assets/style.css">
   <link rel="stylesheet" href="assets/universal-header.css?v=1.18.1">
   <link rel="stylesheet" href="assets/member-layout.css?v=1.57.1">
-  <link rel="stylesheet" href="assets/news-feed.css?v=1.61.0">
+  <link rel="stylesheet" href="assets/news-feed.css?v=1.75.0">
+  <link rel="stylesheet" href="assets/post-card.css?v=1.75.0">
 </head>
 <body data-page="news-admin">
 <?php az_render_universal_header('news-admin', $user); az_render_member_layout_open('news-admin', $user); ?>
 <main class="azh-news-page" id="main-content">
-  <header class="azh-news-heading"><div><p class="azh-news-eyebrow">ADMIN STUDIO</p><h1>Posts<span>.</span></h1><p>Share a moment, a photo, a video, or a product with your members.</p></div><a class="azh-news-button azh-news-button-quiet" href="feed.php">Open news feed</a></header>
+  <header class="azh-news-heading"><div><p class="azh-news-eyebrow">ADMIN STUDIO</p><h1>Posts<span>.</span></h1><p>Share an update, photo, video, product, or card with your members.</p></div><a class="azh-news-button azh-news-button-quiet" href="feed.php">Open news feed</a></header>
   <?php if ($error !== ''): ?><div class="azh-news-error" role="alert"><?= az_h($error) ?></div><?php endif; ?>
   <?php if (($_GET['saved'] ?? '') === 'published'): ?><p class="azh-news-success" role="status">Your post is published in the main feed.</p><?php elseif (($_GET['saved'] ?? '') === 'draft'): ?><p class="azh-news-success" role="status">Your draft is saved.</p><?php endif; ?>
   <div class="azh-post-admin-layout">
@@ -98,7 +110,7 @@ $published = $form['state'] === 'published';
         <input type="hidden" name="id" value="<?= az_h($form['id']) ?>">
         <input type="hidden" name="revision" value="<?= az_h((string)$form['revision']) ?>">
         <fieldset class="azh-post-type"><legend>Post type</legend>
-          <?php foreach (['post' => 'Text', 'photo' => 'Photo', 'video' => 'Video', 'product' => 'Product'] as $kind => $label): ?>
+          <?php foreach ($postTypes as $kind => $label): ?>
             <label><input type="radio" name="kind" value="<?= $kind ?>"<?= $form['kind'] === $kind ? ' checked' : '' ?>><span><?= $label ?></span></label>
           <?php endforeach; ?>
         </fieldset>
@@ -118,6 +130,9 @@ $published = $form['state'] === 'published';
         <section class="azh-composer-attachment" data-post-kind="product" aria-label="Post product">
           <label class="azh-composer-field">Feature a product<select name="product_id"><option value="">Choose a shop product</option><?php foreach ($products as $product): ?><option value="<?= az_h($product['id']) ?>"<?= $form['product_id'] === $product['id'] ? ' selected' : '' ?>><?= az_h($product['title']) ?></option><?php endforeach; ?></select><small>Published product posts link to the current shop listing.</small></label>
         </section>
+        <?php if (isset($postTypes['card'])): ?><section class="azh-composer-attachment" data-post-kind="card" aria-label="Post card">
+          <?php if ($cardsReady): az_render_post_card_selection($selection); else: ?><p>Card attachments are temporarily unavailable.</p><?php endif; ?>
+        </section><?php endif; ?>
         <div class="azh-composer-audience"><span class="azh-feed-source" data-module="news">Studio posts</span><span>Audience · All signed-in members</span></div>
         <div class="azh-post-actions">
           <?php if ($published): ?><button class="azh-news-button" type="submit" name="action" value="save">Update post</button><button class="azh-news-button azh-news-button-quiet" type="submit" name="action" value="unpublish">Unpublish</button><?php else: ?><button class="azh-news-button" type="submit" name="action" value="publish">Post</button><button class="azh-news-button azh-news-button-quiet" type="submit" name="action" value="save">Save draft</button><?php endif; ?>
@@ -135,6 +150,7 @@ $published = $form['state'] === 'published';
   </div>
 </main>
 <?php az_render_member_layout_close(); ?>
+<?php if ($cardsReady) az_render_post_card_picker(); ?>
 <script type="module" src="assets/post-composer.js?v=1.61.0"></script>
 </body>
 </html>
