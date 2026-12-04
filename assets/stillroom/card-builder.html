@@ -293,6 +293,32 @@ dialog ul { margin-block: 9px; padding-inline-start: 23px; }
 #profile-video-player :is(video, iframe) { display: block; width: 100%; max-height: 68vh; background: #211a20; border: 0; }
 #profile-video-player iframe { aspect-ratio: 16 / 9; }
 
+#print-dialog { width: min(900px, calc(100vw - 24px)); max-height: calc(100vh - 24px); }
+[data-embedded] #print-dialog { inset: 12px 0 auto; margin: 0 auto; }
+.print-layout { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(0, 1.6fr); gap: 20px; margin-top: 15px; align-items: start; }
+.print-settings, .print-settings-row, .print-custom { display: grid; gap: 10px; }
+.print-settings-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.print-custom { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+.print-settings select, .print-settings input { min-width: 0; width: 100%; }
+.print-settings input { min-height: 37px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 7px; color: var(--ink); background: white; }
+.print-preview { min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: start; padding: 10px; border-radius: 9px; background: var(--wash); }
+.print-preview figure { min-width: 0; margin: 0; display: grid; justify-items: center; gap: 6px; }
+.print-preview figcaption { font-size: 12px; color: var(--muted); font-weight: 700; }
+.print-preview canvas { display: block; width: 100%; height: auto; background: white; box-shadow: 0 0 0 1px var(--line), 0 2px 6px #38202b26; }
+#print-summary { margin: 10px 0 4px; color: var(--ink); font-weight: 650; }
+#print-directions { margin: 4px 0 0; }
+@media (max-width: 620px) {
+  #print-dialog { padding: 12px; }
+  .print-layout { grid-template-columns: 1fr; gap: 12px; }
+}
+.print-calibration { border-top: 1px solid var(--line); padding-top: 7px; }
+.print-calibration summary { cursor: pointer; font-weight: 650; margin-block: 2px 7px; }
+.print-calibration p { margin: 0; }
+.print-calibration button { min-height: 34px; }
+.print-preset-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+#print-preview-select { margin-bottom: 7px; }
+[data-print-batch] .studio, [data-print-batch] .header { display: none; }
+[data-print-batch] #print-dialog::backdrop { background: var(--paper); }
 </style>
 </head>
 <body data-embedded="stillroom">
@@ -547,11 +573,85 @@ dialog ul { margin-block: 9px; padding-inline-start: 23px; }
     <div class="dialog-actions"><button id="collage-cancel" class="button">Cancel</button><button id="collage-add" class="button primary" disabled>Add selected</button></div>
   </dialog>
   <dialog id="print-dialog" aria-labelledby="print-title">
-    <div class="dialog-heading"><h2 id="print-title">Print your card</h2><button id="print-close" class="button icon-button" aria-label="Close print dialog"><span data-icon="close"></span></button></div>
-    <p>The PDF has two landscape US Letter pages. Page 1 is the outside, and page 2 is the inside.</p>
-    <ul><li>Print at actual size (100%).</li><li>For double-sided printing, flip on the short edge.</li><li>Trim at the corner marks and fold at the center marks.</li></ul>
-    <p id="print-error" class="error" role="alert" hidden></p>
-    <div class="dialog-actions"><button id="print-cancel" class="button">Cancel</button><button id="print-confirm" class="button primary"><span data-icon="download"></span>Save PDF</button></div>
+    <div class="dialog-heading">
+      <h2 id="print-title">Print setup</h2>
+      <button id="print-close" class="button icon-button" type="button" aria-label="Close print setup"><span data-icon="close"></span></button>
+    </div>
+    <form id="print-setup" novalidate>
+      <div class="print-layout">
+        <div class="print-settings">
+          <label class="field">Paper size
+            <select id="print-paper">
+              <option value="letter">US Letter · 8.5 × 11 in</option>
+              <option value="legal">US Legal · 8.5 × 14 in</option>
+              <option value="tabloid">Tabloid · 11 × 17 in</option>
+              <option value="super-b">Super B · 13 × 19 in</option>
+              <option value="a4">A4 · 210 × 297 mm</option>
+              <option value="a3">A3 · 297 × 420 mm</option>
+              <option value="custom">Custom size</option>
+            </select>
+          </label>
+          <div id="print-custom" class="print-custom" hidden>
+            <label class="field">Width <input id="print-width" type="number" min="0.01" step="any" value="8.5" inputmode="decimal"></label>
+            <label class="field">Height <input id="print-height" type="number" min="0.01" step="any" value="11" inputmode="decimal"></label>
+            <label class="field">Units <select id="print-unit"><option value="in">Inches</option><option value="mm">mm</option></select></label>
+          </div>
+          <div class="print-settings-row">
+            <label class="field">Orientation
+              <select id="print-orientation"><option value="auto">Automatic</option><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select>
+            </label>
+            <label class="field">Cards per sheet
+              <select id="print-copies"><option value="1">1-up</option><option value="2">2-up</option><option value="3">3-up</option><option value="4">4-up</option></select>
+            </label>
+          </div>
+          <div class="print-settings-row">
+            <label class="field">Duplex flip
+              <select id="print-flip"><option value="auto">Automatic</option><option value="short">Short edge</option><option value="long">Long edge</option></select>
+            </label>
+            <label class="field">Printer margin (in)
+              <input id="print-margin" type="number" min="0" step="any" value="0.25" inputmode="decimal">
+            </label>
+          </div>
+          <details class="print-calibration">
+            <summary>Printer presets and calibration</summary>
+            <div class="print-settings">
+              <label class="field">Saved preset <select id="print-preset"><option value="">Custom settings</option></select></label>
+              <div class="print-settings-row">
+                <label class="field">Inside shift X (mm)
+                  <input id="print-offset-x" type="number" min="-25" max="25" step="any" value="0" inputmode="decimal">
+                </label>
+                <label class="field">Inside shift Y (mm)
+                  <input id="print-offset-y" type="number" min="-25" max="25" step="any" value="0" inputmode="decimal">
+                </label>
+              </div>
+              <p class="field-note">With the inside facing you, positive X moves it right and positive Y moves it down.</p>
+              <button class="button" type="button" id="print-test">Download calibration sheet</button>
+              <label class="field">Preset name <input id="print-preset-name" maxlength="50" placeholder="Office printer"></label>
+              <div class="print-preset-actions">
+                <button class="button" id="print-preset-save" type="button">Save preset</button>
+                <button class="button subtle" id="print-preset-delete" type="button" disabled>Delete preset</button>
+              </div>
+              <p id="print-preset-status" class="field-note" role="status"></p>
+            </div>
+          </details>
+        </div>
+        <div>
+          <label id="print-preview-select" class="field" hidden>Preview sheet <select id="print-sheet"></select></label>
+          <div class="print-preview" id="print-preview" hidden>
+            <figure><figcaption>Outside</figcaption><canvas id="print-outside" role="img" aria-label="Outside print layout"></canvas></figure>
+            <figure><figcaption>Inside</figcaption><canvas id="print-inside" role="img" aria-label="Inside print layout"></canvas></figure>
+          </div>
+        </div>
+      </div>
+      <p id="print-summary" class="field-note" role="status"></p>
+      <p id="print-directions" class="field-note"></p>
+      <p id="print-progress" class="field-note" role="status" hidden></p>
+      <p id="print-error" class="error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button id="print-cancel" class="button" type="button">Cancel</button>
+        <button id="print-confirm" class="button primary" type="button" disabled><span data-icon="download"></span>Download PDF</button>
+      </div>
+    </form>
   </dialog>
   <div id="status" class="toast" role="status" hidden></div>
 <script>
@@ -2457,6 +2557,33 @@ async function captureCardProject(requestId) {
   }
 }
 
+async function applyCardDesign(design, defaultView) {
+  if (design && design.version !== 1) throw new Error("This card uses a newer project format.");
+  const panels = await Promise.all(Object.keys(PANELS).map(async id => [id, design ? await decodeCardPanel(design.panels[id]) : {}]));
+  let spread = newCenterfold();
+  if (design) {
+    const { overlays, collage, ...base } = design.centerfold;
+    const [background, tiles, layers] = await Promise.all([
+      decodeCardPhoto(base), decodeCardPanel(collage), Promise.all(overlays.map(decodeCardPhoto))
+    ]);
+    spread = { ...spread, ...background, collage: { ...spread.collage, ...tiles }, overlays: layers };
+  }
+  if (isEditingCollage()) leaveCollageEdit();
+  if (isEditingOverlays()) leaveOverlayEdit();
+  overlayIndex = -1;
+  for (const [id, panel] of panels) Object.assign(PANELS[id], newPanel(), panel);
+  Object.assign(centerfold, spread);
+  for (const id of backFieldIds) $(id).value = design?.back[id] ?? "";
+  updateQr();
+  $("card-size").value = design?.size ?? "5x7";
+  setSize($("card-size").value);
+  previewMode = "3d";
+  selectPanel(defaultView === "open" ? "right" : "front");
+  resetView();
+  cardChanged = false;
+  cardDesignRevision++;
+}
+
 async function restoreCardProject(requestId, design, defaultView) {
   const send = message => window.parent.postMessage({ type: "stillroom:card-loaded", requestId, ...message }, "*");
   if (cardImportInProgress()) {
@@ -2466,30 +2593,7 @@ async function restoreCardProject(requestId, design, defaultView) {
   restoringCard = true;
   document.querySelector(".studio").inert = true;
   try {
-    if (design && design.version !== 1) throw new Error("This card uses a newer project format.");
-    const panels = await Promise.all(Object.keys(PANELS).map(async id => [id, design ? await decodeCardPanel(design.panels[id]) : {}]));
-    let spread = newCenterfold();
-    if (design) {
-      const { overlays, collage, ...base } = design.centerfold;
-      const [background, tiles, layers] = await Promise.all([
-        decodeCardPhoto(base), decodeCardPanel(collage), Promise.all(overlays.map(decodeCardPhoto))
-      ]);
-      spread = { ...spread, ...background, collage: { ...spread.collage, ...tiles }, overlays: layers };
-    }
-    if (isEditingCollage()) leaveCollageEdit();
-    if (isEditingOverlays()) leaveOverlayEdit();
-    overlayIndex = -1;
-    for (const [id, panel] of panels) Object.assign(PANELS[id], newPanel(), panel);
-    Object.assign(centerfold, spread);
-    for (const id of backFieldIds) $(id).value = design?.back[id] ?? "";
-    updateQr();
-    $("card-size").value = design?.size ?? "5x7";
-    setSize($("card-size").value);
-    previewMode = "3d";
-    selectPanel(defaultView === "open" ? "right" : "front");
-    resetView();
-    cardChanged = false;
-    cardDesignRevision++;
+    await applyCardDesign(design, defaultView);
     send({ size });
   } catch (error) {
     send({ error: error.message });
@@ -3118,6 +3222,14 @@ function drawPanel(context, panelId, x, y, width, height, preview = false) {
   return fits;
 }
 
+function drawPrintSpread(context, side, width, height, x = 0, y = 0) {
+  SHEETS[side].forEach((panel, index) => {
+    const panelX = x + index * width;
+    const fits = drawPanel(context, panel, panelX, y, width, height);
+    if (!fits) throw new Error("Shorten the text on the " + PANEL_NAMES[panel].toLowerCase() + " panel before printing.");
+  });
+}
+
 function trimMarks(context, x, y, width, height) {
   context.beginPath();
   for (const [cornerX, directionX] of [[x, -1], [x + width, 1]]) {
@@ -3155,11 +3267,7 @@ function drawSheet(canvas, side, dpi) {
   context.scale(factor, factor);
   fillRect(context, 0, 0, PAGE_WIDTH, PAGE_HEIGHT, "#fff");
   const { width, height, x, y } = sheetGeometry();
-  SHEETS[side].forEach((panel, index) => {
-    const panelX = x + index * width;
-    const fits = drawPanel(context, panel, panelX, y, width, height);
-    if (!fits) throw new Error("Shorten the text on the " + PANEL_NAMES[panel].toLowerCase() + " panel before printing.");
-  });
+  drawPrintSpread(context, side, width, height, x, y);
   trimMarks(context, x, y, 2 * width, height);
 }
 
@@ -3552,6 +3660,10 @@ function setSize(value) {
   syncPhotoControls();
   fitScene();
   schedulePaint();
+  if ($("print-dialog").open && !printBatch) {
+    printArtwork = null;
+    refreshPrintSetup();
+  }
 }
 
 function flatPoint(event) {
@@ -3906,6 +4018,10 @@ function connectEditor() {
       setSize(message.size);
       return;
     }
+    if (message?.type === "stillroom:open-print-dialog") {
+      openPrintDialog();
+      return;
+    }
     if (message?.type === "stillroom:image-availability") {
       editorImageAvailable = message.available === true;
       syncPhotoControls();
@@ -4018,43 +4134,6 @@ function jpegFrom(canvas) {
   });
 }
 
-function pdfFrom(pages) {
-  const encoder = new TextEncoder();
-  const parts = [];
-  const offsets = [0];
-  let bytes = 0;
-  function append(part) {
-    const data = typeof part === "string" ? encoder.encode(part) : part;
-    parts.push(data);
-    bytes += data.size ?? data.byteLength;
-  }
-  function object(number, ...body) {
-    offsets[number] = bytes;
-    append(number + " 0 obj\n");
-    body.forEach(append);
-    append("\nendobj\n");
-  }
-  append("%PDF-1.4\n");
-  append(new Uint8Array([37, 226, 227, 207, 211, 10]));
-  object(1, "<< /Type /Catalog /Pages 2 0 R /ViewerPreferences << /PrintScaling /None /Duplex /DuplexFlipShortEdge >> >>");
-  object(2, "<< /Type /Pages /Count 2 /Kids [3 0 R 6 0 R] >>");
-  for (const [index, page] of pages.entries()) {
-    const id = 3 + index * 3;
-    object(id, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 792 612] /Resources << /XObject << /Card " + (id + 2) + " 0 R >> >> /Contents " + (id + 1) + " 0 R >>");
-    const commands = "q\n792 0 0 612 0 0 cm\n/Card Do\nQ\n";
-    object(id + 1, "<< /Length " + commands.length + " >>\nstream\n" + commands + "endstream");
-    object(id + 2,
-      "<< /Type /XObject /Subtype /Image /Width " + page.width + " /Height " + page.height + " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " + page.image.size + " >>\nstream\n",
-      page.image, "\nendstream");
-  }
-  const table = bytes;
-  append("xref\n0 " + offsets.length + "\n0000000000 65535 f \n");
-  for (const offset of offsets.slice(1)) append(String(offset).padStart(10, "0") + " 00000 n \n");
-  append("trailer\n<< /Size " + offsets.length + " /Root 1 0 R >>\nstartxref\n" + table + "\n%%EOF\n");
-  return new Blob(parts, { type: "application/pdf" });
-}
-
-let printing = false;
 async function renderPrintPages() {
   if (qrError) throw new Error("Fix the gallery URL on the back cover, or clear it to print without a QR code.");
   await document.fonts.ready;
@@ -4077,36 +4156,706 @@ async function capturePrintSheets(requestId) {
   }
 }
 
-async function downloadPdf() {
-  if (printing) return;
-  printing = true;
-  $("print-confirm").disabled = true;
-  $("print-error").hidden = true;
-  try {
-    const printSize = size;
-    const pdf = pdfFrom(await renderPrintPages());
-    if (document.body.dataset.embedded === "stillroom") {
-      window.parent.postMessage({ type: "stillroom:print-pdf", size: printSize, pdf }, "*");
-    } else {
-      const url = URL.createObjectURL(pdf);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = "Folded-" + printSize + "-Greeting-Card.pdf";
-      document.body.append(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 5000);
+const PRINT_PAPERS = {
+  letter: [612, 792], legal: [612, 1008], tabloid: [792, 1224], "super-b": [936, 1368],
+  a4: [210 * 72 / 25.4, 297 * 72 / 25.4], a3: [297 * 72 / 25.4, 420 * 72 / 25.4]
+};
+const PRINT_MARK_GAP = 2;
+const PRINT_MARK_END = 8;
+const PRINT_GUTTER = 18;
+const PRINT_SIDES = ["outside", "inside"];
+let printPlan = null;
+let printArtwork = null;
+let printUnit = "in";
+let printing = false;
+
+function layoutPrintSheet(paper, card, requested, margin, orientation, binding) {
+  const [shortSide, longSide] = [...paper].sort((a, b) => a - b);
+  const orientations = orientation === "auto" ? ["landscape", "portrait"] : [orientation];
+  const inset = margin + PRINT_MARK_END;
+  const candidates = [];
+  for (const direction of orientations) {
+    const [width, height] = direction === "landscape" ? [longSide, shortSide] : [shortSide, longSide];
+    for (const angle of [0, 90]) {
+      const [cardWidth, cardHeight] = angle ? [card.height, card.width] : [card.width, card.height];
+      const columns = Math.max(0, Math.floor((width - 2 * inset + PRINT_GUTTER + 1e-7) / (cardWidth + PRINT_GUTTER)));
+      const rows = Math.max(0, Math.floor((height - 2 * inset + PRINT_GUTTER + 1e-7) / (cardHeight + PRINT_GUTTER)));
+      candidates.push({ width, height, angle, cardWidth, cardHeight, columns, capacity: Math.min(4, columns * rows) });
     }
+  }
+  const capacity = Math.max(0, ...candidates.map(candidate => candidate.capacity));
+  if (!capacity) return { capacity, plan: null };
+  const count = Math.min(requested, capacity);
+  const sheet = candidates.filter(candidate => candidate.capacity >= count).sort((a, b) => a.angle - b.angle)[0];
+  const { width, height, angle, cardWidth, cardHeight } = sheet;
+  const columns = Math.min(sheet.columns, count);
+  const rows = Math.ceil(count / columns);
+  const top = (height - rows * cardHeight - (rows - 1) * PRINT_GUTTER) / 2;
+  const outside = [];
+  for (let row = 0; row < rows; row++) {
+    const inRow = Math.min(columns, count - outside.length);
+    const left = (width - inRow * cardWidth - (inRow - 1) * PRINT_GUTTER) / 2;
+    for (let column = 0; column < inRow; column++) {
+      outside.push({ x: left + column * (cardWidth + PRINT_GUTTER), y: top + row * (cardHeight + PRINT_GUTTER),
+        width: cardWidth, height: cardHeight, angle });
+    }
+  }
+  const uprightFlip = width > height ? "short" : "long";
+  const flip = binding === "auto" ? uprightFlip : binding;
+  const across = flip === uprightFlip;
+  // Reflect placement across the selected sheet edge, then turn each back so
+  // the inside is upright when the trimmed card is turned around its fold.
+  const inside = outside.map(item => ({
+    ...item,
+    x: across ? width - item.x - item.width : item.x,
+    y: across ? item.y : height - item.y - item.height,
+    angle: ((across ? -item.angle : 180 - item.angle) + 360) % 360
+  }));
+  return { capacity, plan: { width, height, count, flip, card, outside, inside } };
+}
+
+function printPoint(card, placement, x, y) {
+  if (placement.angle === 90) return [placement.x + card.height - y, placement.y + x];
+  if (placement.angle === 180) return [placement.x + card.width - x, placement.y + card.height - y];
+  if (placement.angle === 270) return [placement.x + y, placement.y + card.width - x];
+  return [placement.x + x, placement.y + y];
+}
+
+function printMarks(card, placement) {
+  const corners = [];
+  for (const [x, dx] of [[0, -1], [card.width, 1]]) {
+    for (const [y, dy] of [[0, -1], [card.height, 1]]) {
+      corners.push([x + dx * PRINT_MARK_GAP, y, x + dx * PRINT_MARK_END, y]);
+      corners.push([x, y + dy * PRINT_MARK_GAP, x, y + dy * PRINT_MARK_END]);
+    }
+  }
+  const center = card.width / 2;
+  const crease = [
+    [center, -PRINT_MARK_GAP, center, -PRINT_MARK_END],
+    [center, card.height + PRINT_MARK_GAP, center, card.height + PRINT_MARK_END]
+  ];
+  const map = ([x1, y1, x2, y2]) => [
+    ...printPoint(card, placement, x1, y1), ...printPoint(card, placement, x2, y2)
+  ];
+  return { cut: corners.map(map), fold: crease.map(map) };
+}
+
+function printSpread(side, dpi) {
+  const { width, height } = dimension();
+  const factor = dpi / 100;
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(2 * width * factor);
+  canvas.height = Math.round(height * factor);
+  const context = canvas.getContext("2d");
+  context.scale(factor, factor);
+  drawPrintSpread(context, side, width, height);
+  return canvas;
+}
+
+function drawPrintPreview(canvas, artwork, plan, side) {
+  const scale = 360 / Math.max(plan.width, plan.height);
+  canvas.width = Math.max(1, Math.round(plan.width * scale));
+  canvas.height = Math.max(1, Math.round(plan.height * scale));
+  const context = canvas.getContext("2d");
+  context.scale(canvas.width / plan.width, canvas.height / plan.height);
+  fillRect(context, 0, 0, plan.width, plan.height, "#fff");
+  const card = plan.card;
+  const marks = { cut: [], fold: [] };
+  for (const item of plan[side]) {
+    context.save();
+    context.translate(item.x + item.width / 2, item.y + item.height / 2);
+    context.rotate(item.angle * Math.PI / 180);
+    if (artwork) context.drawImage(artwork, -card.width / 2, -card.height / 2, card.width, card.height);
+    else {
+      fillRect(context, -card.width / 2, -card.height / 2, card.width, card.height, "#f0e8f2");
+      context.strokeStyle = "#9c8ba0";
+      context.lineWidth = .55;
+      context.strokeRect(-card.width / 2, -card.height / 2, card.width, card.height);
+      context.beginPath();
+      context.moveTo(0, -card.height / 2);
+      context.lineTo(0, card.height / 2);
+      context.stroke();
+      context.fillStyle = "#492834";
+      context.font = "bold 22px system-ui";
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      context.fillText(item.name, 0, 0, card.width * .82);
+    }
+    context.restore();
+    const guides = printMarks(card, item);
+    marks.cut.push(...guides.cut);
+    marks.fold.push(...guides.fold);
+  }
+  context.strokeStyle = "#393137";
+  context.lineWidth = .65;
+  for (const [kind, lines] of Object.entries(marks)) {
+    context.setLineDash(kind === "fold" ? [2, 1.4] : []);
+    context.beginPath();
+    for (const [x1, y1, x2, y2] of lines) {
+      context.moveTo(x1, y1);
+      context.lineTo(x2, y2);
+    }
+    context.stroke();
+  }
+}
+
+const pdfNumber = value => String(Number(value.toFixed(4)));
+
+function imposedPageCommands(plan, side, keys) {
+  const { card, height } = plan;
+  const draw = [];
+  const marks = { cut: [], fold: [] };
+  for (const item of plan[side]) {
+    const matrix = artworkMatrix(plan, item);
+    draw.push("q\n" + matrix.map(pdfNumber).join(" ") + " cm\n/" + keys.get(item.key ?? "") + " Do\nQ\n");
+    const guides = printMarks(card, item);
+    marks.cut.push(...guides.cut);
+    marks.fold.push(...guides.fold);
+  }
+  draw.push("0.2 G\n0.55 w\n");
+  for (const [kind, lines] of Object.entries(marks)) {
+    draw.push(kind === "fold" ? "[2 1.4] 0 d\n" : "[] 0 d\n");
+    for (const [x1, y1, x2, y2] of lines) {
+      draw.push(pdfNumber(x1) + " " + pdfNumber(height - y1) + " m " +
+        pdfNumber(x2) + " " + pdfNumber(height - y2) + " l\n");
+    }
+    draw.push("S\n");
+  }
+  return draw.join("");
+}
+
+
+const PRINT_PRESET_FIELDS = {
+  paper: { choices: [...Object.keys(PRINT_PAPERS), "custom"] },
+  width: { min: .01, max: 5080 }, height: { min: .01, max: 5080 },
+  unit: { choices: ["in", "mm"] },
+  orientation: { choices: ["auto", "portrait", "landscape"] },
+  copies: { choices: ["1", "2", "3", "4"] },
+  flip: { choices: ["auto", "short", "long"] },
+  margin: { min: 0, max: 200 },
+  "offset-x": { min: -25, max: 25 }, "offset-y": { min: -25, max: 25 }
+};
+
+function normalizePrintPreset(settings) {
+  if (typeof settings !== "object" || settings === null) return null;
+  const values = {};
+  for (const [key, rule] of Object.entries(PRINT_PRESET_FIELDS)) {
+    if (rule.choices) {
+      if (!rule.choices.includes(settings[key])) return null;
+      values[key] = settings[key];
+    } else {
+      const value = settings[key];
+      if (typeof value !== "number" || !Number.isFinite(value) || value < rule.min || value > rule.max) return null;
+      values[key] = value;
+    }
+  }
+  if (values.paper === "custom" && values.unit === "in" && (values.width > 200 || values.height > 200)) return null;
+  return values;
+}
+
+function cardPrintSize(size) {
+  return size === "4x6" ? { width: 576, height: 432 } : { width: 720, height: 504 };
+}
+
+function layoutPrintBatch(cards, paper, copies, margin, orientation, flip) {
+  const groups = new Map();
+  for (const card of cards) {
+    if (!groups.has(card.size)) groups.set(card.size, []);
+    groups.get(card.size).push(card);
+  }
+  const orientations = orientation === "auto" ? ["landscape", "portrait"] : [orientation];
+  const candidates = [];
+  for (const direction of orientations) {
+    const plans = [];
+    let capacity = 0;
+    for (const [size, group] of groups) {
+      const card = cardPrintSize(size);
+      const fit = layoutPrintSheet(paper, card, copies, margin, direction, flip);
+      if (!fit.plan) {
+        capacity = 0;
+        break;
+      }
+      capacity = Math.max(capacity, fit.capacity);
+      for (let cursor = 0; cursor < group.length; cursor += fit.plan.count) {
+        const chunk = group.slice(cursor, cursor + fit.plan.count);
+        const plan = chunk.length === fit.plan.count ? fit.plan :
+          layoutPrintSheet(paper, card, chunk.length, margin, direction, flip).plan;
+        plans.push({ ...plan,
+          outside: plan.outside.map((item, index) => ({ ...item, key: chunk[index].id, name: chunk[index].name })),
+          inside: plan.inside.map((item, index) => ({ ...item, key: chunk[index].id, name: chunk[index].name }))
+        });
+      }
+    }
+    if (capacity && plans.length) candidates.push({ capacity, plans });
+  }
+  const result = candidates.sort((a, b) => a.plans.length - b.plans.length ||
+    a.plans.reduce((total, plan) => total + plan.outside[0].angle, 0) -
+    b.plans.reduce((total, plan) => total + plan.outside[0].angle, 0))[0];
+  return result ?? { capacity: 0, plans: [] };
+}
+
+function registerPrintSheet(plan, xMillimeters, yMillimeters) {
+  const dx = xMillimeters * 72 / 25.4;
+  const dy = yMillimeters * 72 / 25.4;
+  const inside = plan.inside.map(item => ({ ...item, x: item.x + dx, y: item.y + dy }));
+  if (inside.some(item => item.x < PRINT_MARK_END - 1e-6 || item.y < PRINT_MARK_END - 1e-6 ||
+      item.x + item.width > plan.width - PRINT_MARK_END + 1e-6 ||
+      item.y + item.height > plan.height - PRINT_MARK_END + 1e-6)) {
+    throw new Error("This correction puts the inside print marks off the sheet. Use a smaller correction or fewer cards per sheet.");
+  }
+  return { ...plan, inside };
+}
+
+function artworkMatrix(plan, item) {
+  const { card, height } = plan;
+  const [x, y] = printPoint(card, item, 0, card.height);
+  const [rightX, rightY] = printPoint(card, item, card.width, card.height);
+  const [topX, topY] = printPoint(card, item, 0, 0);
+  return [rightX - x, y - rightY, topX - x, y - topY, x, height - y];
+}
+
+function calibrationPage(plan, side) {
+  const { width, height, flip } = plan;
+  const mm = 72 / 25.4;
+  const verticalFlip = flip === (width > height ? "short" : "long");
+  const inset = Math.min(width, height) * .2;
+  const arm = Math.min(10 * mm, inset * .73);
+  const targets = [[inset, inset], [width - inset, inset], [width / 2, height / 2],
+    [inset, height - inset], [width - inset, height - inset]];
+  const commands = ["0 G\n0.55 w\n"];
+  const line = (x1, y1, x2, y2) => [x1, y1].map(pdfNumber).join(" ") + " m " +
+    [x2, y2].map(pdfNumber).join(" ") + " l S\n";
+  const label = (x, y, text, fontSize = 9) =>
+    "BT /Text " + fontSize + " Tf " + pdfNumber(x) + " " + pdfNumber(y) + " Td (" + text + ") Tj ET\n";
+  commands.push(label(inset, height - inset * .52, "Stillroom duplex calibration - " + side, 12));
+  commands.push(label(inset, inset * .61, "Actual size / 100%   |   Print both sides   |   Flip " + flip + " edge"));
+  if (side === "inside") {
+    commands.push(label(inset, inset * .42, "Hold to the light with the inside facing you."),
+      label(inset, inset * .26, "Shift toward the outside target. Ticks are 1 mm apart."));
+  } else {
+    commands.push(label(inset, inset * .42, "Use the same paper orientation and flip edge for your card."));
+  }
+  for (const [frontX, frontY] of targets) {
+    const x = side === "inside" && verticalFlip ? width - frontX : frontX;
+    const y = side === "inside" && !verticalFlip ? height - frontY : frontY;
+    if (side === "outside") {
+      commands.push(line(x - arm, y, x + arm, y), line(x, y - arm, x, y + arm));
+      commands.push(pdfNumber(x - 1.2) + " " + pdfNumber(y - 1.2) + " 2.4 2.4 re f\n");
+    } else {
+      commands.push(line(x - arm, y, x - 2, y), line(x + 2, y, x + arm, y),
+        line(x, y - arm, x, y - 2), line(x, y + 2, x, y + arm));
+      for (let tick = 1; tick * mm < arm; tick++) {
+        const length = tick % 5 === 0 ? 4 : 1.7;
+        for (const sign of [-1, 1]) {
+          const delta = sign * tick * mm;
+          commands.push(line(x + delta, y - length, x + delta, y + length),
+            line(x - length, y + delta, x + length, y + delta));
+        }
+      }
+    }
+  }
+  return commands.join("");
+}
+
+function printPdf(plans, artwork, calibration = false) {
+  const encoder = new TextEncoder();
+  const parts = [];
+  const offsets = [0];
+  let bytes = 0;
+  let next = 4;
+  function append(part) {
+    const data = typeof part === "string" ? encoder.encode(part) : part;
+    parts.push(data);
+    bytes += data.size ?? data.byteLength;
+  }
+  function object(id, ...body) {
+    offsets[id] = bytes;
+    append(id + " 0 obj\n");
+    body.forEach(append);
+    append("\nendobj\n");
+  }
+  append("%PDF-1.7\n");
+  append(new Uint8Array([37, 226, 227, 207, 211, 10]));
+  const duplex = plans[0].flip === "short" ? "DuplexFlipShortEdge" : "DuplexFlipLongEdge";
+  object(1, "<< /Type /Catalog /Pages 2 0 R /ViewerPreferences << /PrintScaling /None /Duplex /" + duplex + " >> >>");
+  object(3, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
+  const children = [];
+  const images = new Map();
+  for (const plan of plans) {
+    for (const side of PRINT_SIDES) {
+      const pageId = next++;
+      const streamId = next++;
+      const keys = new Map();
+      const objects = [];
+      if (!calibration) {
+        for (const item of plan[side]) {
+          const key = item.key ?? "";
+          if (keys.has(key)) continue;
+          const name = "Card" + keys.size;
+          keys.set(key, name);
+          const art = artwork.get(key)?.[side];
+          if (!art) throw new Error("A card side is missing from the print job.");
+          if (!images.has(art)) {
+            const id = next++;
+            images.set(art, id);
+            object(id, "<< /Type /XObject /Subtype /Image /Width " + art.width + " /Height " +
+              art.height + " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " + art.image.size + " >>\nstream\n",
+            art.image, "\nendstream");
+          }
+          objects.push("/" + name + " " + images.get(art) + " 0 R");
+        }
+      }
+      const commands = calibration ? calibrationPage(plan, side) : imposedPageCommands(plan, side, keys);
+      const resources = calibration ? "/Font << /Text 3 0 R >>" : "/XObject << " + objects.join(" ") + " >>";
+      const media = [0, 0, plan.width, plan.height].map(pdfNumber).join(" ");
+      object(pageId, "<< /Type /Page /Parent 2 0 R /MediaBox [" + media + "] /Resources << " +
+        resources + " >> /Contents " + streamId + " 0 R >>");
+      object(streamId, "<< /Length " + commands.length + " >>\nstream\n" + commands + "endstream");
+      children.push(pageId + " 0 R");
+    }
+  }
+  object(2, "<< /Type /Pages /Count " + children.length + " /Kids [" + children.join(" ") + "] >>");
+  const table = bytes;
+  append("xref\n0 " + offsets.length + "\n0000000000 65535 f \n");
+  for (const offset of offsets.slice(1)) append(String(offset).padStart(10, "0") + " 00000 n \n");
+  append("trailer\n<< /Size " + offsets.length + " /Root 1 0 R >>\nstartxref\n" + table + "\n%%EOF\n");
+  return new Blob(parts, { type: "application/pdf" });
+}
+
+
+function printerPresetStorage(action, name, settings) {
+  const key = "stillroom-printer-presets-v1";
+  const stored = JSON.parse(localStorage.getItem(key) || "[]");
+  const items = Array.isArray(stored) ? stored.filter(item => item && typeof item.name === "string" && item.settings) : [];
+  if (action === "presets") return items;
+  if (typeof name !== "string" || !name.trim() || name.trim().length > 50) throw new Error("Enter a preset name of up to 50 characters.");
+  name = name.trim();
+  const same = item => item.name.toLowerCase() === name.toLowerCase();
+  const existing = items.findIndex(same);
+  if (action === "save-preset") {
+    if (!settings || Array.isArray(settings) || typeof settings !== "object" ||
+        Object.values(settings).some(value => !["string", "number"].includes(typeof value)) ||
+        JSON.stringify(settings).length > 1500) throw new Error("The printer settings are invalid.");
+    const item = { name, settings };
+    if (existing < 0) items.push(item);
+    else items[existing] = item;
+  } else if (action === "delete-preset") {
+    if (existing >= 0) items.splice(existing, 1);
+  } else throw new Error("The printer preset request is invalid.");
+  items.sort((a, b) => a.name.localeCompare(b.name));
+  localStorage.setItem(key, JSON.stringify(items));
+  return items;
+}
+
+
+let printBatch = null;
+let printPlans = [];
+let calibrationPlan = null;
+let presets = [];
+let printRequestId = 0;
+const printRequests = new Map();
+
+function settingsFromForm() {
+  const fields = {};
+  for (const [key, rule] of Object.entries(PRINT_PRESET_FIELDS)) {
+    const control = $("print-" + key);
+    fields[key] = rule.choices ? control.value : control.valueAsNumber;
+  }
+  if (fields.paper !== "custom") {
+    if (!Number.isFinite(fields.width) || fields.width <= 0) fields.width = fields.unit === "mm" ? 215.9 : 8.5;
+    if (!Number.isFinite(fields.height) || fields.height <= 0) fields.height = fields.unit === "mm" ? 279.4 : 11;
+  }
+  const settings = normalizePrintPreset(fields);
+  if (!settings) throw new Error("Check the paper dimensions, printer margin, and inside shifts. Shifts range from −25 to 25 mm.");
+  return settings;
+}
+
+function selectedPrintPaper(settings) {
+  const factor = settings.unit === "mm" ? 72 / 25.4 : 72;
+  const paper = settings.paper === "custom" ? [settings.width * factor, settings.height * factor] : PRINT_PAPERS[settings.paper];
+  if (!paper || !paper.every(value => Number.isFinite(value) && value > 0 && value <= 14_400.00001)) {
+    throw new Error("Enter both paper dimensions up to 200 inches (5,080 mm).");
+  }
+  return paper;
+}
+
+function refreshPrintPreview() {
+  const index = Number($("print-sheet").value) || 0;
+  const plan = printPlans[index];
+  $("print-preview").hidden = !plan;
+  if (!plan) return;
+  if (!printBatch) printArtwork ??= Object.fromEntries(PRINT_SIDES.map(side => [side, printSpread(side, 46)]));
+  for (const side of PRINT_SIDES) drawPrintPreview($("print-" + side), printArtwork?.[side], plan, side);
+}
+
+function refreshPrintSetup() {
+  $("print-custom").hidden = $("print-paper").value !== "custom";
+  $("print-error").hidden = true;
+  $("print-summary").textContent = "";
+  $("print-directions").textContent = "";
+  const picker = $("print-sheet");
+  const priorPreview = Number(picker.value) || 0;
+  printPlans = [];
+  calibrationPlan = null;
+  try {
+    const settings = settingsFromForm();
+    const paper = selectedPrintPaper(settings);
+    const requested = Number(settings.copies);
+    const margin = settings.margin * 72;
+    let plans;
+    let capacity;
+    if (printBatch) {
+      ({ plans, capacity } = layoutPrintBatch(printBatch, paper, requested, margin, settings.orientation, settings.flip));
+    } else {
+      const fit = layoutPrintSheet(paper, cardPrintSize(size), requested, margin, settings.orientation, settings.flip);
+      capacity = fit.capacity;
+      plans = fit.plan ? [fit.plan] : [];
+    }
+    const copies = $("print-copies");
+    for (const option of copies.options) option.disabled = Number(option.value) > capacity;
+    if (!plans.length) throw new Error("This paper cannot fit the unfolded card and print marks. Choose larger paper or smaller margins.");
+    copies.value = String(Math.min(requested, capacity));
+    calibrationPlan = plans[0];
+    if (!printBatch && qrError) throw new Error("Fix the gallery URL on the back cover, or clear it to print without a QR code.");
+    const registered = plans.map(plan => registerPrintSheet(plan, settings["offset-x"], settings["offset-y"]));
+    const plan = registered[0];
+    const metric = ["a3", "a4"].includes(settings.paper) || (settings.paper === "custom" && settings.unit === "mm");
+    const value = points => Number((points * (metric ? 25.4 : 1) / 72).toFixed(metric ? 1 : 2));
+    picker.replaceChildren(...registered.map((sheet, index) => {
+      const option = document.createElement("option");
+      option.value = String(index);
+      option.textContent = "Sheet " + (index + 1) + " · " + (sheet.card.width === 576 ? "4 × 6 in" : "5 × 7 in");
+      return option;
+    }));
+    picker.value = String(Math.min(priorPreview, registered.length - 1));
+    const count = printBatch ? printBatch.length + (printBatch.length === 1 ? " card on " : " cards on ") +
+      registered.length + (registered.length === 1 ? " sheet" : " sheets") :
+      plan.count + (plan.count === 1 ? " card per sheet" : " cards per sheet");
+    $("print-summary").textContent = count + " · " + value(plan.width) + " × " + value(plan.height) + (metric ? " mm" : " in");
+    $("print-directions").textContent = "Print at Actual size (100%), double-sided, flip on the " + plan.flip + " edge. " +
+      (printBatch ? "Each sheet uses one folded size. " : "") + "Cut at the corner marks and fold at the dashed marks.";
+    printPlans = registered;
+    refreshPrintPreview();
+  } catch (error) {
+    printPlans = [];
+    $("print-error").textContent = error.message;
+    $("print-error").hidden = false;
+  }
+  $("print-preview-select").hidden = printPlans.length < 2;
+  $("print-preview").hidden = !printPlans.length;
+  $("print-confirm").disabled = !printPlans.length || printing;
+  $("print-test").disabled = !calibrationPlan || printing;
+}
+
+function askPrintParent(action, payload = {}) {
+  return new Promise((resolve, reject) => {
+    const requestId = ++printRequestId;
+    const timeout = setTimeout(() => {
+      printRequests.delete(requestId);
+      reject(new Error("Stillroom could not load the print request. Try again."));
+    }, 45000);
+    printRequests.set(requestId, { resolve, reject, timeout });
+    window.parent.postMessage({ type: "stillroom:print-request", action, requestId, ...payload }, "*");
+  });
+}
+
+async function callPrinterPresets(action, name, settings) {
+  if (window.parent !== window) return askPrintParent(action, { name, settings });
+  return printerPresetStorage(action, name, settings);
+}
+
+function showPrinterPresets(items, name = "") {
+  presets = items.filter(item => item && typeof item.name === "string" && normalizePrintPreset(item.settings));
+  const custom = document.createElement("option");
+  custom.value = "";
+  custom.textContent = "Custom settings";
+  $("print-preset").replaceChildren(custom, ...presets.map(item => {
+    const option = document.createElement("option");
+    option.value = item.name;
+    option.textContent = item.name;
+    return option;
+  }));
+  $("print-preset").value = name;
+  $("print-preset-delete").disabled = !name || printing;
+}
+
+async function loadPrinterPresets() {
+  try {
+    showPrinterPresets(await callPrinterPresets("presets"), $("print-preset").value);
+  } catch (error) {
+    $("print-preset-status").textContent = error.message;
+  }
+}
+
+function applyPrinterPreset(name) {
+  const preset = presets.find(item => item.name === name);
+  if (preset) {
+    for (const [key, value] of Object.entries(preset.settings)) $("print-" + key).value = value;
+    $("print-preset-name").value = preset.name;
+    printUnit = $("print-unit").value;
+    refreshPrintSetup();
+  }
+  $("print-preset-delete").disabled = !name || printing;
+}
+
+async function updatePrinterPresets(remove) {
+  const action = remove ? "delete-preset" : "save-preset";
+  const name = (remove ? $("print-preset").value : $("print-preset-name").value).trim();
+  if (!name) {
+    $("print-preset-status").textContent = "Enter a preset name.";
+    return;
+  }
+  const save = $("print-preset-save");
+  const deleteButton = $("print-preset-delete");
+  save.disabled = deleteButton.disabled = true;
+  try {
+    const items = await callPrinterPresets(action, name, remove ? undefined : settingsFromForm());
+    showPrinterPresets(items, remove ? "" : name);
+    if (remove) $("print-preset-name").value = "";
+    $("print-preset-status").textContent = remove ? "Preset deleted." : "Preset saved in this browser.";
+  } catch (error) {
+    $("print-preset-status").textContent = error.message;
+  } finally {
+    save.disabled = printing;
+    deleteButton.disabled = printing || !$("print-preset").value;
+  }
+}
+
+function setPrintBusy(busy) {
+  printing = busy;
+  $("print-setup").setAttribute("aria-busy", String(busy));
+  for (const control of $("print-setup").querySelectorAll("input, select, button")) control.disabled = busy;
+  $("print-close").disabled = busy;
+  $("print-confirm").disabled = busy || !printPlans.length;
+  $("print-test").disabled = busy || !calibrationPlan;
+  $("print-preset-delete").disabled = busy || !$("print-preset").value;
+}
+
+function downloadPrintBlob(pdf, kind, printSize) {
+  if (document.body.dataset.embedded === "stillroom") {
+    window.parent.postMessage({ type: "stillroom:print-pdf", size: printSize, kind, pdf }, "*");
+    return;
+  }
+  const url = URL.createObjectURL(pdf);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = (kind === "calibration" ? "Stillroom-Duplex-Calibration" :
+    kind === "batch" ? "Stillroom-Card-Batch" : "Folded-" + printSize + "-Greeting-Card") + ".pdf";
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+
+async function encodePrintArtwork() {
+  if (qrError) throw new Error("Fix or clear the gallery URL before printing.");
+  const art = await Promise.all(PRINT_SIDES.map(async side => {
+    const canvas = printSpread(side, PRINT_DPI);
+    return [side, { width: canvas.width, height: canvas.height, image: await jpegFrom(canvas) }];
+  }));
+  return Object.fromEntries(art);
+}
+
+async function downloadPdf(event) {
+  event.preventDefault();
+  if (printing || !printPlans.length) return;
+  const plans = printPlans;
+  const printSize = size;
+  setPrintBusy(true);
+  $("print-error").hidden = true;
+  $("print-progress").hidden = !printBatch;
+  try {
+    if (cardImportInProgress()) throw new Error("Wait for the card to finish loading before printing.");
+    await document.fonts?.ready;
+    const artwork = new Map();
+    if (printBatch) {
+      for (const [index, card] of printBatch.entries()) {
+        $("print-progress").textContent = "Preparing " + (index + 1) + " of " + printBatch.length + " · " + card.name;
+        try {
+          const project = await askPrintParent("card", { id: card.id });
+          await applyCardDesign(project.design, project.defaultView);
+          if (size !== card.size) throw new Error("The saved card size changed.");
+          artwork.set(card.id, await encodePrintArtwork());
+        } catch (error) {
+          throw new Error(card.name + " could not be printed. " + error.message);
+        }
+      }
+    } else {
+      if (size !== printSize) throw new Error("The card size changed. Check the layout and download again.");
+      artwork.set("", await encodePrintArtwork());
+    }
+    downloadPrintBlob(printPdf(plans, artwork), printBatch ? "batch" : "card", printSize);
     $("print-dialog").close();
     flash("Print PDF downloaded.");
   } catch (error) {
     $("print-error").textContent = error.message;
     $("print-error").hidden = false;
   } finally {
-    printing = false;
-    $("print-confirm").disabled = false;
+    $("print-progress").hidden = true;
+    setPrintBusy(false);
   }
 }
+
+function openPrintDialog() {
+  const dialog = $("print-dialog");
+  if (dialog.open || printing) return;
+  printArtwork = null;
+  $("print-title").textContent = printBatch ? "Batch print setup" : "Print setup";
+  dialog.showModal();
+  refreshPrintSetup();
+  loadPrinterPresets();
+}
+
+window.addEventListener("message", event => {
+  if (event.source !== window.parent || window.parent === window) return;
+  const message = event.data;
+  if (message?.type === "stillroom:print-response") {
+    const request = printRequests.get(message.requestId);
+    if (!request) return;
+    printRequests.delete(message.requestId);
+    clearTimeout(request.timeout);
+    if (message.error) request.reject(new Error(message.error));
+    else request.resolve(message.result);
+  } else if (message?.type === "stillroom:open-batch-print" && !printBatch && Array.isArray(message.cards) &&
+      message.cards.length && message.cards.every(card => card && typeof card.id === "string" &&
+        ["4x6", "5x7"].includes(card.size) && typeof card.name === "string")) {
+    printBatch = message.cards;
+    document.body.dataset.printBatch = "true";
+    openPrintDialog();
+  }
+});
+
+$("download").addEventListener("click", openPrintDialog);
+$("print-setup").addEventListener("input", event => {
+  const { id, value } = event.target;
+  if (id === "print-preset") return applyPrinterPreset(value);
+  if (id === "print-sheet") return refreshPrintPreview();
+  if (id === "print-preset-name") return;
+  if (id === "print-unit") {
+    const scale = value === printUnit ? 1 : value === "mm" ? 25.4 : 1 / 25.4;
+    for (const dimension of ["print-width", "print-height"]) {
+      const field = $(dimension);
+      if (Number.isFinite(field.valueAsNumber)) field.value = Number((field.valueAsNumber * scale).toFixed(4));
+    }
+    printUnit = value;
+  }
+  refreshPrintSetup();
+});
+$("print-confirm").addEventListener("click", downloadPdf);
+$("print-setup").addEventListener("submit", downloadPdf);
+$("print-preset-save").addEventListener("click", () => updatePrinterPresets(false));
+$("print-preset-delete").addEventListener("click", () => updatePrinterPresets(true));
+$("print-test").addEventListener("click", () => {
+  if (printing || !calibrationPlan) return;
+  downloadPrintBlob(printPdf([calibrationPlan], null, true), "calibration", size);
+});
+$("print-dialog").addEventListener("cancel", event => { if (printing) event.preventDefault(); });
+$("print-dialog").addEventListener("close", () => {
+  printArtwork = null;
+  if (printBatch) window.parent.postMessage({ type: "stillroom:close-batch-print" }, "*");
+});
+for (const control of ["print-close", "print-cancel"]) $(control).addEventListener("click", () => $("print-dialog").close());
+
 
 const tabs = [...document.querySelectorAll("[data-panel]")];
 for (const [index, tab] of tabs.entries()) {
@@ -4419,14 +5168,6 @@ $("stage").addEventListener("drop", event => {
   }
 });
 
-function openPrintDialog() {
-  if ($("print-dialog").open) return;
-  $("print-error").hidden = true;
-  $("print-dialog").showModal();
-}
-$("download").addEventListener("click", openPrintDialog);
-$("print-confirm").addEventListener("click", downloadPdf);
-for (const id of ["print-close", "print-cancel"]) $(id).addEventListener("click", () => $("print-dialog").close());
 
 new ResizeObserver(fitScene).observe($("stage"));
 connectOverlayControls();

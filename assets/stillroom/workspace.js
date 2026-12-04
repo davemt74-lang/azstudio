@@ -15,6 +15,7 @@ function syncCardProjectActions() {
   $("save-card").disabled = !cardMakerReady || Boolean(cardLoadRequest || cardSaveRequest);
   $("card-maker-size").disabled = !cardMakerReady || Boolean(cardLoadRequest);
   $("card-maker-print").disabled = !cardMakerReady || Boolean(cardLoadRequest || cardSaveRequest);
+  $("card-maker-download").disabled = !cardMakerReady || Boolean(cardLoadRequest);
   $("confirm-save-card").disabled = Boolean(cardSaveRequest);
   $("cancel-save-card").disabled = Boolean(cardSaveRequest);
 }
@@ -116,6 +117,146 @@ function cardProfileHref(id) {
   return "#card-profile/" + encodeURIComponent(id);
 }
 
+const batchSelection = new Map();
+let activePrintBatch = null;
+
+function updateBatchControls() {
+  const count = batchSelection.size;
+  const button = $("print-selected-cards");
+  button.disabled = !count;
+  button.textContent = count ? "Print selected (" + count + ")" : "Print selected";
+}
+
+function printCardChoice(card) {
+  const label = document.createElement("label");
+  label.className = "card-print-choice";
+  const select = document.createElement("input");
+  select.type = "checkbox";
+  select.setAttribute("aria-label", "Include " + card.name + " in print batch");
+  const data = { id: card.id, name: card.name, size: card.design?.size ?? card.printSize,
+    revision: card.revision ?? card.updated };
+  select.checked = batchSelection.has(card.id);
+  if (select.checked) batchSelection.set(card.id, data);
+  select.addEventListener("change", () => {
+    if (select.checked) batchSelection.set(card.id, data);
+    else batchSelection.delete(card.id);
+    updateBatchControls();
+  });
+  label.append(select, "Include in print batch");
+  return label;
+}
+
+async function openBatchPrinting() {
+  if (!batchSelection.size || activePrintBatch) return;
+  const frame = document.createElement("iframe");
+  frame.title = "Batch print setup";
+  frame.className = "card-batch-frame";
+  frame.setAttribute("sandbox", "allow-scripts allow-forms");
+  frame.hidden = true;
+  const job = { frame, cards: new Map(batchSelection), ready: false };
+  activePrintBatch = job;
+  $("print-batch-stage").replaceChildren(frame);
+  $("print-batch-status").hidden = false;
+  $("print-batch-status").textContent = "Opening print setup…";
+  $("print-batch-dialog").showModal();
+  try {
+    const markup = await batchPrintTemplate();
+    if (activePrintBatch !== job) return;
+    job.timeout = setTimeout(() => {
+      if (activePrintBatch === job && !job.ready) $("print-batch-status").textContent = "Print setup did not load. Close and try again.";
+    }, 18000);
+    frame.srcdoc = markup;
+  } catch (error) {
+    if (activePrintBatch === job) $("print-batch-status").textContent = error.message || "Print setup could not be opened.";
+  }
+}
+
+function connectBatchPrinting() {
+  $("print-selected-cards").addEventListener("click", openBatchPrinting);
+  $("print-batch-close").addEventListener("click", () => $("print-batch-dialog").close());
+  $("print-batch-dialog").addEventListener("close", () => {
+    clearTimeout(activePrintBatch?.timeout);
+    activePrintBatch = null;
+    $("print-batch-stage").replaceChildren();
+  });
+  updateBatchControls();
+  window.addEventListener("message", async event => {
+    if (event.origin !== "null" || !event.source) return;
+    const from = event.source;
+    const job = activePrintBatch;
+    const inBatch = job && from === job.frame.contentWindow;
+    if (!inBatch && from !== $("card-maker-frame").contentWindow) return;
+    const message = event.data;
+    if (inBatch && message?.type === "stillroom:card-ready" && !job.ready) {
+      job.ready = true;
+      clearTimeout(job.timeout);
+      const cards = [...job.cards.values()].map(({ id, name, size }) => ({ id, name, size }));
+      from.postMessage({ type: "stillroom:open-batch-print", cards }, "*");
+      job.frame.hidden = false;
+      $("print-batch-status").hidden = true;
+    } else if (inBatch && message?.type === "stillroom:close-batch-print") {
+      $("print-batch-dialog").close();
+    } else if (inBatch && message?.type === "stillroom:print-pdf" && message.pdf instanceof Blob &&
+        message.pdf.type === "application/pdf") {
+      if (message.kind === "calibration") download(message.pdf, "Stillroom-Duplex-Calibration", "pdf");
+      else if (message.kind === "batch") {
+        download(message.pdf, "Stillroom-Card-Batch", "pdf");
+        $("print-batch-dialog").close();
+      }
+    } else if (message?.type === "stillroom:print-request" && Number.isSafeInteger(message.requestId)) {
+      const { action, requestId, name, settings } = message;
+      const respond = value => {
+        if (!inBatch || job === activePrintBatch) from.postMessage({ type: "stillroom:print-response", requestId, ...value }, "*");
+      };
+      try {
+        let result;
+        if (["presets", "save-preset", "delete-preset"].includes(action)) result = printerPresetStorage(action, name, settings);
+        else if (action === "card" && inBatch && job.cards.has(message.id)) {
+          const entry = job.cards.get(message.id);
+          const card = await loadBatchPrintCard(entry.id);
+          if (!card || (card.revision ?? card.updated) !== entry.revision || card.design?.size !== entry.size) {
+            throw new Error("The saved card changed. Reopen My Cards and select it again.");
+          }
+          result = { design: card.design, defaultView: card.defaultView };
+        } else throw new Error("This print request is unavailable.");
+        respond({ result });
+      } catch (error) {
+        respond({ error: error?.name === "QuotaExceededError" || error?.name === "SecurityError" ?
+          "This browser could not save the printer presets." : error.message || "Stillroom could not prepare the print request." });
+      }
+    }
+  });
+}
+
+
+function printerPresetStorage(action, name, settings) {
+  const key = "stillroom-printer-presets-v1";
+  const stored = JSON.parse(localStorage.getItem(key) || "[]");
+  const items = Array.isArray(stored) ? stored.filter(item => item && typeof item.name === "string" && item.settings) : [];
+  if (action === "presets") return items;
+  if (typeof name !== "string" || !name.trim() || name.trim().length > 50) throw new Error("Enter a preset name of up to 50 characters.");
+  name = name.trim();
+  const same = item => item.name.toLowerCase() === name.toLowerCase();
+  const existing = items.findIndex(same);
+  if (action === "save-preset") {
+    if (!settings || Array.isArray(settings) || typeof settings !== "object" ||
+        Object.values(settings).some(value => !["string", "number"].includes(typeof value)) ||
+        JSON.stringify(settings).length > 1500) throw new Error("The printer settings are invalid.");
+    const item = { name, settings };
+    if (existing < 0) items.push(item);
+    else items[existing] = item;
+  } else if (action === "delete-preset") {
+    if (existing >= 0) items.splice(existing, 1);
+  } else throw new Error("The printer preset request is invalid.");
+  items.sort((a, b) => a.name.localeCompare(b.name));
+  localStorage.setItem(key, JSON.stringify(items));
+  return items;
+}
+
+
+function batchPrintTemplate() { return studioStore.template("card-builder.html"); }
+function loadBatchPrintCard(id) { return studioStore.read(id, "print"); }
+
 function savedCardTile(card) {
   const tile = document.createElement("article");
   tile.className = "gallery-card";
@@ -167,12 +308,14 @@ function savedCardTile(card) {
     if (!confirm("Delete this card and its published link?")) return;
     try {
       await studioStore.mutate("delete", {id: card.id, revision: card.revision});
+      batchSelection.delete(card.id);
+      updateBatchControls();
       if (activeCard?.id === card.id) activeCard = null;
       loadMyCards();
     } catch (error) { notify(error.message, true); }
   });
   actions.append(remove);
-  bottom.append(text, actions);
+  bottom.append(text, printCardChoice(card), actions);
   tile.append(picture, bottom);
   return tile;
 }
@@ -384,6 +527,7 @@ async function loadCardProfile(rawId) {
 }
 
 function connectCardLibrary() {
+  connectBatchPrinting();
   $("save-card").addEventListener("click", () => {
     if (!cardMakerReady || cardLoadRequest || cardSaveRequest) return;
     $("card-name").value = activeCard?.name ?? "";
@@ -2541,6 +2685,9 @@ $("card-photo-file").addEventListener("cancel", () => finishCardPhotoPicker(null
 $("card-maker-size").addEventListener("change", event => {
   sendToCardMaker({ type: "stillroom:set-card-size", size: event.target.value });
 });
+$("card-maker-download").addEventListener("click", () => {
+  sendToCardMaker({ type: "stillroom:open-print-dialog" });
+});
 $("card-maker-print").addEventListener("click", () => {
   if (!activeCard || activeCardDirty) {
     notify("Save your card before creating a print job.", true);
@@ -2569,6 +2716,12 @@ window.addEventListener("message", event => {
     chooseSavedPhoto(message.requestId, message.mode, message.limit);
   } else if (message?.type === "stillroom:choose-card-photo" && cardMakerReady) {
     chooseCardPhoto(message.requestId, message.mode);
+  } else if (message?.type === "stillroom:print-pdf" && cardMakerReady &&
+             message.pdf instanceof Blob && message.pdf.type === "application/pdf" &&
+             (message.size === "5x7" || message.size === "4x6")) {
+    const name = message.kind === "calibration" ? "Stillroom-Duplex-Calibration" :
+      "Folded-" + message.size + "-Greeting-Card";
+    download(message.pdf, name, "pdf");
   }
 });
 

@@ -141,7 +141,34 @@ def new_print_job(studio, purpose, quantity, printer, button='Create print job')
     expect(form).to_be_hidden()
 
 
-def check_manual_print_jobs(studio, base, app, creator, admin, buyer, other):
+def check_local_prints(studio, page, app):
+    studio.get_by_role('button', name='Edit Print fixture', exact=True).click()
+    studio.get_by_role('button', name='Download print PDF', exact=True).click()
+    single = studio.frame_locator('#card-maker-frame')
+    expect(single.locator('#print-title')).to_have_text('Print setup')
+    with page.expect_download(timeout=60000) as download:
+        single.locator('#print-confirm').click()
+    assert download.value.suggested_filename.startswith('Folded-')
+    proof = download.value.path().read_bytes()
+    assert proof.startswith(b'%PDF-1.7') and b'/Count 2 ' in proof
+
+    studio.locator('#my-cards-link').click()
+    studio.get_by_role('checkbox', name='Include Print fixture in print batch').check()
+    studio.get_by_role('button', name='Print selected (1)', exact=True).click()
+    batch = studio.frame_locator('#print-batch-stage iframe')
+    expect(batch.locator('#print-title')).to_have_text('Batch print setup')
+    expect(batch.locator('#print-summary')).to_contain_text('1 card on 1 sheet')
+    with page.expect_download(timeout=60000) as download:
+        batch.locator('#print-confirm').click()
+    assert download.value.suggested_filename == 'Stillroom-Card-Batch.pdf'
+    proof = download.value.path().read_bytes()
+    assert proof.startswith(b'%PDF-1.7') and b'/Count 2 ' in proof
+    expect(studio.locator('#print-batch-dialog')).to_be_hidden()
+    assert not store.sql(app, 'SELECT id FROM creative_print_jobs')
+
+
+def check_manual_print_jobs(studio, page, base, app, creator, admin, buyer, other):
+    check_local_prints(studio, page, app)
     new_print_job(studio, 'pre_sale', 12, 'self')
     new_print_job(studio, 'promotion', 25, 'azhottie')
     studio.get_by_role('button', name='Edit Print fixture', exact=True).click()
@@ -238,7 +265,7 @@ def check(browser, base, app, ids):
     expect(studio.locator('#toast-text')).to_have_text('Save your card before creating a print job.')
     save_card(studio, 'Print fixture', 'The first print edition')
     card = store.sql(app, "SELECT id FROM creative_projects WHERE kind='card'")[0]['id']
-    manual_pdf_url, manual_pdf = check_manual_print_jobs(studio, base, app, creator, admin, buyer, other)
+    manual_pdf_url, manual_pdf = check_manual_print_jobs(studio, creator_page, base, app, creator, admin, buyer, other)
     submit(studio, 'List in Shop', 'Print card fixture', '14.00')
     pending = store.sql(app, "SELECT * FROM creative_print_editions WHERE state='pending'")[0]
     proof = base + 'card-print-proof.php?edition=' + pending['id'] + '&sheet=outside'

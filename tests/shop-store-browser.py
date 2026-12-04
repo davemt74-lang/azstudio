@@ -141,6 +141,8 @@ def check(browser, base, app, ids):
     page.get_by_label('I am 18 or older.', exact=True).check()
     page.get_by_role('button', name='Create my account', exact=True).click()
     expect(page).to_have_url(__import__('re').compile(r'/shop-checkout.php\?id=' + ids['hoodie']))
+    # Checkout binds its submit handler through a deferred module.
+    page.wait_for_load_state('domcontentloaded')
     page.locator('[data-stripe-checkout]').get_by_label('Quantity', exact=True).fill('2')
     page.route('https://checkout.stripe.com/**', lambda route: route.fulfill(status=200, content_type='text/html', body='<h1>Stripe provider test fixture</h1>'))
     page.get_by_role('button', name='Continue to Stripe', exact=True).click()
