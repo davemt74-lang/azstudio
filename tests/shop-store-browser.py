@@ -42,6 +42,33 @@ def sql(app, query, args=()):
         return [dict(row) for row in db.execute(query, args)]
 
 
+def check_hero_links(browser, base):
+    with browser.new_context() as context:
+        page = context.new_page()
+        page.goto(base + 'index.php')
+        features = page.get_by_role('navigation', name='Featured AZHottie links')
+        links = features.get_by_role('link')
+        expect(links).to_have_text(['Watch Episode', 'Watch Live', 'Model Casting'])
+        for link, path in zip(links.all(), ('watch.php', 'login.php?return=live.php', 'apply.php')):
+            assert link.evaluate('(link) => link.href') == base + path
+        for width in (1440, 390, 320):
+            page.set_viewport_size({'width': width, 'height': 900})
+            hero = page.locator('[data-section=hero]').bounding_box()
+            row = features.bounding_box()
+            assert abs(row['y'] - hero['y'] - hero['height']) < 2
+            boxes = [link.bounding_box() for link in links.all()]
+            assert len({round(box['y']) for box in boxes}) == 1
+            assert boxes[0]['x'] < boxes[1]['x'] < boxes[2]['x']
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 2')
+        features.get_by_role('link', name='Watch Live').click()
+        expect(page).to_have_url(base + 'login.php?return=live.php')
+        page.get_by_label('Email address', exact=True).fill('store-102@example.invalid')
+        page.get_by_label('Password', exact=True).fill('fixture-only-password')
+        page.get_by_role('button', name='Sign in', exact=True).click()
+        expect(page).to_have_url(base + 'live.php')
+    print('Three links below the homepage hero, mobile widths and Live sign-in return: PASS', base, flush=True)
+
+
 def check(browser, base, app, ids):
     guest = browser.new_context(viewport={'width': 1440, 'height': 1000})
     page = guest.new_page(); errors = []
@@ -114,6 +141,8 @@ def check(browser, base, app, ids):
     page.get_by_label('I am 18 or older.', exact=True).check()
     page.get_by_role('button', name='Create my account', exact=True).click()
     expect(page).to_have_url(__import__('re').compile(r'/shop-checkout.php\?id=' + ids['hoodie']))
+    # Checkout binds its submit handler through a deferred module.
+    page.wait_for_load_state('domcontentloaded')
     page.locator('[data-stripe-checkout]').get_by_label('Quantity', exact=True).fill('2')
     page.route('https://checkout.stripe.com/**', lambda route: route.fulfill(status=200, content_type='text/html', body='<h1>Stripe provider test fixture</h1>'))
     page.get_by_role('button', name='Continue to Stripe', exact=True).click()
@@ -228,6 +257,7 @@ def run(include_nested=False):
                     executable = next((shutil.which(name) for name in ['chromium', 'google-chrome', 'chromium-browser'] if shutil.which(name)), None)
                     browser = pw.chromium.launch(executable_path=executable, headless=True, args=['--no-sandbox'])
                     try:
+                        check_hero_links(browser, base + 'studio/')
                         check(browser, base, app, ids)
                         if include_nested:
                             check(browser, base + 'studio/', nested, nested_ids)

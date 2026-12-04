@@ -24,12 +24,13 @@ def save_card(studio, title, message):
     studio.locator('#my-cards-link').click()
 
 
-def submit(studio, action, title, price):
+def submit(studio, action, title, price, printer='azhottie'):
     studio.get_by_role('button', name=action, exact=True).click()
     form = studio.locator('#shop-listing-dialog')
     form.get_by_label('Listing title').fill(title)
     form.get_by_label('Price (USD)').fill(price)
     form.get_by_label('Description').fill('A folded card from an approved print edition.')
+    form.get_by_label('Who prints paid orders?').select_option(printer)
     form.get_by_role('button', name='Submit for Shop review', exact=True).click()
     expect(studio.locator('#toast-text')).to_have_text('Card submitted for Shop review', timeout=60000)
     expect(studio.get_by_text('Awaiting Shop review', exact=True)).to_be_visible()
@@ -67,7 +68,8 @@ def remove_print_tables(app):
 
 def check_upgrade_isolation(base, app, ids, creator, admin, guest):
     product_url = base + 'shop-product.php?id=' + ids['hoodie']
-    for version in (68, 69, 70):
+    for version in (68, 69, 70, 71):
+        store.sql(app, 'DROP TABLE creative_print_jobs')
         if version < 70:
             remove_print_tables(app)
         if version == 68:
@@ -93,14 +95,17 @@ def check_upgrade_isolation(base, app, ids, creator, admin, guest):
             assert product.status == 200 and 'AZHottie Crop Hoodie' in product.text()
             catalog = admin.request.get(base + 'shop-admin.php?edit=' + ids['hoodie'])
             assert catalog.status == 200
-            assert ('name="creativeCardId"' in catalog.text()) == (version == 69)
+            assert ('name="creativeCardId"' in catalog.text()) == (version in (69, 71))
 
             review_page = admin.request.get(base + 'shop-card-reviews.php')
-            assert review_page.status == 503
-            assert 'Print listings are temporarily unavailable' in review_page.text()
+            assert review_page.status == (200 if version == 71 else 503)
+            if version < 71:
+                assert 'Print listings are temporarily unavailable' in review_page.text()
+            jobs_page = creator.request.get(base + 'shop-print-jobs.php')
+            assert jobs_page.status == 503 and 'Print Jobs are temporarily unavailable' in jobs_page.text()
             studio_page = creator.request.get(base + 'creative-studio.php?tool=card')
             settings = creator.request.get(base + 'creative-studio-api.php?action=settings')
-            if version != 69:
+            if version in (68, 70):
                 assert studio_page.status == 503
                 assert settings.status == 503 and settings.json()['error']['code'] == 'creative_upgrade_pending'
             else:
@@ -109,7 +114,8 @@ def check_upgrade_isolation(base, app, ids, creator, admin, guest):
                 listing = creator.request.post(base + 'creative-studio-api.php?action=list-card', data={},
                                                headers={'X-CSRF-Token': csrf})
                 assert listing.status == 503 and listing.json()['error']['code'] == 'creative_upgrade_pending'
-                assert not store.sql(app, "SELECT name FROM sqlite_master WHERE name LIKE 'creative_print_%'")
+                if version == 69:
+                    assert not store.sql(app, "SELECT name FROM sqlite_master WHERE name LIKE 'creative_print_%'")
             assert store.sql(app, 'SELECT version FROM studio_schema')[0]['version'] == version
         finally:
             if version != 69:
@@ -118,9 +124,119 @@ def check_upgrade_isolation(base, app, ids, creator, admin, guest):
                 store.sql(app, 'DROP TRIGGER block_print_upgrade')
 
         assert guest.request.get(base).status == 200
-        assert store.sql(app, 'SELECT version FROM studio_schema')[0]['version'] == 70
+        assert store.sql(app, 'SELECT version FROM studio_schema')[0]['version'] == 71
         assert store.sql(app, 'SELECT id FROM commerce_products WHERE id=?', (ids['hoodie'],))
-    print('Storefront and catalog survive both Stillroom upgrade failures and recover on retry: PASS', base, flush=True)
+    print('Storefront and catalog survive Stillroom upgrade failures and recover on retry: PASS', base, flush=True)
+
+
+def new_print_job(studio, purpose, quantity, printer, button='Create print job'):
+    studio.get_by_role('button', name=button, exact=True).click()
+    form = studio.locator('#print-job-dialog')
+    form.get_by_label('Purpose').select_option(purpose)
+    form.get_by_label('Number of cards').fill(str(quantity))
+    form.get_by_label('Who prints this job?').select_option(printer)
+    form.get_by_role('button', name='Create job', exact=True).click()
+    expect(studio.locator('#toast-text')).to_have_text('Print job queued', timeout=60000)
+    expect(form).to_be_hidden()
+
+
+def check_local_prints(studio, page, app):
+    studio.get_by_role('button', name='Edit Print fixture', exact=True).click()
+    studio.get_by_role('button', name='Download print PDF', exact=True).click()
+    single = studio.frame_locator('#card-maker-frame')
+    expect(single.locator('#print-title')).to_have_text('Print setup')
+    with page.expect_download(timeout=60000) as download:
+        single.locator('#print-confirm').click()
+    assert download.value.suggested_filename.startswith('Folded-')
+    proof = download.value.path().read_bytes()
+    assert proof.startswith(b'%PDF-1.7') and b'/Count 2 ' in proof
+
+    studio.locator('#my-cards-link').click()
+    studio.get_by_role('checkbox', name='Include Print fixture in print batch').check()
+    studio.get_by_role('button', name='Print selected (1)', exact=True).click()
+    batch = studio.frame_locator('#print-batch-stage iframe')
+    expect(batch.locator('#print-title')).to_have_text('Batch print setup')
+    expect(batch.locator('#print-summary')).to_contain_text('1 card on 1 sheet')
+    with page.expect_download(timeout=60000) as download:
+        batch.locator('#print-confirm').click()
+    assert download.value.suggested_filename == 'Stillroom-Card-Batch.pdf'
+    proof = download.value.path().read_bytes()
+    assert proof.startswith(b'%PDF-1.7') and b'/Count 2 ' in proof
+    expect(studio.locator('#print-batch-dialog')).to_be_hidden()
+    assert not store.sql(app, 'SELECT id FROM creative_print_jobs')
+
+
+def check_manual_print_jobs(studio, page, base, app, creator, admin, buyer, other):
+    check_local_prints(studio, page, app)
+    new_print_job(studio, 'pre_sale', 12, 'self')
+    new_print_job(studio, 'promotion', 25, 'azhottie')
+    studio.get_by_role('button', name='Edit Print fixture', exact=True).click()
+    new_print_job(studio, 'test', 1, 'self', button='Print card')
+    studio.locator('#my-cards-link').click()
+    expect(studio.get_by_role('link', name='Print Jobs', exact=True)).to_be_visible()
+    jobs = {row['purpose']: row for row in store.sql(app, 'SELECT * FROM creative_print_jobs')}
+    assert {key: (row['quantity'], row['print_method'], row['print_state']) for key, row in jobs.items()} == {
+        'pre_sale': (12, 'self', 'queued'), 'promotion': (25, 'azhottie', 'queued'), 'test': (1, 'self', 'queued'),
+    }
+    assert not store.sql(app, 'SELECT id FROM commerce_orders')
+    owner_headers = {'X-CSRF-Token': creator.request.get(base + 'creative-studio-api.php?action=settings').json()['data']['csrf']}
+    pre_sale = jobs['pre_sale']
+    body = {'requestId': pre_sale['id'], 'cardId': pre_sale['card_id'], 'revision': pre_sale['card_revision'],
+            'purpose': 'pre_sale', 'quantity': 12, 'printMethod': 'self', 'outside': pre_sale['outside_asset'], 'inside': pre_sale['inside_asset']}
+    api = base + 'creative-studio-api.php?action=create-print-job'
+    assert creator.request.post(api, headers=owner_headers, data=body).json()['data']['id'] == pre_sale['id']
+    assert creator.request.post(api, headers=owner_headers, data={**body, 'quantity': 13}).status == 409
+    assert creator.request.post(api, headers=owner_headers, data={**body, 'quantity': 0}).status == 400
+    assert len(store.sql(app, 'SELECT id FROM creative_print_jobs')) == 3
+
+    queue = base + 'shop-print-jobs.php'
+    self_url = base + 'shop-print-order.php?job=' + pre_sale['id']
+    staff_url = base + 'shop-print-order.php?job=' + jobs['promotion']['id']
+    proof = creator.request.get(self_url)
+    assert proof.ok and proof.headers['content-type'] == 'application/pdf' and b'/Count 2' in proof.body()
+    assert admin.request.get(self_url).status == 403
+    assert buyer.request.get(self_url).status == 403
+    assert other.request.get(self_url).status == 404
+    assert pre_sale['id'] not in other.request.get(queue).text()
+    assert creator.request.get(staff_url).status == 403 and admin.request.get(staff_url).ok
+    assert creator.request.post(queue, form={'source': 'job', 'id': pre_sale['id'], 'state': 'printing', 'expected': 'queued'}).status == 403
+
+    owner_page = creator.new_page()
+    owner_page.goto(queue)
+    owner_entry = owner_page.locator('#job-' + pre_sale['id'])
+    expect(owner_entry).to_contain_text('Pre-sale batch · 12 cards')
+    expect(owner_entry.get_by_role('link', name='Download print PDF')).to_be_visible()
+    for width in (390, 320):
+        owner_page.set_viewport_size({'width': width, 'height': 844})
+        assert owner_page.evaluate('document.documentElement.scrollWidth <= innerWidth + 2')
+    owner_entry.get_by_role('button', name='Start printing').click()
+    expect(owner_entry).to_contain_text('Printing')
+    stale = creator.request.post(queue, form={'csrf': owner_headers['X-CSRF-Token'], 'source': 'job', 'id': pre_sale['id'],
+                                            'state': 'printing', 'expected': 'queued'})
+    assert stale.status == 409
+    owner_entry.get_by_role('button', name='Mark printed').click()
+    expect(owner_entry).to_have_count(0)
+    test_entry = owner_page.locator('#job-' + jobs['test']['id'])
+    test_entry.get_by_role('button', name='Cancel job').click()
+    assert creator.request.get(base + 'shop-print-order.php?job=' + jobs['test']['id']).status == 404
+
+    promo_entry = owner_page.locator('#job-' + jobs['promotion']['id'])
+    expect(promo_entry.get_by_role('link', name='Download print PDF')).to_have_count(0)
+    staff_page = admin.new_page()
+    staff_page.goto(queue)
+    staff_entry = staff_page.locator('#job-' + jobs['promotion']['id'])
+    staff_entry.get_by_role('button', name='Start printing').click()
+    staff_entry.get_by_role('button', name='Mark printed').click()
+    owner_page.get_by_role('link', name='All jobs', exact=True).click()
+    expect(promo_entry).to_contain_text('Printed')
+    expect(promo_entry).to_contain_text('by AZHottie staff')
+    expect(owner_entry).to_contain_text('Printed')
+    expect(test_entry).to_contain_text('Cancelled')
+    assert store.sql(app, 'SELECT print_updated_by FROM creative_print_jobs WHERE id=?', (jobs['promotion']['id'],)) == [{'print_updated_by': 100}]
+    owner_page.close()
+    staff_page.close()
+    print('Pre-sale, giveaway and test jobs, retries, print access, progress and mobile layouts: PASS', base, flush=True)
+    return self_url, proof.body()
 
 
 def check(browser, base, app, ids):
@@ -128,6 +244,8 @@ def check(browser, base, app, ids):
     creator = store.actor(browser, base, 101)
     buyer = store.actor(browser, base, 102)
     admin = store.actor(browser, base, 100)
+    store.sql(app, "INSERT OR IGNORE INTO user_roles(user_id,role) VALUES(103,'model')")
+    other = store.actor(browser, base, 103)
     guest = browser.new_context()
     check_upgrade_isolation(base, app, ids, creator, admin, guest)
     admin_page = admin.new_page()
@@ -142,8 +260,11 @@ def check(browser, base, app, ids):
     creator_page.on('pageerror', lambda error: errors.append(str(error)))
     creator_page.goto(base + 'creative-studio.php?tool=card')
     studio = creator_page.frame_locator('main iframe')
+    studio.get_by_role('button', name='Print card', exact=True).click()
+    expect(studio.locator('#toast-text')).to_have_text('Save your card before creating a print job.')
     save_card(studio, 'Print fixture', 'The first print edition')
     card = store.sql(app, "SELECT id FROM creative_projects WHERE kind='card'")[0]['id']
+    manual_pdf_url, manual_pdf = check_manual_print_jobs(studio, creator_page, base, app, creator, admin, buyer, other)
     submit(studio, 'List in Shop', 'Print card fixture', '14.00')
     pending = store.sql(app, "SELECT * FROM creative_print_editions WHERE state='pending'")[0]
     proof = base + 'card-print-proof.php?edition=' + pending['id'] + '&sheet=outside'
@@ -220,6 +341,7 @@ def check(browser, base, app, ids):
     live.get_by_role('button', name='Secure Stripe Checkout', exact=True).click()
     expect(live.get_by_role('heading', name='Isolated Stripe test checkout')).to_be_visible()
     live_attempt = store.sql(app, "SELECT * FROM commerce_checkout_attempts WHERE product_id=? AND channel='live'", (product,))[0]
+    assert not store.sql(app, 'SELECT order_id FROM creative_print_orders')
     assert store.sql(app, 'SELECT edition_id FROM creative_print_checkouts WHERE attempt_id=?', (live_attempt['id'],)) == [
         {'edition_id': first},
     ]
@@ -228,7 +350,7 @@ def check(browser, base, app, ids):
     studio.locator('#my-cards-link').click()
     studio.get_by_role('button', name='Edit Print fixture', exact=True).click()
     save_card(studio, 'Print fixture', 'The revised print edition')
-    submit(studio, 'Submit Shop update', 'Print card fixture', '18.00')
+    submit(studio, 'Submit Shop update', 'Print card fixture', '18.00', printer='self')
     review(admin_page, base, 'Approve update')
     revised = store.sql(app, 'SELECT edition_id FROM creative_print_products WHERE product_id=?', (product,))[0]['edition_id']
     assert revised != first
@@ -247,6 +369,7 @@ def check(browser, base, app, ids):
     assert guest.request.get(download, max_redirects=0).status in (302, 303, 403)
     pdf = admin.request.get(download)
     assert pdf.ok and pdf.headers['content-type'] == 'application/pdf'
+    assert creator.request.get(download).status == 403 and other.request.get(download).status == 404
     assert first_proof in pdf.body() and revised_proof not in pdf.body()
     admin_page.goto(base + 'commerce.php?tab=orders')
     expect(admin_page.get_by_role('link', name='Download print PDF')).to_have_attribute('href', re.compile(order_id))
@@ -266,12 +389,28 @@ def check(browser, base, app, ids):
     basket.get_by_role('button', name='Continue to Stripe', exact=True).click()
     expect(basket.get_by_role('heading', name='Isolated cart checkout')).to_be_visible()
     cart_attempt = store.sql(app, 'SELECT * FROM shop_cart_checkouts WHERE buyer_id=102')[0]
+    creator_page.reload()
+    studio.locator('#my-cards-link').click()
+    submit(studio, 'Change Shop printer', 'Print card fixture', '18.00')
+    review(admin_page, base, 'Approve update')
     cart.event(guest, base, 'checkout.session.completed', checkout_session(cart_attempt, 'pi_print_cart_fixture_v2', True))
     order = store.sql(app, 'SELECT id FROM commerce_orders WHERE provider_payment_id=?', ('pi_print_cart_fixture_v2',))[0]
     assert store.sql(app, 'SELECT edition_id FROM creative_print_orders WHERE order_id=?', (order['id'],)) == [
         {'edition_id': revised},
     ]
-    assert revised_proof in admin.request.get(base + 'shop-print-order.php?id=' + order['id']).body()
+    assert store.sql(app, 'SELECT print_state FROM creative_print_orders WHERE order_id=?', (order['id'],)) == [{'print_state': 'queued'}]
+    self_sale_pdf = base + 'shop-print-order.php?id=' + order['id']
+    assert revised_proof in creator.request.get(self_sale_pdf).body() and admin.request.get(self_sale_pdf).status == 403
+    model_jobs = creator.new_page()
+    model_jobs.goto(base + 'shop-print-jobs.php')
+    self_sale = model_jobs.locator('#job-' + order['id'])
+    expect(self_sale).to_contain_text('Paid card order · 1 card')
+    expect(self_sale.get_by_role('link', name='Download print PDF')).to_be_visible()
+    expect(model_jobs.locator('#job-' + order_id).get_by_role('link', name='Download print PDF')).to_have_count(0)
+    self_sale.get_by_role('button', name='Start printing').click()
+    self_sale.get_by_role('button', name='Mark printed').click()
+    model_jobs.get_by_role('link', name='All jobs', exact=True).click()
+    expect(self_sale).to_contain_text('Printed')
 
     creator_page.reload()
     studio.locator('#my-cards-link').click()
@@ -279,9 +418,10 @@ def check(browser, base, app, ids):
     studio.get_by_role('button', name='Delete Print fixture', exact=True).click()
     expect(studio.get_by_role('button', name='Delete Print fixture', exact=True)).to_have_count(0)
     assert admin.request.get(download).body() == pdf.body()
+    assert creator.request.get(manual_pdf_url).body() == manual_pdf
     assert not errors, errors
-    print('Print review, private proofs, Shop publishing, Live and cart purchases, and exact order PDFs after an update and deletion: PASS', base, flush=True)
-    for context in (creator, buyer, admin, guest):
+    print('Shop and Live orders keep their approved printer and PDF after listing updates and deletion: PASS', base, flush=True)
+    for context in (creator, buyer, admin, guest, other):
         context.close()
 
 

@@ -61,7 +61,7 @@ az_shop_page_start('Card reviews', $actor, 'shop-card-reviews', true);
 ?>
 <article class="azh-store-panel">
     <h2><?= az_h($row['title']) ?></h2>
-    <p><?= az_h($status) ?> · <?= az_h($row['creator'] ?? 'Creator') ?> · <?= az_h($row['print_size']) ?> in folded · $<?= number_format((int)$row['price_cents'] / 100, 2) ?></p>
+    <p><?= az_h($status) ?> · <?= az_h($row['creator'] ?? 'Creator') ?> · <?= az_h($row['print_size']) ?> in folded · $<?= number_format((int)$row['price_cents'] / 100, 2) ?> · <?= az_h(AZ_PRINT_METHODS[$row['print_method'] ?? 'azhottie']) ?></p>
     <?php if ($row['description'] !== ''): ?><p><?= az_h($row['description']) ?></p><?php endif; ?>
     <p>
         <a class="azh-store-button" href="card-print-proof.php?edition=<?= az_h($row['id']) ?>&amp;sheet=outside" target="_blank" rel="noopener">Outside proof</a>

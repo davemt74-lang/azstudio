@@ -649,7 +649,7 @@ dialog ul { margin-block: 9px; padding-inline-start: 23px; }
       <p id="print-error" class="error" role="alert" hidden></p>
       <div class="dialog-actions">
         <button id="print-cancel" class="button" type="button">Cancel</button>
-        <button id="print-confirm" class="button primary" type="submit" disabled><span data-icon="download"></span>Download PDF</button>
+        <button id="print-confirm" class="button primary" type="button" disabled><span data-icon="download"></span>Download PDF</button>
       </div>
     </form>
   </dialog>
@@ -4841,6 +4841,7 @@ $("print-setup").addEventListener("input", event => {
   }
   refreshPrintSetup();
 });
+$("print-confirm").addEventListener("click", downloadPdf);
 $("print-setup").addEventListener("submit", downloadPdf);
 $("print-preset-save").addEventListener("click", () => updatePrinterPresets(false));
 $("print-preset-delete").addEventListener("click", () => updatePrinterPresets(true));

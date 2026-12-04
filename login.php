@@ -9,6 +9,11 @@ if (!az_is_installed()) {
     az_redirect('install.php');
 }
 $returnTo = az_shop_auth_return($_POST['return'] ?? $_GET['return'] ?? '');
+$signInHelp = match ($returnTo) {
+    'live.php' => 'Sign in to watch AZHottie Live.',
+    '' => 'One account for shopping, creator updates and your AZHottie roles.',
+    default => 'Sign in to continue your checkout.',
+};
 if ($signedIn = az_current_user()) {
     az_redirect($returnTo ?: az_account_home($signedIn));
 }
@@ -75,7 +80,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     <section class="auth-card">
         <p class="eyebrow">Welcome back</p>
         <h1>Welcome back.</h1>
-        <p><?= $returnTo ? 'Sign in to continue your checkout.' : 'One account for shopping, creator updates and your AZHottie roles.' ?></p>
+        <p><?= az_h($signInHelp) ?></p>
         <?php if ($error !== ''): ?><div class="notice error" role="alert"><?= az_h($error) ?></div><?php endif; ?>
         <?php if (isset($_GET['signed_out'])): ?><div class="notice">You are signed out. Your saved interviews are ready when you return.</div><?php endif; ?>
         <form method="post" action="<?= az_h(az_url('login.php')) ?>">

@@ -6,9 +6,10 @@
   <meta name="description" content="Edit photos, save layered projects, and design printable greeting cards in your browser.">
   <meta name="theme-color" content="#faf9f7">
   <title>Photo Editor &amp; Card Builder · AZHottie</title>
-  <link rel="stylesheet" href="assets/stillroom/editor.css?v=1.73.0">
+  <link rel="stylesheet" href="assets/stillroom/editor.css?v=1.74.0">
 
 <style>
+.card-maker-actions { flex-wrap: wrap; }
 .card-print-actions { display: flex; flex-wrap: wrap; gap: 7px; justify-content: flex-end; }
 .card-print-choice { display: flex; align-items: center; gap: 5px; font-size: 13px; cursor: pointer; }
 .card-print-choice input { accent-color: var(--accent); }
@@ -44,8 +45,11 @@
           </select>
         </label>
         <button id="save-card" class="button" aria-label="Save card" title="Save card" disabled><span data-icon="save"></span><span>Save card</span></button>
-        <button id="card-maker-download" class="button primary" aria-label="Download print PDF" title="Download print PDF" disabled>
-          <span data-icon="download"></span><span>Download print PDF</span>
+        <button id="card-maker-download" class="button" aria-label="Download print PDF" title="Download print PDF" disabled>
+          <span data-icon="download"></span><span>Download PDF</span>
+        </button>
+        <button id="card-maker-print" class="button primary" disabled>
+          <span>Print card</span>
         </button>
       </div>
     </div>
@@ -214,7 +218,7 @@
         <button id="new-card" class="button primary"><span data-icon="plus"></span>New card</button>
       </div>
     </div>
-    <div class="gallery-toolbar"><span id="my-cards-count"></span></div>
+    <div class="gallery-toolbar"><span id="my-cards-count"></span><a class="button" href="shop-print-jobs.php" target="_top">Print Jobs</a></div>
     <div id="my-cards-list" class="gallery"></div>
     <button class="button studio-more" id="cards-more" hidden>Load more cards</button>
   </main>
@@ -294,10 +298,45 @@
       <label class="form-field">Listing title<input name="title" maxlength="160" required autofocus></label>
       <label class="form-field">Price (USD)<input name="price" inputmode="decimal" maxlength="10" placeholder="12.00" required></label>
       <label class="form-field">Description<textarea name="description" maxlength="1000" rows="3"></textarea></label>
+      <label class="form-field">Who prints paid orders?
+        <select name="printMethod" required>
+          <option value="">Choose a printer</option>
+          <option value="self">Self print</option>
+          <option value="azhottie">AZHottie printing</option>
+        </select>
+      </label>
       <p id="shop-listing-status" class="form-error" role="status" hidden></p>
       <div class="dialog-actions">
         <button type="button" class="button" id="shop-listing-cancel">Cancel</button>
         <button type="submit" class="button primary" id="shop-listing-submit">Submit for Shop review</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="print-job-dialog" aria-labelledby="print-job-heading">
+    <form id="print-job-form">
+      <div class="dialog-heading"><h2 id="print-job-heading">Create print job</h2></div>
+      <label class="form-field">Purpose
+        <select name="purpose" required autofocus>
+          <option value="">Choose a purpose</option>
+          <option value="pre_sale">Pre-sale batch</option>
+          <option value="promotion">Promotion or giveaway</option>
+          <option value="test">Test print</option>
+        </select>
+      </label>
+      <label class="form-field">Number of cards<input type="number" name="quantity" min="1" max="1000" value="1" required></label>
+      <label class="form-field">Who prints this job?
+        <select name="printMethod" required>
+          <option value="">Choose a printer</option>
+          <option value="self">Self print</option>
+          <option value="azhottie">AZHottie printing</option>
+        </select>
+      </label>
+      <p>Self print gives you the PDF in Print Jobs. AZHottie printing sends the job to staff.</p>
+      <p id="print-job-status" class="form-error" role="status" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" class="button" id="print-job-cancel">Cancel</button>
+        <button type="submit" class="button primary">Create job</button>
       </div>
     </form>
   </dialog>
@@ -354,7 +393,7 @@
       <dt>Apply crop / Clear selection</dt><dd>Enter / Esc</dd>
     </dl>
   </dialog>
-<script src="assets/stillroom/studio-api.js?v=1.73.0"></script>
-<script src="assets/stillroom/workspace.js?v=print-batch-1"></script>
+<script src="assets/stillroom/studio-api.js?v=1.74.0"></script>
+<script src="assets/stillroom/workspace.js?v=1.74.1"></script>
 </body>
 </html>

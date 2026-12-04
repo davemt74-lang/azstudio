@@ -177,6 +177,7 @@ $admin=az_has_role($user,'admin');
     <div id="commerce-promotion-list" class="azh-commerce-list"></div>
   </section>
   <section class="azh-commerce-panel" data-panel="orders" aria-label="Order reconciliation and earnings" hidden>
+    <?php if (az_creative_can_author($user)): ?><p><a class="azh-commerce-link" href="shop-print-jobs.php">Print Jobs</a></p><?php endif; ?>
     <?php if($admin): ?><div class="azh-commerce-editor"><h2>Record an external checkout order</h2>
       <p>Record orders using genuine provider references. Payment is not verified or captured by this site. Commission is assigned only to approved video attribution at recording time.</p>
       <form id="commerce-order-form" class="azh-commerce-form">

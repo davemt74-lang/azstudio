@@ -12,7 +12,7 @@ foreach([1=>'admin',2=>'customer',3=>'fan'] as $id=>$role){$db->prepare('INSERT 
 $admin=az_account_user(1);$buyer=az_account_user(2);$other=az_account_user(3);
 putenv('AZH_STRIPE_SECRET_KEY=sk_test_cart_fixture_long_secret');putenv('AZH_STRIPE_WEBHOOK_SECRET=whsec_cart_fixture_long_secret');putenv('AZH_PUBLIC_BASE_URL=https://cart.example.invalid/studio');
 $products=[];foreach([1299,2599] as $i=>$price){$r=az_shop_admin_mutate($admin,'product',['title'=>'Cart product '.$i,'description'=>'Cart acceptance item','priceCents'=>$price,'checkoutMode'=>'stripe','state'=>'active','category'=>'apparel','catalogRevision'=>0,'requestToken'=>az_id(),'fulfillmentSettings'=>['stockMode'=>'tracked','stockOnHand'=>10,'stockRevision'=>0,'shippingEnabled'=>true,'shippingRate'=>'flat','shippingFeeCents'=>200+$i*100,'weightGrams'=>500,'lengthMm'=>200,'widthMm'=>100,'heightMm'=>100]]);$products[]=$r['id'];}
-cart_ok(az_schema_version($db)===70,'Fresh install has cart and payment migrations.');az_upgrade_shop_cart_schema($db);az_upgrade_cart_checkout_schema($db);cart_ok(az_schema_version($db)===70,'Upgrade replay is harmless.');
+cart_ok(az_schema_version($db)===71,'Fresh install has cart and payment migrations.');az_upgrade_shop_cart_schema($db);az_upgrade_cart_checkout_schema($db);cart_ok(az_schema_version($db)===71,'Upgrade replay is harmless.');
 $token=az_id();$add=cart_add($products[0],1,$token);$guest=az_cart_current();$cookie=$_COOKIE['azh_cart'];cart_add($products[0],1,$token);
 cart_ok(az_cart_view($guest)['items'][0]['quantity']===1,'A repeated guest add is idempotent.');
 $_COOKIE['azh_cart']=str_repeat('f',64);cart_ok(az_cart_current()===null,'A forged cookie cannot read another guest cart.');$_COOKIE['azh_cart']=$cookie;

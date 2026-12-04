@@ -581,7 +581,7 @@ function az_commerce_state(array $user): array
           WHERE x.model_id=? ORDER BY o.updated_at DESC LIMIT 100");
         $q->execute([$id]);$orders=$q->fetchAll(PDO::FETCH_ASSOC);
     }
-    $printPaths = $admin ? az_print_order_paths($db, array_column($orders, 'id')) : [];
+    $printPaths = $admin ? az_print_order_paths($db, array_column($orders, 'id'), $user) : [];
     foreach($orders as &$order){
         if($option=az_variant_order($order['id']))$order['product_title']=$option['title'].' · SKU '.$option['sku'];
         if (isset($printPaths[$order['id']])) $order['print_pdf_url'] = $printPaths[$order['id']];
