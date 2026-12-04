@@ -190,10 +190,11 @@ function az_shop_checkout_path(array $body): string
     return 'shop-checkout.php?' . http_build_query($query);
 }
 
-/** Authentication redirects are restricted to shopping routes and known parameters. */
+/** Authentication redirects are restricted to known routes and parameters. */
 function az_shop_auth_return(mixed $value): string
 {
     if (!is_string($value) || strlen($value) > 800 || preg_match('/[\x00-\x20\\\\]/', $value)) return '';
+    if ($value === 'live.php') return 'live.php';
     $url = parse_url($value);
     if (!is_array($url) || array_diff(array_keys($url), ['path', 'query']) || !in_array($url['path'] ?? '', ['wishlist.php','shop-product.php','shop-checkout.php', 'shop-orders.php', 'cart.php','shop-cart-order.php','shop-notifications.php'], true)) return '';
     parse_str($url['query'] ?? '', $query);

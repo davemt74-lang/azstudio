@@ -145,7 +145,7 @@ PHP);
     exit;
 }
 try {
-    feed_test_ok(az_schema_version($db) === 70, 'Fresh schema must include the main feed and engagement.');
+    feed_test_ok(az_schema_version($db) === 71, 'Fresh schema must include the main feed and engagement.');
     az_upgrade_news_schema($db);
     foreach ([$admin, $model, $fan, $other] as $actor) {
         feed_test_ok(az_account_home($actor) === 'feed.php', 'Every signed-in role lands on the feed.');

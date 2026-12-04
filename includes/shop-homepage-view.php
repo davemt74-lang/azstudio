@@ -89,6 +89,7 @@ function az_shop_homepage_render(array $layout, bool $preview=false, bool $isAdm
 <p id="azh-hero-description"><?= az_h($layout['description']) ?></p>
 <?php if($layout['storeEnabled']): ?><a class="azh-shop-primary-cta" id="azh-hero-cta" href="<?= az_h($ctaHref) ?>"><span><?= az_h($layout['ctaText']) ?></span> <span aria-hidden="true">→</span></a><?php endif; ?>
 </div></section><?php endif; ?>
+<?php az_render_shop_features((int)$order['hero'], az_is_installed(), $viewer !== null || $isAdmin); ?>
 <?php if(!$layout['storeEnabled']): ?>
 <section class="azh-shop-closed" aria-label="Store temporarily unavailable"><h2>Our shop is taking a short break.</h2><p>Explore AZHottie while our curated collections are being prepared.</p><a href="watch.php">Explore creator videos</a></section>
 <?php else: ?>
@@ -161,4 +162,27 @@ $tag=$showCatalog?'a':'div'; ?>
 </div></main>
 <?php
     return (string)ob_get_clean();
+}
+
+function az_render_shop_features(int $sectionOrder, bool $installed, bool $signedIn): void
+{
+    $live = $signedIn ? 'live.php' : 'login.php?return=live.php';
+    ?>
+<nav id="azh-header-features" aria-label="Featured AZHottie links" style="order:<?= $sectionOrder ?>">
+  <div class="azh-header-features__inner">
+    <a href="<?= az_h(az_url($installed ? 'watch.php' : 'install.php')) ?>">
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m10 8 6 4-6 4Z"/></svg>
+      <span>Watch Episode</span>
+    </a>
+    <a href="<?= az_h(az_url($installed ? $live : 'install.php')) ?>">
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4m8.4-8.4a6 6 0 0 1 0 8.4M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/></svg>
+      <span>Watch Live</span>
+    </a>
+    <a href="<?= az_h(az_url($installed ? 'apply.php' : 'install.php')) ?>">
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="7" r="4"/><path d="M5 21v-2a7 7 0 0 1 14 0v2M3 11v4m-2-2h4m16-9v4m-2-2h4"/></svg>
+      <span>Model Casting</span>
+    </a>
+  </div>
+</nav>
+<?php
 }

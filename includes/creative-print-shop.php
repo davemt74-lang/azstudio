@@ -72,20 +72,26 @@ function az_print_card_listing(string $cardId): ?array
 {
     $db = az_db();
     if (!az_creative_schema_ready($db, 70)) return null;
-    $query = $db->prepare("SELECT id,state,review_note,card_revision FROM creative_print_editions WHERE card_id=?
+    $query = $db->prepare("SELECT * FROM creative_print_editions WHERE card_id=?
         ORDER BY CASE WHEN state='pending' THEN 0 ELSE 1 END,created_at DESC,id DESC LIMIT 1");
     $query->execute([$cardId]);
     $request = $query->fetch();
     if (!$request) return null;
-    $query = $db->prepare('SELECT p.id,p.state,e.card_revision FROM creative_print_products l
+    $query = $db->prepare('SELECT e.*,p.id AS product_id,p.state AS product_state FROM creative_print_products l
         JOIN commerce_products p ON p.id=l.product_id JOIN creative_print_editions e ON e.id=l.edition_id WHERE l.card_id=?');
     $query->execute([$cardId]);
     $product = $query->fetch();
     return [
         'id' => $request['id'], 'state' => $request['state'], 'note' => $request['review_note'],
+        'printMethod' => $request['print_method'] ?? 'azhottie',
         'approvedRevision' => $product ? (int)$product['card_revision'] : null,
-        'productState' => $product['state'] ?? null, 'productId' => $product['id'] ?? null,
-        'productUrl' => ($product['state'] ?? '') === 'active' ? az_url('shop-product.php?id=' . $product['id']) : null,
+        'approvedListing' => $product ? [
+            'title' => $product['title'], 'description' => $product['description'],
+            'price' => number_format((int)$product['price_cents'] / 100, 2, '.', ''),
+            'printMethod' => $product['print_method'] ?? 'azhottie',
+        ] : null,
+        'productState' => $product['product_state'] ?? null, 'productId' => $product['product_id'] ?? null,
+        'productUrl' => ($product['product_state'] ?? '') === 'active' ? az_url('shop-product.php?id=' . $product['product_id']) : null,
     ];
 }
 
@@ -105,7 +111,7 @@ function az_print_sheet_file(array $asset): string
 function az_print_submit(array $actor, array $body): array
 {
     if (!az_creative_can_author($actor)) throw new AzHttpError(403, 'Creator access is required.', 'role_required');
-    $db = az_creative_db(70);
+    $db = az_creative_db(71);
     $owner = (int)$actor['id'];
     $id = az_creative_project_id($body['requestId'] ?? null);
     $cardId = az_creative_project_id($body['cardId'] ?? null);
@@ -113,12 +119,16 @@ function az_print_submit(array $actor, array $body): array
     $title = az_text($body['title'] ?? '', 160, 'Listing title');
     $description = az_text($body['description'] ?? '', 1000, 'Listing description');
     $price = az_shop_price_input($body['price'] ?? '');
+    $method = az_enum($body['printMethod'] ?? 'azhottie', array_keys(AZ_PRINT_METHODS), 'Printer');
     if ($title === '') throw new AzHttpError(400, 'Enter a title for the listing.', 'invalid_title');
     az_integer($price, 50, 100000000, 'Print price in cents');
     $outside = az_creative_project_id($body['outside'] ?? null);
     $inside = az_creative_project_id($body['inside'] ?? null);
-    $hash = hash('sha256', json_encode([$cardId,$revision,$title,$description,$price,$outside,$inside], JSON_THROW_ON_ERROR));
-    return az_creator_club_write($db, function () use ($db,$id,$cardId,$owner,$revision,$title,$description,$price,$outside,$inside,$hash): array {
+    $request = [$cardId,$revision,$title,$description,$price,$outside,$inside];
+    // The default keeps prior listing retry tokens valid across the upgrade.
+    if ($method !== 'azhottie') $request[] = $method;
+    $hash = hash('sha256', json_encode($request, JSON_THROW_ON_ERROR));
+    return az_creator_club_write($db, function () use ($db,$id,$cardId,$owner,$revision,$title,$description,$price,$outside,$inside,$method,$hash): array {
         $query = $db->prepare('SELECT owner_id,request_hash,state FROM creative_print_editions WHERE id=?');
         $query->execute([$id]);
         if ($old = $query->fetch()) {
@@ -132,7 +142,10 @@ function az_print_submit(array $actor, array $body): array
             throw new AzHttpError(409, 'Reopen the latest saved card before submitting it.', 'revision_conflict');
         }
         $listing = az_print_card_listing($cardId);
-        if (($listing['state'] ?? '') === 'pending' || ($listing['approvedRevision'] ?? 0) >= $revision) {
+        $approvedRevision = $listing['approvedRevision'] ?? 0;
+        $approvedMethod = $listing['approvedListing']['printMethod'] ?? null;
+        if (($listing['state'] ?? '') === 'pending' || $approvedRevision > $revision
+            || ($approvedRevision === $revision && $approvedMethod === $method)) {
             throw new AzHttpError(409, 'This design is already submitted or approved.', 'print_listing_exists');
         }
         $project = json_decode($card['payload'], true, 64, JSON_THROW_ON_ERROR);
@@ -142,8 +155,8 @@ function az_print_submit(array $actor, array $body): array
         $images = ['faces' => $snapshot['faces'], 'outside' => $outside, 'inside' => $inside];
         $submittedAt = (new DateTimeImmutable('now', new DateTimeZone('UTC')))->format('Y-m-d\TH:i:s.u\Z');
         $db->prepare("INSERT INTO creative_print_editions(id,card_id,owner_id,card_revision,title,description,price_cents,
-            print_size,images,request_hash,state,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,'pending',?)")
-            ->execute([$id,$cardId,$owner,$revision,$title,$description,$price,$snapshot['size'],json_encode($images, JSON_THROW_ON_ERROR),$hash,$submittedAt]);
+            print_size,images,request_hash,print_method,state,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,'pending',?)")
+            ->execute([$id,$cardId,$owner,$revision,$title,$description,$price,$snapshot['size'],json_encode($images, JSON_THROW_ON_ERROR),$hash,$method,$submittedAt]);
         $link = $db->prepare('INSERT INTO creative_print_asset_refs(asset_id,edition_id) VALUES(?,?)');
         foreach (array_unique([$outside,$inside,...array_values($snapshot['faces'])]) as $asset) $link->execute([$asset,$id]);
         return ['id' => $id, 'state' => 'pending'];
@@ -263,25 +276,38 @@ function az_print_pin_checkout(PDO $db, string $attemptId, string $productId, in
 function az_print_pin_paid_order(PDO $db, string $orderId, string $attemptId): void
 {
     if (az_schema_version($db) < 70) return;
-    $db->prepare('INSERT INTO creative_print_orders(order_id,edition_id)
-        SELECT ?,edition_id FROM creative_print_checkouts WHERE attempt_id=?')->execute([$orderId,$attemptId]);
+    $tracking = az_stripe_has_column($db, 'creative_print_orders', 'print_state');
+    $columns = $tracking ? 'order_id,edition_id,print_state' : 'order_id,edition_id';
+    $values = $tracking ? "?,edition_id,'queued'" : '?,edition_id';
+    $db->prepare("INSERT INTO creative_print_orders($columns)
+        SELECT $values FROM creative_print_checkouts WHERE attempt_id=?")->execute([$orderId,$attemptId]);
 }
 
 function az_print_pin_direct_order(PDO $db, string $orderId, array $product): void
 {
     if (az_schema_version($db) < 70) return;
     $edition = az_print_purchase_edition($db,$product['id'],(int)$product['revision']);
-    if ($edition) $db->prepare('INSERT INTO creative_print_orders(order_id,edition_id) VALUES(?,?)')->execute([$orderId,$edition]);
+    if (!$edition) return;
+    $sql = az_stripe_has_column($db, 'creative_print_orders', 'print_state')
+        ? "INSERT INTO creative_print_orders(order_id,edition_id,print_state) VALUES(?,?,'queued')"
+        : 'INSERT INTO creative_print_orders(order_id,edition_id) VALUES(?,?)';
+    $db->prepare($sql)->execute([$orderId,$edition]);
 }
 
-function az_print_order_paths(PDO $db, array $ids): array
+function az_print_order_paths(PDO $db, array $ids, array $actor): array
 {
     if (!$ids || !az_creative_schema_ready($db, 70)) return [];
     $marks = implode(',', array_fill(0, count($ids), '?'));
-    $query = $db->prepare("SELECT p.order_id FROM creative_print_orders p JOIN commerce_orders o ON o.id=p.order_id
+    $method = az_stripe_has_column($db, 'creative_print_editions', 'print_method') ? 'e.print_method' : "'azhottie'";
+    $query = $db->prepare("SELECT p.order_id,e.owner_id,$method AS print_method,o.state AS order_state
+        FROM creative_print_orders p JOIN commerce_orders o ON o.id=p.order_id JOIN creative_print_editions e ON e.id=p.edition_id
         WHERE o.state IN ('paid','partially_refunded') AND p.order_id IN ($marks)");
     $query->execute($ids);
     $paths = [];
-    foreach ($query->fetchAll(PDO::FETCH_COLUMN) as $id) $paths[$id] = az_url('shop-print-order.php?id=' . $id);
+    foreach ($query->fetchAll() as $job) {
+        if (az_print_job_can_print($job + ['print_state' => 'previous'], $actor)) {
+            $paths[$job['order_id']] = az_url('shop-print-order.php?id=' . $job['order_id']);
+        }
+    }
     return $paths;
 }

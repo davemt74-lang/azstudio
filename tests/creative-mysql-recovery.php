@@ -48,6 +48,19 @@ $db->prepare("INSERT INTO creative_projects(id,owner_id,kind,name,payload,previe
 $db->prepare('INSERT INTO creative_card_products(product_id,card_id) VALUES(?,?)')->execute([$product, $card]);
 
 // Reproduce a database marked upgraded before the required publications table is present.
+$db->exec('DROP TABLE creative_print_jobs');
+$db->exec('ALTER TABLE creative_print_editions DROP COLUMN print_method');
+$db->exec('ALTER TABLE creative_print_orders DROP COLUMN print_state, DROP COLUMN print_updated_at, DROP COLUMN print_updated_by');
+$db->exec('UPDATE studio_schema SET version=70 WHERE id=1');
+$edition = str_repeat('e', 32);
+$order = str_repeat('f', 32);
+$db->prepare("INSERT INTO creative_print_editions(id,card_id,owner_id,card_revision,title,description,price_cents,
+    print_size,images,request_hash,state,created_at) VALUES(?,?,100,1,'Existing print edition','',1200,'5x7','{}',?,'approved',?)")
+    ->execute([$edition, $card, str_repeat('1', 64), $now]);
+$db->prepare("INSERT INTO commerce_orders(id,external_reference,product_id,quantity,amount_cents,commission_bps,
+    commission_cents,state,recorded_by,created_at,paid_at,updated_at) VALUES(?,'previous-print-fixture',?,1,1200,0,0,'paid',100,?,?,?)")
+    ->execute([$order, $product, $now, $now, $now]);
+$db->prepare('INSERT INTO creative_print_orders(order_id,edition_id) VALUES(?,?)')->execute([$order, $edition]);
 $db->exec('DROP TABLE creative_card_publications');
 require_recovery_check(az_schema_version($db) === 70 && !az_creative_schema_ready($db), 'The fixture must match the live failure.');
 $lock = AZ_STORAGE . '/schema-migration.lock';
@@ -66,7 +79,14 @@ try {
 
 unset($GLOBALS['az_database']);
 $db = az_db();
-require_recovery_check(az_creative_schema_ready($db, 70) && az_schema_version($db) === 70, 'Startup did not restore the missing table.');
+require_recovery_check(az_creative_schema_ready($db, 71) && az_schema_version($db) === 71, 'Startup did not restore the missing table and upgrade printing.');
+$actor = az_account_user(100);
+$history = az_print_job_rows($db, $actor, 'all', 1);
+require_recovery_check(count($history) === 1 && $history[0]['id'] === $order && $history[0]['print_state'] === 'previous'
+    && $history[0]['print_method'] === 'azhottie', 'The previous paid order changed printer or entered the active queue.');
+require_recovery_check(az_print_job_rows($db, $actor, 'queue', 1) === [], 'Previously paid orders must not auto-queue.');
+az_print_job_update($db, $actor, ['id' => $order, 'source' => 'order', 'expected' => 'previous', 'state' => 'printing']);
+require_recovery_check(az_print_job_rows($db, $actor, 'queue', 1)[0]['print_state'] === 'printing', 'A prior paid order could not be started manually.');
 require_recovery_check(az_creative_project($card, 100)['name'] === 'Existing card design', 'The repair changed the saved design.');
 require_recovery_check(az_creative_product_card_id($product) === $card, 'The repair changed the existing product link.');
 $db->prepare("INSERT INTO creative_card_publications(card_id,name,snapshot,draft_revision,version_id,published_at)

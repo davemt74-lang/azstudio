@@ -1,0 +1,9 @@
+#azh-header-features,#azh-header-features *{box-sizing:border-box}
+#azh-header-features{width:100%;margin:0;border-bottom:1px solid #eadbe3;background:#fff4f8;color:#4c283c;font:600 1rem/1.4 Inter,Arial,Helvetica,sans-serif}
+#azh-header-features .azh-header-features__inner{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));max-width:1640px;margin:0 auto;padding:0 clamp(16px,2vw,32px)}
+#azh-header-features a{min-width:0;min-height:68px;display:flex;align-items:center;justify-content:center;gap:12px;padding:16px 20px;color:#62334c;text-decoration:none;font:inherit;text-align:center;letter-spacing:.01em}
+#azh-header-features a+a{border-left:1px solid #ecd6e1}
+#azh-header-features svg{flex:none;color:#ae2e64}
+#azh-header-features a:hover,#azh-header-features a[aria-current=page]{background:#fbe4ef;color:#902250}
+#azh-header-features a:focus-visible{outline:3px solid #b22e67;outline-offset:-5px;border-radius:5px}
+@media(max-width:600px){#azh-header-features .azh-header-features__inner{padding:0 8px}#azh-header-features a{min-height:86px;flex-direction:column;gap:7px;padding:12px 6px;font-size:.875rem}#azh-header-features svg{width:22px;height:22px}#azh-header-features a span{max-width:100%;overflow-wrap:anywhere}}

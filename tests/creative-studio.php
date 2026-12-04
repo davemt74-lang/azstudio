@@ -51,7 +51,7 @@ function cs_card_data(string $asset): array
     ];
 }
 
-cs_ok(az_schema_version($db) === 70, 'Fresh installations include Creative Studio.');
+cs_ok(az_schema_version($db) === 71, 'Fresh installations include Creative Studio.');
 foreach ([1 => 'admin', 2 => 'model', 3 => 'fan', 4 => 'model'] as $id => $role) {
     $db->prepare('INSERT INTO users(id,name,email,password_hash,created_at) VALUES(?,?,?,?,?)')->execute([$id, 'Studio ' . $id, 'studio-' . $id . '@example.invalid', 'fixture-hash-unused', az_now()]);
     $db->prepare('INSERT INTO user_roles(user_id,role) VALUES(?,?)')->execute([$id, $role]);
