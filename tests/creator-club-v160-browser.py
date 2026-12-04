@@ -59,7 +59,7 @@ def collect_pages(page, label, attribute='data-club-post'):
 
 def editor_for(page, post_id):
     card = page.locator('[data-club-post="' + post_id + '"]')
-    card.locator('details > summary').first.click()
+    card.locator('details.club-disclosure > summary').click()
     return card.locator('form[data-club-editor]')
 
 
