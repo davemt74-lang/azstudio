@@ -210,6 +210,7 @@ input[type="range"] { accent-color: var(--accent); }
 .gallery-heading h1 { margin: 0; font-size: clamp(30px, 4vw, 48px); font-weight: 750; letter-spacing: -.05em; }
 .gallery-heading p { margin: 6px 0 0; color: var(--muted); font-size: 16px; }
 .gallery-toolbar { margin-top: 28px; padding: 11px 0; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+#my-cards .gallery-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 245px), 1fr)); gap: 18px; }
 .gallery-card { min-width: 0; background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
 .gallery-photo { width: 100%; display: block; border: 0; padding: 0; }

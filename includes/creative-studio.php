@@ -9,9 +9,24 @@ const AZ_CREATIVE_STUDIO_TABLES = [
 function az_creative_schema_ready(PDO $db, int $minimumVersion = 69): bool
 {
     if (az_schema_version($db) < $minimumVersion) return false;
-    $tables = $minimumVersion === 70
+    $tables = $minimumVersion >= 70
         ? array_merge(AZ_CREATIVE_STUDIO_TABLES, AZ_CREATIVE_PRINT_TABLES)
         : AZ_CREATIVE_STUDIO_TABLES;
+    if ($minimumVersion >= 71) $tables[] = 'creative_print_jobs';
+    if (!az_creative_tables_ready($db, $tables)) return false;
+    if ($minimumVersion < 71) return true;
+    try {
+        $db->query('SELECT e.print_method,p.print_state,p.print_updated_at,p.print_updated_by
+            FROM creative_print_editions e CROSS JOIN creative_print_orders p WHERE 1=0');
+        return true;
+    } catch (PDOException $exception) {
+        az_log_exception($exception);
+        return false;
+    }
+}
+
+function az_creative_tables_ready(PDO $db, array $tables): bool
+{
     $marks = implode(',', array_fill(0, count($tables), '?'));
     $catalog = $db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql'
         ? "information_schema.tables WHERE table_schema=DATABASE() AND table_type='BASE TABLE' AND table_name"
@@ -93,7 +108,11 @@ function az_creative_db(int $minimumVersion = 69): PDO
 {
     $db = az_db();
     if (!az_creative_schema_ready($db, $minimumVersion)) {
-        $feature = $minimumVersion === 70 ? 'Print listings' : 'Photo Editor and Card Builder';
+        $feature = match ($minimumVersion) {
+            71 => 'Print Jobs',
+            70 => 'Print listings',
+            default => 'Photo Editor and Card Builder',
+        };
         throw new AzHttpError(503, "$feature are temporarily unavailable. Please try again later.", 'creative_upgrade_pending');
     }
     return $db;
@@ -136,11 +155,14 @@ function az_creative_collect_media(int $owner): void
 {
     $db = az_db();
     $age = gmdate('Y-m-d\TH:i:s\Z', time() - 86400);
-    $printRefs = az_schema_version($db) >= 70
+    $printRefs = az_creative_tables_ready($db, ['creative_print_asset_refs'])
         ? ' AND NOT EXISTS(SELECT 1 FROM creative_print_asset_refs r WHERE r.asset_id=a.id)' : '';
+    $jobRefs = az_creative_tables_ready($db, ['creative_print_jobs'])
+        ? ' AND NOT EXISTS(SELECT 1 FROM creative_print_jobs j WHERE j.outside_asset=a.id)
+            AND NOT EXISTS(SELECT 1 FROM creative_print_jobs j WHERE j.inside_asset=a.id)' : '';
     $query = $db->prepare('SELECT a.id FROM creative_assets a WHERE owner_id=? AND updated_at<?
         AND NOT EXISTS(SELECT 1 FROM creative_asset_refs r WHERE r.asset_id=a.id)
-        AND NOT EXISTS(SELECT 1 FROM creative_projects p WHERE p.preview_asset=a.id)' . $printRefs . ' LIMIT 50');
+        AND NOT EXISTS(SELECT 1 FROM creative_projects p WHERE p.preview_asset=a.id)' . $printRefs . $jobRefs . ' LIMIT 50');
     $query->execute([$owner, $age]);
     $remove = $db->prepare('DELETE FROM creative_assets WHERE id=? AND owner_id=?');
     foreach ($query->fetchAll(PDO::FETCH_COLUMN) as $id) {

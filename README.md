@@ -1,3 +1,11 @@
+## v1.74.0 — Card printing and print jobs
+
+Choose **Self print** or **AZHottie printing** when listing a card in Shop. Paid Shop and Live orders keep the printer and design selected at checkout. In **My Cards** or **Card Builder**, create a pre-sale batch, promotional or giveaway run, or test print from a saved design.
+
+Open **Print Jobs** from **My Cards** or **Commerce → Orders**. The assigned printer downloads the two-page PDF and records when printing starts and finishes. Previously paid orders appear under **All jobs** for review before starting another print run.
+
+The three homepage links, **Watch Episode**, **Watch Live**, and **Model Casting**, appear below the hero image again.
+
 ## v1.73.2 — Repair missing Stillroom database tables
 
 The Shop loads its catalog if a card lookup fails. AZHottie checks the Stillroom tables during startup and repairs missing tables on an installed database. If setup is still unavailable, the editor and print listing pages show a temporary availability message.

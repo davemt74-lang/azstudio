@@ -16,7 +16,7 @@ foreach ([1 => 'admin', 2 => 'customer', 3 => 'fan'] as $id => $role) {
 }
 $admin = az_account_user(1); $buyer = az_account_user(2); $other = az_account_user(3);
 try {
-    store_ok(az_schema_version($db) === 70, 'Fresh schema includes account-owned shopping.');
+    store_ok(az_schema_version($db) === 71, 'Fresh schema includes account-owned shopping.');
     $home = az_shop_homepage_default(); $home['heading'] = 'Preserved shop design'; $home['sampleEnabled'] = true; $home['featuredProductIds'] = ['demo-hoodie'];
     $db->prepare('UPDATE shop_homepage_settings SET draft_json=?,published_json=? WHERE id=1')->execute([json_encode($home), json_encode($home)]);
     $db->exec('UPDATE studio_schema SET version=59'); az_upgrade_shop_store_schema($db); az_upgrade_shop_store_schema($db);
@@ -61,6 +61,7 @@ try {
     az_shop_admin_mutate($admin, 'category', ['slug' => 'wellness', 'name' => 'Wellness', 'active' => true, 'sortOrder' => 0, 'revision' => 0, 'requestToken' => $categoryToken]);
     store_ok(az_shop_categories()['wellness'] === 'Wellness', 'Administrators can create real categories.');
     store_ok(az_shop_auth_return('//evil.invalid') === '' && az_shop_auth_return('https://evil.invalid') === '' && az_shop_auth_return('shop-checkout.php?id[]=x') === '', 'Authentication return paths reject redirects and forged arrays.');
+    store_ok(az_shop_auth_return('live.php') === 'live.php' && az_shop_auth_return('live.php?next=//evil.invalid') === '', 'Watch Live resumes at the canonical member player.');
     store_ok(az_shop_auth_return('shop-checkout.php?id=' . $created['id'] . '&quantity=2') === 'shop-checkout.php?id=' . $created['id'] . '&quantity=2', 'Sign-in and signup preserve a valid checkout and quantity.');
     store_ok(az_shop_price_input('12.99') === 1299 && az_shop_price_input('0.05') === 5, 'Admin amounts use exact integer cents.');
     store_error(fn() => az_shop_price_input('12.999'), 400);

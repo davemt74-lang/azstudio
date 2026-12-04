@@ -116,11 +116,11 @@ const studioStore = (() => {
     return response.text();
   });
 
-  async function listPrintCard(values, {outside, inside}) {
+  async function submitPrintRequest(action, values, {outside, inside}) {
     const outsideAsset = await storeAsset(outside);
     const insideAsset = await storeAsset(inside);
-    return mutate('list-card', {...values, outside: outsideAsset.$asset, inside: insideAsset.$asset});
+    return mutate(action, {...values, outside: outsideAsset.$asset, inside: insideAsset.$asset});
   }
 
-  return {id, save, read, template, settings, mutate, listPrintCard, list: (kind, page) => request('list', {kind, page})};
+  return {id, save, read, template, settings, mutate, submitPrintRequest, list: (kind, page) => request('list', {kind, page})};
 })();

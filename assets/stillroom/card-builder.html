@@ -3906,10 +3906,6 @@ function connectEditor() {
       setSize(message.size);
       return;
     }
-    if (message?.type === "stillroom:open-print-dialog") {
-      openPrintDialog();
-      return;
-    }
     if (message?.type === "stillroom:image-availability") {
       editorImageAvailable = message.available === true;
       syncPhotoControls();

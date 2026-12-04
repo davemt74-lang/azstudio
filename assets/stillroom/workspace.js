@@ -14,7 +14,7 @@ let currentProfile = null;
 function syncCardProjectActions() {
   $("save-card").disabled = !cardMakerReady || Boolean(cardLoadRequest || cardSaveRequest);
   $("card-maker-size").disabled = !cardMakerReady || Boolean(cardLoadRequest);
-  $("card-maker-download").disabled = !cardMakerReady || Boolean(cardLoadRequest);
+  $("card-maker-print").disabled = !cardMakerReady || Boolean(cardLoadRequest || cardSaveRequest);
   $("confirm-save-card").disabled = Boolean(cardSaveRequest);
   $("cancel-save-card").disabled = Boolean(cardSaveRequest);
 }
@@ -153,6 +153,12 @@ function savedCardTile(card) {
   actions.append(profile, edit);
   attachPublishButtons(actions, card);
   attachShopListing(actions, text, card);
+  const print = document.createElement("button");
+  print.type = "button";
+  print.className = "button";
+  print.textContent = "Create print job";
+  print.addEventListener("click", () => openPrintJob(card));
+  actions.append(print);
   const remove = document.createElement("button");
   remove.className = "button";
   remove.textContent = "Delete";
@@ -177,8 +183,6 @@ async function editSavedCard(id) {
   catch (error) { notify(error.message, true); }
 }
 
-let shopListingRequest = null;
-
 function attachShopListing(actions, details, card) {
   const listing = card.shopListing;
   if (listing?.state === "declined") {
@@ -196,6 +200,12 @@ function attachShopListing(actions, details, card) {
     const status = document.createElement("p");
     status.textContent = "Approved for Shop";
     details.append(status);
+  }
+  if (listing?.approvedListing || listing?.state === "pending") {
+    const printer = document.createElement("p");
+    const method = listing.approvedListing?.printMethod ?? listing.printMethod;
+    printer.textContent = method === "self" ? "Self print" : "AZHottie printing";
+    details.append(printer);
   }
   const button = document.createElement("button");
   button.type = "button";
@@ -217,25 +227,15 @@ function attachShopListing(actions, details, card) {
         button.disabled = false;
       }
     });
-  } else if (card.revision > (listing?.approvedRevision ?? 0)) {
-    button.textContent = listing?.approvedRevision ? "Submit Shop update" : "List in Shop";
-    button.addEventListener("click", () => openShopListing(card));
-  } else return;
+  } else {
+    const changingPrinter = card.revision === listing?.approvedRevision;
+    button.textContent = changingPrinter ? "Change Shop printer" : listing?.approvedRevision ? "Submit Shop update" : "List in Shop";
+    button.addEventListener("click", () => openShopListing(card, {title: card.name, ...listing?.approvedListing}));
+  }
   actions.append(button);
 }
 
-function openShopListing(card) {
-  const dialog = $("shop-listing-dialog");
-  if (dialog.open) return;
-  shopListingRequest = { card, requestId: studioStore.id(), sheets: null, running: false };
-  const form = $("shop-listing-form");
-  form.reset();
-  form.elements.title.value = card.name;
-  $("shop-listing-status").hidden = true;
-  dialog.showModal();
-}
-
-async function renderListingSheets(card) {
+async function renderPrintSheets(card) {
   const project = await studioStore.read(card.id, "print");
   if (project.revision !== card.revision) throw new Error("Reopen the latest saved card before submitting it.");
   const markup = await studioStore.template("card-builder.html");
@@ -275,18 +275,17 @@ async function renderListingSheets(card) {
   }
 }
 
-function connectShopListing() {
-  const dialog = $("shop-listing-dialog");
-  const form = $("shop-listing-form");
-  const status = $("shop-listing-status");
-  $("shop-listing-cancel").addEventListener("click", () => dialog.close());
+function connectPrintRequest(name, action, sending, completed) {
+  const dialog = $(name + "-dialog");
+  const form = $(name + "-form");
+  const status = $(name + "-status");
+  let request;
+  $(name + "-cancel").addEventListener("click", () => dialog.close());
   dialog.addEventListener("cancel", event => {
-    if (shopListingRequest?.running) event.preventDefault();
+    if (request?.running) event.preventDefault();
   });
-  dialog.addEventListener("close", () => { shopListingRequest = null; });
   form.addEventListener("submit", async event => {
     event.preventDefault();
-    const request = shopListingRequest;
     if (!request || request.running) return;
     const values = Object.fromEntries(new FormData(form));
     for (const input of form.elements) input.disabled = true;
@@ -294,14 +293,13 @@ function connectShopListing() {
     status.hidden = false;
     status.textContent = "Preparing the saved print design…";
     try {
-      request.sheets ??= await renderListingSheets(request.card);
-      status.textContent = "Submitting for Shop review…";
-      const listing = await studioStore.listPrintCard({
+      request.sheets ??= await renderPrintSheets(request.card);
+      status.textContent = sending;
+      const result = await studioStore.submitPrintRequest(action, {
         ...values, requestId: request.requestId, cardId: request.card.id, revision: request.card.revision,
       }, request.sheets);
       dialog.close();
-      await loadMyCards();
-      notify(listing.state === "pending" ? "Card submitted for Shop review" : "Shop listing status refreshed");
+      await completed(result);
     } catch (error) {
       status.textContent = error.message;
     } finally {
@@ -309,6 +307,14 @@ function connectShopListing() {
       for (const input of form.elements) input.disabled = false;
     }
   });
+  return (card, defaults = {}) => {
+    if (dialog.open || request?.running) return;
+    request = { card, requestId: studioStore.id(), sheets: null, running: false };
+    form.reset();
+    for (const [field, value] of Object.entries(defaults)) form.elements[field].value = value;
+    status.hidden = true;
+    dialog.showModal();
+  };
 }
 
 async function loadMyCards(page = 1) {
@@ -2535,8 +2541,12 @@ $("card-photo-file").addEventListener("cancel", () => finishCardPhotoPicker(null
 $("card-maker-size").addEventListener("change", event => {
   sendToCardMaker({ type: "stillroom:set-card-size", size: event.target.value });
 });
-$("card-maker-download").addEventListener("click", () => {
-  sendToCardMaker({ type: "stillroom:open-print-dialog" });
+$("card-maker-print").addEventListener("click", () => {
+  if (!activeCard || activeCardDirty) {
+    notify("Save your card before creating a print job.", true);
+    return;
+  }
+  openPrintJob(activeCard);
 });
 
 window.addEventListener("message", event => {
@@ -2559,10 +2569,6 @@ window.addEventListener("message", event => {
     chooseSavedPhoto(message.requestId, message.mode, message.limit);
   } else if (message?.type === "stillroom:choose-card-photo" && cardMakerReady) {
     chooseCardPhoto(message.requestId, message.mode);
-  } else if (message?.type === "stillroom:print-pdf" && cardMakerReady &&
-             message.pdf instanceof Blob && message.pdf.type === "application/pdf" &&
-             (message.size === "5x7" || message.size === "4x6")) {
-    download(message.pdf, "Folded-" + message.size + "-Greeting-Card", "pdf");
   }
 });
 
@@ -2815,7 +2821,11 @@ document.addEventListener("drop", event => {
 
 new ResizeObserver(sizeCanvas).observe(stage);
 connectCardLibrary();
-connectShopListing();
+const openShopListing = connectPrintRequest("shop-listing", "list-card", "Submitting for Shop review…", async listing => {
+  await loadMyCards();
+  notify(listing.state === "pending" ? "Card submitted for Shop review" : "Shop listing status refreshed");
+});
+const openPrintJob = connectPrintRequest("print-job", "create-print-job", "Saving print job…", () => notify("Print job queued"));
 connectPublisher();
 $("photos-more").addEventListener("click", () => loadGallery(galleryPage + 1));
 $("cards-more").addEventListener("click", () => loadMyCards(cardLibraryPage + 1));

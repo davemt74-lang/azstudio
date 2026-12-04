@@ -18,7 +18,7 @@ catch(AzHttpError $error){http_response_code($error->status);$shopError=$error->
 <meta name="theme-color" content="#fffafc"><meta name="description" content="AZHottie creator-curated lifestyle products and collections."><title>Shop · AZHottie</title>
 <link rel="icon" href="assets/favicon.svg"><link rel="stylesheet" href="assets/style.css"><link rel="stylesheet" href="assets/universal-header.css?v=1.18.1">
 <link rel="stylesheet" href="assets/commerce.css?v=1.36.0"><link rel="stylesheet" href="assets/commerce-local.css?v=1.32.0"><link rel="stylesheet" href="assets/commerce-shipping-checkout.css?v=1.35.0">
-<link rel="stylesheet" href="assets/shop-v156.css?v=1.56.0"><link rel="stylesheet" href="assets/shop-v157.css?v=1.73.0"><link rel="stylesheet" href="assets/shop-store.css?v=1.69.0"><link rel="stylesheet" href="assets/shop-wishlists.css?v=1.70.0"></head>
+<link rel="stylesheet" href="assets/shop-v156.css?v=1.56.0"><link rel="stylesheet" href="assets/shop-v157.css?v=1.73.0"><link rel="stylesheet" href="assets/shop-store.css?v=1.69.0"><link rel="stylesheet" href="assets/shop-wishlists.css?v=1.70.0"><link rel="stylesheet" href="assets/header-features.css?v=1.74.0"></head>
 <body data-page="shop" data-local-csrf="<?= az_h(az_csrf_token()) ?>" data-shop-preview="<?= $preview?'1':'0' ?>">
 <?php az_render_universal_header('shop',$user,$installed); ?>
 <?php if($shopError): ?><main class="azh-store-workspace"><h1>Collection unavailable</h1><p><?=az_h($shopError)?></p><a href="shop.php">View all products</a></main><?php else: echo $renderedShop; endif; ?>

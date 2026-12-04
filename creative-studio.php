@@ -11,7 +11,11 @@ try {
     http_response_code($error->status);
     $unavailable = $error->getMessage();
 }
-$tool = ($_GET['tool'] ?? '') === 'card' ? 'card-maker' : 'editor';
+$tool = match ($_GET['tool'] ?? '') {
+    'card' => 'card-maker',
+    'cards' => 'my-cards',
+    default => 'editor',
+};
 ?><!doctype html>
 <html lang="en">
 <head>
