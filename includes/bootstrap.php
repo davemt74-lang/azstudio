@@ -4,7 +4,7 @@ declare(strict_types=1);
 const AZ_ROOT = __DIR__ . '/..';
 const AZ_STORAGE = AZ_ROOT . '/storage';
 const AZ_CONFIG_FILE = AZ_STORAGE . '/config.php';
-const AZ_VERSION = '1.72.0';
+const AZ_VERSION = '1.73.0';
 
 require_once __DIR__ . '/database.php';
 require_once __DIR__ . '/production.php';
@@ -49,6 +49,7 @@ require_once __DIR__ . '/shop-option-style.php';
 require_once __DIR__ . '/shop-wishlists.php';
 require_once __DIR__ . '/creative-studio.php';
 require_once __DIR__ . '/creative-cards.php';
+require_once __DIR__ . '/creative-print-shop.php';
 require_once __DIR__ . '/shop-notifications.php';
 require_once __DIR__ . '/shop-mail.php';
 require_once __DIR__ . '/shop-coupons.php';

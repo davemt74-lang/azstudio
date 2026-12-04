@@ -110,7 +110,7 @@ $tag=$showCatalog?'a':'div'; ?>
 <div class="azh-shop-section-heading"><div><p class="azh-shop-kicker">FEATURED PRODUCTS</p><h2 id="azh-featured-title"><?= az_h($layout['featuredTitle']) ?></h2></div><?php if($showCatalog): ?><a href="#shop-browse">View all</a><?php endif; ?></div>
 <?php if($featured): ?><div class="azh-shop-featured-grid">
 <?php foreach($featured as $p): ?><article class="azh-featured-card" data-featured-product-id="<?= az_h($p['id']) ?>">
-<div class="azh-featured-image">
+<div class="azh-featured-image<?= !empty($p['creativeCard']['print']) ? ' azh-print-cover' : '' ?>">
 <?php if($p['images']): ?><img src="<?= az_h($p['images'][0]['src']) ?>" alt="<?= az_h($p['images'][0]['alt']) ?>" loading="lazy" decoding="async"><?php else: ?><span class="azh-featured-image-empty">AZHOTTIE</span><?php endif; ?>
 <span class="azh-featured-badge"><?= !empty($p['demo'])?'SAMPLE · NOT FOR SALE':(!empty($p['featured'])?'Studio pick':'Featured') ?></span></div>
 <div class="azh-featured-meta"><strong><?= az_h($p['title']) ?></strong><small><?= az_h($p['categoryLabel']) ?></small><?php az_sale_badge($p); ?><b><?=!empty($p['priceFrom'])?'From ':''?>$<?= az_h(number_format($p['priceCents']/100,2)) ?></b>
@@ -131,7 +131,7 @@ $tag=$showCatalog?'a':'div'; ?>
 <div class="azh-commerce-list azh-commerce-grid azh-shop-grid" id="azh-shop-products" aria-label="Available products"<?php if ($serverCatalog): ?> data-store-append-list<?php endif; ?>>
 <?php foreach($products as $p): ?>
 <article class="azh-commerce-card azh-shop-card" data-shop-product data-store-item="<?= az_h($p['id']) ?>" data-category="<?= az_h($p['category']) ?>" data-price="<?= (int)$p['priceCents'] ?>" data-title="<?= az_h($p['title']) ?>" data-featured="<?= !empty($p['featured'])?'1':'0' ?>" data-search="<?= az_h($p['title'].' '.$p['description'].' '.$p['categoryLabel']) ?>">
-<div class="azh-shop-card-media">
+<div class="azh-shop-card-media<?= !empty($p['creativeCard']['print']) ? ' azh-print-cover' : '' ?>">
 <?php if($p['images']): ?><?php if(!empty($p['demo'])): ?><img loading="lazy" src="<?= az_h($p['images'][0]['src']) ?>" alt="<?= az_h($p['images'][0]['alt']) ?>"><?php else: ?><a href="shop-product.php?id=<?= az_h($p['id']) ?>"><img loading="lazy" src="<?= az_h($p['images'][0]['src']) ?>" alt="<?= az_h($p['images'][0]['alt']) ?>"></a><?php endif; ?>
 <?php else: ?><div class="azh-shop-card-placeholder" role="img" aria-label="No product photo yet"><span aria-hidden="true">✳</span><small>AZHOTTIE</small></div><?php endif; ?>
 <span class="azh-shop-card-category"><?= az_h($p['categoryLabel']) ?></span><?php if(!empty($p['demo'])): ?><span class="azh-shop-card-featured">SAMPLE · NOT FOR SALE</span><?php elseif(!empty($p['featured'])): ?><span class="azh-shop-card-featured">Studio pick</span><?php endif; ?>

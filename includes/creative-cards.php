@@ -148,6 +148,8 @@ function az_creative_remove_publication(string $id, int $owner, int $revision, b
         $project = az_creative_project($id, $owner);
         if ((int)$project['revision'] !== $revision) throw new AzHttpError(409, 'Reopen this project before changing it.', 'revision_conflict');
         if ($delete) {
+            if (az_schema_version($db) >= 70) $db->prepare("UPDATE creative_print_editions SET state='withdrawn',reviewed_at=? WHERE card_id=? AND state='pending'")
+                ->execute([az_now(),$id]);
             $db->prepare('DELETE FROM creative_projects WHERE id=? AND owner_id=? AND revision=?')->execute([$id, $owner, $revision]);
         } else {
             $db->prepare('DELETE FROM creative_card_publications WHERE card_id=?')->execute([$id]);
@@ -227,6 +229,9 @@ function az_creative_product_card_id(string $productId): string
 function az_creative_link_product(string $productId, mixed $input): void
 {
     $cardId = az_text($input, 900, 'Published card');
+    if ($cardId !== '' && az_print_product_edition($productId)) {
+        throw new AzHttpError(409, 'Submit a print edition from My Cards to update this listing.', 'print_edition_required');
+    }
     if ($cardId !== '' && !az_valid_id($cardId)) {
         $url = parse_url($cardId);
         if (!$url || basename($url['path'] ?? '') !== 'creator-card.php') {
@@ -257,7 +262,7 @@ function az_creative_product_cards(array $productIds): array
     $query->execute($productIds);
     $cards = [];
     foreach ($query->fetchAll() as $row) $cards[$row['product_id']] = az_creative_card_summary($row);
-    return $cards;
+    return az_print_product_cards($productIds) + $cards;
 }
 
 function az_creative_club_has_card(string $postId, PDO $db): bool

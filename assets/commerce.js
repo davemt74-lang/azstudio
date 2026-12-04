@@ -137,6 +137,7 @@ if(root){
         'Quantity '+o.quantity+' · '+(o.provider==='stripe'?'Stripe verified':(o.provider==='cash'?'Staff cash order':'Admin recorded'))+
         (admin?' · Order '+o.external_reference:'')+' · Creator commission '+money(['paid','partially_refunded'].includes(o.state)?o.commission_cents:0));
       if(admin && (o.buyer_name || o.buyer_email)) text(c,'p','Customer: '+(o.buyer_name || '')+(o.buyer_email?' · '+o.buyer_email:''));
+      if(admin && o.print_pdf_url)link(c,o.print_pdf_url,'Download print PDF');
       if(admin&&o.provider==='manual'&&(['recorded','paid'].includes(o.state))){
         const a=make('div','azh-commerce-actions');
         const reconcile=decision=>{

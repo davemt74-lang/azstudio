@@ -16,16 +16,11 @@ function az_shop_page_end(bool $workspace = false): void
 }
 function az_shop_admin_navigation(string $route): void
 {
-    ?><nav class="azh-store-nav" aria-label="Shop administration"><?php foreach (['shop-admin.php' => 'Products', 'shop-categories.php' => 'Categories', 'shop-payments.php' => 'Stripe payments', 'shop-mail-admin.php'=>'Shop email', 'shop-coupons.php'=>'Coupons', 'shop-promotions.php'=>'Promotions', 'commerce.php?tab=orders' => 'Orders & fulfillment','shop-cart-admin.php'=>'Cart payments', 'shop-homepage-editor.php' => 'Homepage design', 'shop.php' => 'View shop'] as $href => $label): ?><a href="<?= az_h($href) ?>"<?= $route === $href ? ' aria-current="page"' : '' ?>><?= az_h($label) ?></a><?php endforeach; ?></nav><?php
+    ?><nav class="azh-store-nav" aria-label="Shop administration"><?php foreach (['shop-admin.php' => 'Products', 'shop-card-reviews.php' => 'Card reviews', 'shop-categories.php' => 'Categories', 'shop-payments.php' => 'Stripe payments', 'shop-mail-admin.php'=>'Shop email', 'shop-coupons.php'=>'Coupons', 'shop-promotions.php'=>'Promotions', 'commerce.php?tab=orders' => 'Orders & fulfillment','shop-cart-admin.php'=>'Cart payments', 'shop-homepage-editor.php' => 'Homepage design', 'shop.php' => 'View shop'] as $href => $label): ?><a href="<?= az_h($href) ?>"<?= $route === $href ? ' aria-current="page"' : '' ?>><?= az_h($label) ?></a><?php endforeach; ?></nav><?php
 }
 function az_shop_form_hidden(string $action): void
 {
     ?><input type="hidden" name="csrf" value="<?= az_h(az_csrf_token()) ?>"><input type="hidden" name="requestToken" value="<?= az_h(az_id()) ?>"><input type="hidden" name="action" value="<?= az_h($action) ?>"><?php
-}
-function az_shop_price_input(mixed $value): int
-{
-    if (!is_string($value) || !preg_match('/\A([0-9]{1,7})(?:\.([0-9]{1,2}))?\z/D', trim($value), $parts)) throw new AzHttpError(400, 'Enter a dollar amount with at most two decimal places.', 'invalid_price');
-    return (int)$parts[1] * 100 + (int)str_pad($parts[2] ?? '', 2, '0');
 }
 function az_shop_product_form_payload(array $post): array
 {

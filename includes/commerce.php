@@ -241,6 +241,9 @@ function az_commerce_product_save(array $user,array $body): array
             $idOut=$idNew;
         }else{
             $old=az_commerce_row($id);
+            if ($mode !== 'stripe' && az_print_product_edition($id)) {
+                throw new AzHttpError(409, 'Use AZHottie checkout for print card products.', 'print_checkout_required');
+            }
             if($mode!=='stripe'&&az_variant_settings($id)['enabled'])throw new AzHttpError(409,'Disable product options before changing the checkout method.','variant_checkout_required');
             $revision=az_integer($body['revision']??0,1,PHP_INT_MAX,'Product revision');
             $q=$db->prepare('UPDATE commerce_products SET title=?,description=?,price_cents=?,checkout_url=?,checkout_mode=?,commission_bps=?,state=?,revision=revision+1,updated_at=? WHERE id=? AND revision=?');
@@ -399,6 +402,7 @@ function az_commerce_order_record(array $user,array $body): array
         $db->prepare("INSERT INTO commerce_orders(id,external_reference,product_id,promotion_id,quantity,amount_cents,currency,commission_bps,state,recorded_by,created_at,updated_at)
             VALUES(?,?,?,?,?,?,'USD',?,'recorded',?,?,?)")
             ->execute([$id,$ref,$product['id'],$promotionId?:null,$quantity,$amount,$commission,$actor,$now,$now]);
+        az_print_pin_direct_order($db,$id,$product);
         az_commerce_queue_admins('order:'.$id.':recorded',$actor,'order_review','Order recorded, payment needs confirmation',
             $product['title'].' · Reconcile the external order with the provider before marking paid.',false);
         return ['id'=>$id,'state'=>'recorded'];
@@ -577,7 +581,11 @@ function az_commerce_state(array $user): array
           WHERE x.model_id=? ORDER BY o.updated_at DESC LIMIT 100");
         $q->execute([$id]);$orders=$q->fetchAll(PDO::FETCH_ASSOC);
     }
-    foreach($orders as &$order){if($option=az_variant_order($order['id']))$order['product_title']=$option['title'].' · SKU '.$option['sku'];}unset($order);
+    $printPaths = $admin ? az_print_order_paths($db, array_column($orders, 'id')) : [];
+    foreach($orders as &$order){
+        if($option=az_variant_order($order['id']))$order['product_title']=$option['title'].' · SKU '.$option['sku'];
+        if (isset($printPaths[$order['id']])) $order['print_pdf_url'] = $printPaths[$order['id']];
+    }unset($order);
     $videos=[];
     if(!$admin){
         $q=$db->prepare("SELECT id,title,revision FROM model_videos WHERE user_id=? AND status='published' AND rights_confirmed=1 ORDER BY updated_at DESC LIMIT 100");

@@ -91,6 +91,7 @@ const studioStore = (() => {
     const {data, ...project} = result;
     const assets = new Map();
     async function decode(value, field = '') {
+      if (view === 'print' && field === 'video') return undefined;
       if (value?.$asset) {
         const assetId = value.$asset;
         if (!assets.has(assetId)) assets.set(assetId, loadAsset(assetId));
@@ -106,6 +107,7 @@ const studioStore = (() => {
     }
     if (view === 'image') return {...project, image: await decode(data.image)};
     if (view === 'cardPreview') return {...project, faces: await decode(data.faces), defaultView: data.defaultView, design: {size: data.design.size}};
+    if (view === 'print') return {...project, design: await decode(data.design), defaultView: data.defaultView};
     return {...await decode(data), ...project};
   }
 
@@ -114,5 +116,11 @@ const studioStore = (() => {
     return response.text();
   });
 
-  return {id, save, read, template, settings, mutate, list: (kind, page) => request('list', {kind, page})};
+  async function listPrintCard(values, {outside, inside}) {
+    const outsideAsset = await storeAsset(outside);
+    const insideAsset = await storeAsset(inside);
+    return mutate('list-card', {...values, outside: outsideAsset.$asset, inside: insideAsset.$asset});
+  }
+
+  return {id, save, read, template, settings, mutate, listPrintCard, list: (kind, page) => request('list', {kind, page})};
 })();

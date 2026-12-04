@@ -213,6 +213,14 @@ function az_shop_auth_return(mixed $value): string
     return az_shop_checkout_path(['productId' => $query['id']] + $query);
 }
 
+function az_shop_price_input(mixed $value): int
+{
+    if (!is_string($value) || !preg_match('/\A([0-9]{1,7})(?:\.([0-9]{1,2}))?\z/D', trim($value), $parts)) {
+        throw new AzHttpError(400, 'Enter a dollar amount with at most two decimal places.', 'invalid_price');
+    }
+    return (int)$parts[1] * 100 + (int)str_pad($parts[2] ?? '', 2, '0');
+}
+
 function az_shop_admin_mutate(array $actor, string $action, array $body): array
 {
     $fresh = az_account_user((int)$actor['id']);

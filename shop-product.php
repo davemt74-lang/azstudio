@@ -11,6 +11,7 @@ try {
     if($p) $products=az_shop_store_page($home,['category'=>$p['category']])['products'];
 }catch(AzHttpError $error){$p=null;}
 if(!$p){http_response_code(404);}
+$printView = !empty($p['creativeCard']['print']);
 $selectedVariant = '';
 $requestedVariant = $_GET['variantId'] ?? '';
 if (!empty($p['hasVariants']) && is_string($requestedVariant) && az_valid_id($requestedVariant)
@@ -20,25 +21,32 @@ if (!empty($p['hasVariants']) && is_string($requestedVariant) && az_valid_id($re
 ?><!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#fffafc">
 <title><?= $p?az_h($p['title']).' · ':'' ?>Shop · AZHottie</title><link rel="icon" href="assets/favicon.svg"><link rel="stylesheet" href="assets/style.css">
 <link rel="stylesheet" href="assets/universal-header.css?v=1.18.1"><link rel="stylesheet" href="assets/commerce.css?v=1.36.0">
-<link rel="stylesheet" href="assets/commerce-local.css?v=1.32.0"><link rel="stylesheet" href="assets/commerce-shipping-checkout.css?v=1.35.0"><link rel="stylesheet" href="assets/shop-store.css?v=1.69.0"><link rel="stylesheet" href="assets/shop-v156.css?v=1.56.0"><link rel="stylesheet" href="assets/shop-v157.css?v=1.58.0">
+<link rel="stylesheet" href="assets/commerce-local.css?v=1.32.0"><link rel="stylesheet" href="assets/commerce-shipping-checkout.css?v=1.35.0"><link rel="stylesheet" href="assets/shop-store.css?v=1.69.0"><link rel="stylesheet" href="assets/shop-v156.css?v=1.73.0"><link rel="stylesheet" href="assets/shop-v157.css?v=1.73.0">
 <link rel="stylesheet" href="assets/shop-product-options.css?v=1.70.0"><link rel="stylesheet" href="assets/shop-wishlists.css?v=1.70.0"></head>
 <body data-page="shop" data-local-csrf="<?= az_h(az_csrf_token()) ?>"><?php az_render_universal_header('shop',$user); ?>
 <main class="azh-commerce azh-commerce-public azh-shop" id="azh-shop"><p class="azh-shop-crumb"><a href="shop.php">← All products</a></p>
 <?php if(!$p): ?><section class="azh-shop-empty"><h1>Product unavailable</h1><p>This product may have been removed or is no longer available for purchase.</p><a href="shop.php">Return to shop</a></section>
 <?php else: ?><article class="azh-shop-detail" data-variant-product>
   <div class="azh-shop-gallery" data-shop-gallery>
-    <div class="azh-shop-gallery-main">
+    <?php if ($printView): ?>
+      <iframe class="azh-shop-print-frame" data-gallery-print-view
+        title="<?= az_h('3D preview of ' . $p['title']) ?>" src="<?= az_h(az_url($p['creativeCard']['url'] . '&embed=1')) ?>"></iframe>
+    <?php endif; ?>
+    <?php if (!$printView || count($p['images']) > 1): ?>
+    <div class="azh-shop-gallery-main" data-gallery-photo-view<?= $printView ? ' hidden' : '' ?>>
     <?php if($p['images']): ?><img id="azh-shop-current-image" src="<?= az_h($p['images'][0]['src']) ?>" alt="<?= az_h($p['images'][0]['alt']) ?>">
     <?php else: ?><div class="azh-shop-card-placeholder" role="img" aria-label="No product photo yet"><span aria-hidden="true">✳</span><small>AZHOTTIE</small></div><?php endif; ?>
     </div>
+    <?php endif; ?>
     <?php if(count($p['images'])>1): ?><div class="azh-shop-thumbnails" aria-label="Product photos">
-    <?php foreach($p['images'] as $i=>$image): ?><button type="button" data-gallery-src="<?= az_h($image['src']) ?>" data-gallery-alt="<?= az_h($image['alt']) ?>" aria-label="View product photo <?= $i+1 ?>" aria-pressed="<?= $i===0?'true':'false' ?>"><img loading="lazy" src="<?= az_h($image['src']) ?>" alt=""></button><?php endforeach; ?>
+    <?php if ($printView): ?><button type="button" data-gallery-print aria-pressed="true">3D view</button><?php endif; ?>
+    <?php foreach($p['images'] as $i=>$image): ?><button type="button" data-gallery-src="<?= az_h($image['src']) ?>" data-gallery-alt="<?= az_h($image['alt']) ?>" aria-label="View product photo <?= $i+1 ?>" aria-pressed="<?= !$printView&&$i===0?'true':'false' ?>"><img loading="lazy" src="<?= az_h($image['src']) ?>" alt=""></button><?php endforeach; ?>
     </div><?php endif; ?>
   </div>
   <div class="azh-shop-detail-copy">
     <p class="azh-shop-card-kicker"><a href="shop.php?category=<?=az_h($p['category'])?>#shop-browse"><?= az_h($p['categoryLabel']) ?></a> / AZHOTTIE</p>
     <h1><?= az_h($p['title']) ?></h1>
-    <?php if (!empty($p['creativeCard'])): ?><p><a class="azh-store-button" href="<?= az_h(az_url($p['creativeCard']['url'])) ?>">Preview card in flat or 3D view</a></p><?php endif; ?>
+    <?php if (!empty($p['creativeCard'])): ?><p><a class="azh-store-button" href="<?= az_h(az_url($p['creativeCard']['url'])) ?>"><?= $printView ? 'Open full card preview' : 'Preview card in flat or 3D view' ?></a></p><?php endif; ?>
     <?php if($p['tagline']): ?><p class="azh-shop-detail-tagline"><?= az_h($p['tagline']) ?></p><?php endif; ?>
     <p class="azh-shop-detail-description"><?= nl2br(az_h($p['description'])) ?></p>
     <?php if($p['recommendation']): ?><p class="azh-shop-creator">Featured by <?= az_h($p['recommendation']['credit']) ?> · <a href="<?= az_h($p['recommendation']['url']) ?>">Watch the creator video ↗</a></p><?php endif; ?>
@@ -76,7 +84,7 @@ data-channel="shop" data-csrf="<?= az_h(az_csrf_token()) ?>">Pay with cash · Pi
 <?php if($item['images']): ?><img src="<?= az_h($item['images'][0]['src']) ?>" alt="<?= az_h($item['images'][0]['alt']) ?>" loading="lazy"><?php else: ?><span class="azh-shop-card-placeholder" aria-hidden="true">✳</span><?php endif; ?>
 <strong><?= az_h($item['title']) ?></strong><small>$<?= number_format($item['priceCents']/100,2) ?> USD</small></a><?php endforeach; ?></div></section><?php endif; ?>
 <?php endif; ?>
-</main><script type="module" src="assets/shop-v156.js?v=1.69.0"></script>
+</main><script type="module" src="assets/shop-v156.js?v=1.73.0"></script>
 <script type="module" src="assets/shop-product-options.js?v=1.70.0"></script>
 <script type="module" src="assets/shop-wishlists.js?v=1.70.0"></script>
 <script type="module" src="assets/commerce-checkout.js?v=1.69.0"></script><script type="module" src="assets/commerce-shipping-checkout.js?v=1.35.0"></script>

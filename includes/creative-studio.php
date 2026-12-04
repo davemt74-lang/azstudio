@@ -101,9 +101,11 @@ function az_creative_collect_media(int $owner): void
 {
     $db = az_db();
     $age = gmdate('Y-m-d\TH:i:s\Z', time() - 86400);
+    $printRefs = az_schema_version($db) >= 70
+        ? ' AND NOT EXISTS(SELECT 1 FROM creative_print_asset_refs r WHERE r.asset_id=a.id)' : '';
     $query = $db->prepare('SELECT a.id FROM creative_assets a WHERE owner_id=? AND updated_at<?
         AND NOT EXISTS(SELECT 1 FROM creative_asset_refs r WHERE r.asset_id=a.id)
-        AND NOT EXISTS(SELECT 1 FROM creative_projects p WHERE p.preview_asset=a.id) LIMIT 50');
+        AND NOT EXISTS(SELECT 1 FROM creative_projects p WHERE p.preview_asset=a.id)' . $printRefs . ' LIMIT 50');
     $query->execute([$owner, $age]);
     $remove = $db->prepare('DELETE FROM creative_assets WHERE id=? AND owner_id=?');
     foreach ($query->fetchAll(PDO::FETCH_COLUMN) as $id) {
@@ -253,6 +255,7 @@ function az_creative_project_summary(array $row): array
         'updated' => strtotime($row['updated_at']) * 1000,
         'previewUrl' => az_url('creative-media.php?id=' . $row['preview_asset']),
         'publication' => $publication, 'printSize' => $row['print_size'] ?? '',
+        'shopListing' => $row['kind'] === 'card' ? az_print_card_listing($row['id']) : null,
     ];
 }
 

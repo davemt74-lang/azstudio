@@ -45,10 +45,20 @@ function initializeShop(shop){
   sort?.addEventListener('change',update);
   update();
   const currentImage=document.getElementById('azh-shop-current-image');
-  for(const button of shop.querySelectorAll('[data-gallery-src]'))button.addEventListener('click',()=>{
-    if(!currentImage)return;
-    currentImage.src=button.dataset.gallerySrc;currentImage.alt=button.dataset.galleryAlt;
-    for(const other of shop.querySelectorAll('[data-gallery-src]'))other.setAttribute('aria-pressed',other===button?'true':'false');
+  const printView=shop.querySelector('[data-gallery-print-view]');
+  const photoView=shop.querySelector('[data-gallery-photo-view]');
+  const galleryButtons=shop.querySelectorAll('[data-gallery-src], [data-gallery-print]');
+  for(const button of galleryButtons)button.addEventListener('click',()=>{
+    const showPrint=button.hasAttribute('data-gallery-print');
+    if(printView){
+      printView.hidden=!showPrint;
+      photoView.hidden=showPrint;
+    }
+    if(!showPrint&&currentImage){
+      currentImage.src=button.dataset.gallerySrc;
+      currentImage.alt=button.dataset.galleryAlt;
+    }
+    for(const other of galleryButtons)other.setAttribute('aria-pressed',String(other===button));
   });
 }
 

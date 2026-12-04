@@ -93,6 +93,7 @@ function az_local_create_order(array $body): array
             amount_cents,currency,commission_bps,commission_cents,state,recorded_by,provider,created_at,updated_at)
             VALUES(?,?,?,?,? ,?,'USD',?,0,'recorded',?,'cash',?,?)");
         $q->execute([$id,'cash:'.$id,$product['id'],$promotionId,$qty,$subtotal,$commission,$actor,$now,$now]);
+        az_print_pin_direct_order($db,$id,$product);
         if(az_schema_version($db)>=64){
             $buyer=az_shop_buyer();$db->prepare('UPDATE commerce_orders SET buyer_id=? WHERE id=?')->execute([$buyer['id'],$id]);
             az_shop_notify_order($id,'cash_update','requested','Cash order request received','Payment is still due. Staff must confirm the total and availability before pickup or delivery.');

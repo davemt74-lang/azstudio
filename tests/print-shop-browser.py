@@ -1,0 +1,232 @@
+#!/usr/bin/env python3
+"""Creator listing review and immutable print orders through real application routes."""
+import importlib.util
+import re
+from pathlib import Path
+from urllib.parse import urljoin
+
+from playwright.sync_api import expect
+
+ROOT = Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location('cart_acceptance', ROOT / 'tests/shop-cart-browser.py')
+cart = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(cart)
+store = cart.store
+
+
+def save_card(studio, title, message):
+    builder = studio.frame_locator('#card-maker-frame')
+    builder.locator('#panel-text').fill(message)
+    studio.locator('#save-card').click()
+    studio.locator('#card-name').fill(title)
+    studio.locator('#confirm-save-card').click()
+    expect(studio.locator('#toast-text')).to_have_text('Card saved to My Cards')
+    studio.locator('#my-cards-link').click()
+
+
+def submit(studio, action, title, price):
+    studio.get_by_role('button', name=action, exact=True).click()
+    form = studio.locator('#shop-listing-dialog')
+    form.get_by_label('Listing title').fill(title)
+    form.get_by_label('Price (USD)').fill(price)
+    form.get_by_label('Description').fill('A folded card from an approved print edition.')
+    form.get_by_role('button', name='Submit for Shop review', exact=True).click()
+    expect(studio.locator('#toast-text')).to_have_text('Card submitted for Shop review', timeout=60000)
+    expect(studio.get_by_text('Awaiting Shop review', exact=True)).to_be_visible()
+
+
+def review(admin_page, base, button, note=''):
+    admin_page.goto(base + 'shop-card-reviews.php')
+    entry = admin_page.locator('article').filter(has=admin_page.get_by_role('button', name=button, exact=True))
+    expect(entry.get_by_role('link', name='Outside proof')).to_be_visible()
+    if note:
+        entry.get_by_label('Review note').fill(note)
+    entry.get_by_role('button', name=button, exact=True).click()
+    expect(admin_page.get_by_role('status').filter(has_text='Review saved.')).to_be_visible()
+
+
+def checkout_session(attempt, intent, cart_checkout=False):
+    shipping = attempt['shipping_cents'] if cart_checkout else attempt['shipping_fee_cents']
+    metadata = {
+        'azh_cart_checkout_id' if cart_checkout else 'azh_attempt_id': attempt['id'],
+    }
+    return {
+        'id': attempt['session_id'], 'mode': 'payment', 'livemode': False,
+        'client_reference_id': attempt['id'], 'metadata': metadata, 'currency': 'usd',
+        'amount_subtotal': attempt['amount_cents'], 'amount_total': attempt['amount_cents'] + shipping,
+        'payment_status': 'paid', 'payment_intent': intent,
+        'total_details': {'amount_discount': 0, 'amount_shipping': shipping, 'amount_tax': 0},
+    }
+
+
+def check(browser, base, app, ids):
+    # Exercise additive first boot on a store with the v1.72.0 schema.
+    for table in ('creative_print_checkouts', 'creative_print_orders', 'creative_print_products',
+                  'creative_print_asset_refs', 'creative_print_editions'):
+        store.sql(app, 'DROP TABLE ' + table)
+    store.sql(app, 'UPDATE studio_schema SET version=69 WHERE id=1')
+
+    creator = store.actor(browser, base, 101)
+    buyer = store.actor(browser, base, 102)
+    admin = store.actor(browser, base, 100)
+    guest = browser.new_context()
+    assert store.sql(app, 'SELECT version FROM studio_schema')[0]['version'] == 70
+    assert store.sql(app, 'SELECT id FROM commerce_products WHERE id=?', (ids['hoodie'],))
+    admin_page = admin.new_page()
+    admin_page.goto(base + 'shop-payments.php')
+    admin_page.get_by_label('Public site URL', exact=True).fill('https://store.example.invalid/studio')
+    admin_page.get_by_label('Stripe secret key', exact=True).fill(store.SECRET)
+    admin_page.get_by_label('Webhook signing secret', exact=True).fill(store.SIGNING)
+    admin_page.get_by_role('button', name='Save Stripe settings', exact=True).click()
+
+    creator_page = creator.new_page()
+    errors = []
+    creator_page.on('pageerror', lambda error: errors.append(str(error)))
+    creator_page.goto(base + 'creative-studio.php?tool=card')
+    studio = creator_page.frame_locator('main iframe')
+    save_card(studio, 'Print fixture', 'The first print edition')
+    card = store.sql(app, "SELECT id FROM creative_projects WHERE kind='card'")[0]['id']
+    submit(studio, 'List in Shop', 'Print card fixture', '14.00')
+    pending = store.sql(app, "SELECT * FROM creative_print_editions WHERE state='pending'")[0]
+    proof = base + 'card-print-proof.php?edition=' + pending['id'] + '&sheet=outside'
+    assert guest.request.get(proof).status == 404
+    assert buyer.request.get(proof).status == 404
+    assert admin.request.get(proof).headers['content-type'] == 'image/jpeg'
+    assert buyer.request.get(base + 'shop-card-reviews.php', max_redirects=0).status == 403
+    assert not store.sql(app, "SELECT id FROM commerce_products WHERE title='Print card fixture'")
+    review(admin_page, base, 'Request changes', 'Please update the proposed price.')
+    creator_page.reload()
+    studio.locator('#my-cards-link').click()
+    expect(studio.get_by_text('Shop review · Please update the proposed price.')).to_be_visible()
+
+    submit(studio, 'List in Shop', 'Print card fixture', '16.00')
+    studio.get_by_role('button', name='Withdraw listing request', exact=True).click()
+    expect(studio.get_by_role('button', name='List in Shop', exact=True)).to_be_enabled()
+    submit(studio, 'List in Shop', 'Print card fixture', '16.00')
+    review(admin_page, base, 'Approve as draft product')
+    binding = store.sql(app, 'SELECT * FROM creative_print_products WHERE card_id=?', (card,))[0]
+    product, first = binding['product_id'], binding['edition_id']
+    assert store.sql(app, 'SELECT state,price_cents FROM commerce_products WHERE id=?', (product,)) == [
+        {'state': 'draft', 'price_cents': 1600},
+    ]
+    product_url = base + 'shop-product.php?id=' + product
+    preview_url = base + 'creator-card.php?print=' + product
+    assert guest.request.get(product_url).status == 404
+    assert guest.request.get(preview_url).status == 404
+
+    admin_page.goto(base + 'shop-admin.php?edit=' + product)
+    editor = admin_page.locator('#shop-product-editor')
+    editor.get_by_label('Inventory').select_option('made_to_order')
+    editor.get_by_label('Visibility').select_option('active')
+    editor.get_by_role('button', name='Save product', exact=True).click()
+    expect(admin_page.locator('.azh-store-success')).to_be_visible()
+    public = guest.new_page()
+    public.goto(base + 'shop.php?q=Print+card+fixture')
+    tile = public.locator('[data-shop-product]').filter(has=public.get_by_role('heading', name='Print card fixture', exact=True))
+    expect(tile.locator('img').first).to_have_attribute('src', re.compile(first + '.*face=front'))
+    expect(tile.locator('img').first).to_have_css('object-fit', 'contain')
+    public.goto(product_url)
+    preview = public.frame_locator('[data-gallery-print-view]')
+    expect(preview.locator('#profile-scene')).to_be_visible()
+    expect(preview.locator('#profile-3d')).to_have_attribute('aria-pressed', 'true')
+    preview.locator('#profile-scene').press('Enter')
+    expect(preview.get_by_role('button', name='Open', exact=True)).to_have_attribute('aria-pressed', 'true')
+    preview.get_by_role('button', name='Front', exact=True).click()
+    preview.locator('#profile-flat').click()
+    expect(preview.locator('#profile-flat-view')).to_be_visible()
+    first_cover = preview.locator('#profile-flat-view img').first.get_attribute('src')
+    for width in (390, 320):
+        public.set_viewport_size({'width': width, 'height': 844})
+        assert public.evaluate('document.documentElement.scrollWidth <= innerWidth + 2')
+        assert preview.locator('main').evaluate('main => main.scrollHeight <= innerHeight + 2')
+    assert first in first_cover and guest.request.get(urljoin(base, first_cover)).ok
+    assert guest.request.get(base + 'creator-card.php?id=' + card).status == 404
+    first_proof = admin.request.get(base + 'card-print-proof.php?edition=' + first + '&sheet=outside').body()
+    studio.get_by_role('button', name='Publish Print fixture', exact=True).click()
+    studio.locator('#studio-publish-confirm').click()
+    expect(studio.locator('#studio-publish-dialog')).to_be_hidden()
+    public.goto(base + 'creator-card.php?id=' + card)
+    expect(public.get_by_role('link', name='Shop print edition')).to_have_attribute('href', re.compile(product))
+
+    csrf = admin.request.get(base + 'creative-studio-api.php?action=settings').json()['data']['csrf']
+    headers = {'X-CSRF-Token': csrf}
+    start = admin.request.post(base + 'live-api.php?action=start', headers=headers, data={'title': 'Print card launch'})
+    assert start.ok, start.text()
+    feature = admin.request.post(base + 'commerce-api.php?action=featureLive', headers=headers, data={'productId': product})
+    assert feature.ok, feature.text()
+    live = buyer.new_page()
+    live.goto(base + 'live.php')
+    expect(live.get_by_role('link', name='Preview card')).to_have_attribute('href', re.compile('print=' + product))
+    live.route('https://checkout.stripe.com/**', lambda route: route.fulfill(
+        status=200, content_type='text/html', body='<h1>Isolated Stripe test checkout</h1>'))
+    live.get_by_role('button', name='Secure Stripe Checkout', exact=True).click()
+    expect(live.get_by_role('heading', name='Isolated Stripe test checkout')).to_be_visible()
+    live_attempt = store.sql(app, "SELECT * FROM commerce_checkout_attempts WHERE product_id=? AND channel='live'", (product,))[0]
+    assert store.sql(app, 'SELECT edition_id FROM creative_print_checkouts WHERE attempt_id=?', (live_attempt['id'],)) == [
+        {'edition_id': first},
+    ]
+
+    creator_page.reload()
+    studio.locator('#my-cards-link').click()
+    studio.get_by_role('button', name='Edit Print fixture', exact=True).click()
+    save_card(studio, 'Print fixture', 'The revised print edition')
+    submit(studio, 'Submit Shop update', 'Print card fixture', '18.00')
+    review(admin_page, base, 'Approve update')
+    revised = store.sql(app, 'SELECT edition_id FROM creative_print_products WHERE product_id=?', (product,))[0]['edition_id']
+    assert revised != first
+    assert guest.request.get(urljoin(base, first_cover)).status == 404
+    revised_proof = admin.request.get(base + 'card-print-proof.php?edition=' + revised + '&sheet=outside').body()
+    assert revised_proof != first_proof
+
+    single = checkout_session(live_attempt, 'pi_print_live_fixture_v1')
+    cart.event(guest, base, 'checkout.session.completed', single)
+    cart.event(guest, base, 'checkout.session.completed', single)
+    live_order = store.sql(app, 'SELECT id FROM commerce_orders WHERE external_reference=?', ('stripe:' + live_attempt['id'],))
+    assert len(live_order) == 1
+    order_id = live_order[0]['id']
+    download = base + 'shop-print-order.php?id=' + order_id
+    assert buyer.request.get(download, max_redirects=0).status == 403
+    assert guest.request.get(download, max_redirects=0).status in (302, 303, 403)
+    pdf = admin.request.get(download)
+    assert pdf.ok and pdf.headers['content-type'] == 'application/pdf'
+    assert first_proof in pdf.body() and revised_proof not in pdf.body()
+    admin_page.goto(base + 'commerce.php?tab=orders')
+    expect(admin_page.get_by_role('link', name='Download print PDF')).to_have_attribute('href', re.compile(order_id))
+
+    basket = buyer.new_page()
+    basket.goto(product_url)
+    basket.get_by_role('button', name='Add to cart', exact=True).click()
+
+    def checkout_redirect(route):
+        if route.request.method != 'POST' or 'action=checkout' not in (route.request.post_data or ''):
+            return route.continue_()
+        response = route.fetch(max_redirects=0)
+        assert response.status == 303 and response.headers['location'].startswith('https://checkout.stripe.com/')
+        route.fulfill(status=200, content_type='text/html', body='<h1>Isolated cart checkout</h1>')
+
+    basket.route('**/cart.php*', checkout_redirect)
+    basket.get_by_role('button', name='Continue to Stripe', exact=True).click()
+    expect(basket.get_by_role('heading', name='Isolated cart checkout')).to_be_visible()
+    cart_attempt = store.sql(app, 'SELECT * FROM shop_cart_checkouts WHERE buyer_id=102')[0]
+    cart.event(guest, base, 'checkout.session.completed', checkout_session(cart_attempt, 'pi_print_cart_fixture_v2', True))
+    order = store.sql(app, 'SELECT id FROM commerce_orders WHERE provider_payment_id=?', ('pi_print_cart_fixture_v2',))[0]
+    assert store.sql(app, 'SELECT edition_id FROM creative_print_orders WHERE order_id=?', (order['id'],)) == [
+        {'edition_id': revised},
+    ]
+    assert revised_proof in admin.request.get(base + 'shop-print-order.php?id=' + order['id']).body()
+
+    creator_page.reload()
+    studio.locator('#my-cards-link').click()
+    creator_page.once('dialog', lambda dialog: dialog.accept())
+    studio.get_by_role('button', name='Delete Print fixture', exact=True).click()
+    expect(studio.get_by_role('button', name='Delete Print fixture', exact=True)).to_have_count(0)
+    assert admin.request.get(download).body() == pdf.body()
+    assert not errors, errors
+    print('Print review, private proofs, Shop publishing, Live and cart purchases, and exact order PDFs after an update and deletion: PASS', base, flush=True)
+    for context in (creator, buyer, admin, guest):
+        context.close()
+
+
+if __name__ == '__main__':
+    store.check = check
+    store.run(include_nested=True)

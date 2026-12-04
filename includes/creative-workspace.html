@@ -6,7 +6,7 @@
   <meta name="description" content="Edit photos, save layered projects, and design printable greeting cards in your browser.">
   <meta name="theme-color" content="#faf9f7">
   <title>Photo Editor &amp; Card Builder · AZHottie</title>
-  <link rel="stylesheet" href="assets/stillroom/editor.css?v=1.72.0">
+  <link rel="stylesheet" href="assets/stillroom/editor.css?v=1.73.0">
 
 </head>
 <body>
@@ -265,6 +265,21 @@
     <form method="dialog" class="dialog-actions"><button class="button">Done</button></form>
   </dialog>
 
+  <dialog id="shop-listing-dialog" aria-labelledby="shop-listing-heading">
+    <form id="shop-listing-form">
+      <div class="dialog-heading"><h2 id="shop-listing-heading">List in Shop</h2></div>
+      <p>Staff review the saved print design before it appears in Shop.</p>
+      <label class="form-field">Listing title<input name="title" maxlength="160" required autofocus></label>
+      <label class="form-field">Price (USD)<input name="price" inputmode="decimal" maxlength="10" placeholder="12.00" required></label>
+      <label class="form-field">Description<textarea name="description" maxlength="1000" rows="3"></textarea></label>
+      <p id="shop-listing-status" class="form-error" role="status" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" class="button" id="shop-listing-cancel">Cancel</button>
+        <button type="submit" class="button primary" id="shop-listing-submit">Submit for Shop review</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="text-dialog" aria-labelledby="text-title">
     <form id="text-form">
       <div class="dialog-heading"><h2 id="text-title">Add text</h2><button type="button" class="icon-button" data-close aria-label="Close"><span data-icon="close"></span></button></div>
@@ -317,7 +332,7 @@
       <dt>Apply crop / Clear selection</dt><dd>Enter / Esc</dd>
     </dl>
   </dialog>
-<script src="assets/stillroom/studio-api.js?v=1.72.0"></script>
-<script src="assets/stillroom/workspace.js?v=1.72.0"></script>
+<script src="assets/stillroom/studio-api.js?v=1.73.0"></script>
+<script src="assets/stillroom/workspace.js?v=1.73.0"></script>
 </body>
 </html>

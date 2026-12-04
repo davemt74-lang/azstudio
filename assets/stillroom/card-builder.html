@@ -2508,6 +2508,10 @@ function handleCardProjectMessage(message) {
     restoreCardProject(message.requestId, message.design, message.defaultView);
     return true;
   }
+  if (message?.type === "stillroom:capture-print") {
+    capturePrintSheets(message.requestId);
+    return true;
+  }
   if (message?.type === "stillroom:card-saved") {
     cardChanged = message.revision !== cardDesignRevision;
     if (cardChanged) window.parent.postMessage({ type: "stillroom:card-dirty" }, "*");
@@ -4055,21 +4059,36 @@ function pdfFrom(pages) {
 }
 
 let printing = false;
+async function renderPrintPages() {
+  if (qrError) throw new Error("Fix the gallery URL on the back cover, or clear it to print without a QR code.");
+  await document.fonts.ready;
+  const canvas = document.createElement("canvas");
+  const pages = [];
+  for (const side of ["outside", "inside"]) {
+    drawSheet(canvas, side, PRINT_DPI);
+    pages.push({ width: canvas.width, height: canvas.height, image: await jpegFrom(canvas) });
+  }
+  return pages;
+}
+
+async function capturePrintSheets(requestId) {
+  try {
+    if (cardImportInProgress()) throw new Error("Wait for the saved card to finish loading.");
+    const [outside, inside] = await renderPrintPages();
+    window.parent.postMessage({ type: "stillroom:print-sheets", requestId, outside: outside.image, inside: inside.image }, "*");
+  } catch (error) {
+    window.parent.postMessage({ type: "stillroom:print-sheets", requestId, error: error.message }, "*");
+  }
+}
+
 async function downloadPdf() {
   if (printing) return;
   printing = true;
   $("print-confirm").disabled = true;
   $("print-error").hidden = true;
   try {
-    if (qrError) throw new Error("Fix the gallery URL on the back cover, or clear it to print without a QR code.");
-    const canvas = document.createElement("canvas");
-    const pages = [];
     const printSize = size;
-    for (const side of ["outside", "inside"]) {
-      drawSheet(canvas, side, PRINT_DPI);
-      pages.push({ width: canvas.width, height: canvas.height, image: await jpegFrom(canvas) });
-    }
-    const pdf = pdfFrom(pages);
+    const pdf = pdfFrom(await renderPrintPages());
     if (document.body.dataset.embedded === "stillroom") {
       window.parent.postMessage({ type: "stillroom:print-pdf", size: printSize, pdf }, "*");
     } else {
