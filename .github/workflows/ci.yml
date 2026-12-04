@@ -112,6 +112,35 @@ jobs:
           python tests/commerce_returns_sql_smoke.py
           python tests/commerce_provider_sql_smoke.py
 
+  mysql-creative-recovery:
+    name: PHP 8.2 MySQL Stillroom recovery
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_DATABASE: azstudio_recovery_fixture
+          MYSQL_USER: azstudio_recovery
+          MYSQL_PASSWORD: fixture-only-mysql-password
+          MYSQL_ROOT_PASSWORD: fixture-only-root-password
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pfixture-only-root-password"
+          --health-interval=5s
+          --health-timeout=4s
+          --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo_mysql, mbstring
+          coverage: none
+      - run: php tests/creative-mysql-recovery.php
+        env:
+          AZSTUDIO_CREATIVE_FIXTURE_PORT: ${{ job.services.mysql.ports[3306] }}
+
   commerce-browser:
     name: Commerce responsive browser acceptance
     runs-on: ubuntu-latest
@@ -224,7 +253,7 @@ jobs:
   deployment:
     name: Build safe deployment archive
     runs-on: ubuntu-latest
-    needs: [javascript, php, fixtures, commerce-browser]
+    needs: [javascript, php, fixtures, mysql-creative-recovery, commerce-browser]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

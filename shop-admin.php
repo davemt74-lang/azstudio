@@ -32,8 +32,8 @@ try {
     $listing = az_shop_store_page(az_shop_homepage_public(), $_GET, true);
 } catch (AzHttpError $exception) { $error = $exception->getMessage(); $listing = ['products' => [], 'total' => 0, 'hasMore' => false, 'page' => 1, 'category' => 'all', 'search' => '', 'sort' => 'featured', 'state' => 'all']; http_response_code($exception->status); }
 $catalog = $edit ? az_shop_catalog_row($edit['id']) : az_shop_catalog_default();
-$printEdition = $edit ? az_print_product_edition($edit['id']) : null;
-$creativeReady = az_schema_version(az_db()) >= 69;
+$printEdition = $edit && az_creative_schema_ready(az_db(), 70) ? az_print_product_edition($edit['id']) : null;
+$creativeReady = az_creative_schema_ready(az_db());
 $cardId = $edit ? az_creative_product_card_id($edit['id']) : '';
 if ($error && is_string($_POST['creativeCardId'] ?? null)) $cardId = $_POST['creativeCardId'];
 $availableCards = az_creative_public_cards()['cards'];
