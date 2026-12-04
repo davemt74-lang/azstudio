@@ -59,19 +59,74 @@ def checkout_session(attempt, intent, cart_checkout=False):
     }
 
 
-def check(browser, base, app, ids):
-    # Exercise additive first boot on a store with the v1.72.0 schema.
+def remove_print_tables(app):
     for table in ('creative_print_checkouts', 'creative_print_orders', 'creative_print_products',
                   'creative_print_asset_refs', 'creative_print_editions'):
         store.sql(app, 'DROP TABLE ' + table)
-    store.sql(app, 'UPDATE studio_schema SET version=69 WHERE id=1')
+
+
+def check_upgrade_isolation(base, app, ids, creator, admin, guest):
+    product_url = base + 'shop-product.php?id=' + ids['hoodie']
+    for version in (68, 69):
+        remove_print_tables(app)
+        if version == 68:
+            for table in ('creative_card_products', 'creative_asset_refs', 'creative_card_publications',
+                          'creative_projects', 'creative_assets'):
+                store.sql(app, 'DROP TABLE ' + table)
+        store.sql(app, 'UPDATE studio_schema SET version=? WHERE id=1', (version,))
+
+        lock = app / 'storage/schema-migration.lock'
+        if version == 68:
+            lock.unlink()
+            lock.mkdir()
+        else:
+            store.sql(app, "CREATE TRIGGER block_print_upgrade BEFORE UPDATE ON studio_schema WHEN NEW.version=70 "
+                           "BEGIN SELECT RAISE(ABORT, 'Fixture database upgrade unavailable'); END")
+
+        try:
+            home = guest.request.get(base)
+            assert home.status == 200 and 'Shop · AZHottie' in home.text()
+            product = guest.request.get(product_url)
+            assert product.status == 200 and 'AZHottie Crop Hoodie' in product.text()
+            catalog = admin.request.get(base + 'shop-admin.php?edit=' + ids['hoodie'])
+            assert catalog.status == 200
+            assert ('name="creativeCardId"' in catalog.text()) == (version == 69)
+
+            review_page = admin.request.get(base + 'shop-card-reviews.php')
+            assert review_page.status == 503
+            assert 'Print listings are temporarily unavailable' in review_page.text()
+            studio_page = creator.request.get(base + 'creative-studio.php?tool=card')
+            settings = creator.request.get(base + 'creative-studio-api.php?action=settings')
+            if version == 68:
+                assert studio_page.status == 503
+                assert settings.status == 503 and settings.json()['error']['code'] == 'creative_upgrade_pending'
+            else:
+                assert studio_page.status == 200 and settings.status == 200
+                csrf = settings.json()['data']['csrf']
+                listing = creator.request.post(base + 'creative-studio-api.php?action=list-card', data={},
+                                               headers={'X-CSRF-Token': csrf})
+                assert listing.status == 503 and listing.json()['error']['code'] == 'creative_upgrade_pending'
+                assert not store.sql(app, "SELECT name FROM sqlite_master WHERE name LIKE 'creative_print_%'")
+            assert store.sql(app, 'SELECT version FROM studio_schema')[0]['version'] == version
+        finally:
+            if version == 68:
+                lock.rmdir()
+            else:
+                store.sql(app, 'DROP TRIGGER block_print_upgrade')
+
+        assert guest.request.get(base).status == 200
+        assert store.sql(app, 'SELECT version FROM studio_schema')[0]['version'] == 70
+        assert store.sql(app, 'SELECT id FROM commerce_products WHERE id=?', (ids['hoodie'],))
+    print('Storefront and catalog survive both Stillroom upgrade failures and recover on retry: PASS', base, flush=True)
+
+
+def check(browser, base, app, ids):
 
     creator = store.actor(browser, base, 101)
     buyer = store.actor(browser, base, 102)
     admin = store.actor(browser, base, 100)
     guest = browser.new_context()
-    assert store.sql(app, 'SELECT version FROM studio_schema')[0]['version'] == 70
-    assert store.sql(app, 'SELECT id FROM commerce_products WHERE id=?', (ids['hoodie'],))
+    check_upgrade_isolation(base, app, ids, creator, admin, guest)
     admin_page = admin.new_page()
     admin_page.goto(base + 'shop-payments.php')
     admin_page.get_by_label('Public site URL', exact=True).fill('https://store.example.invalid/studio')

@@ -1,3 +1,5 @@
+1.73.1 keeps the storefront and existing commerce features available if the additive Stillroom or print listing database upgrade needs to retry. Deploy the full archive over the existing installation and preserve configuration, database, and private storage.
+
 1.73.0 adds List in Shop for print cards, staff review, and a print PDF on paid orders. Schema 69 upgrades automatically to 70. Preserve configuration, database, and private storage.
 
 1.72.0 brings the Stillroom v2.13 photo tools into AZHottie. Open Effects in Photo Editor for layer or image adjustments. Changing a saved photo's name saves a separate editable copy. Saved Photos can be selected for Card Builder centerfold overlays. This release uses schema 69. Preserve configuration, database, and private storage.

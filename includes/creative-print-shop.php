@@ -5,7 +5,7 @@ function az_upgrade_creative_print_schema(PDO $db): void
 {
     if (az_schema_version($db) !== 69) return;
     az_prepare_storage();
-    $lock = fopen(AZ_STORAGE . '/schema-migration.lock', 'c+b');
+    $lock = @fopen(AZ_STORAGE . '/schema-migration.lock', 'c+b');
     if (!$lock || !flock($lock, LOCK_EX)) throw new RuntimeException('Print listing upgrade unavailable.');
     try {
         if (az_schema_version($db) !== 69) return;
@@ -56,7 +56,7 @@ function az_upgrade_creative_print_schema(PDO $db): void
 
 function az_print_edition(string $id): array
 {
-    $query = az_db()->prepare('SELECT * FROM creative_print_editions WHERE id=?');
+    $query = az_creative_db(70)->prepare('SELECT * FROM creative_print_editions WHERE id=?');
     $query->execute([az_creative_project_id($id)]);
     $row = $query->fetch();
     if (!$row) throw new AzHttpError(404, 'Print listing unavailable.', 'print_listing_missing');
@@ -100,6 +100,7 @@ function az_print_sheet_file(array $asset): string
 function az_print_submit(array $actor, array $body): array
 {
     if (!az_creative_can_author($actor)) throw new AzHttpError(403, 'Creator access is required.', 'role_required');
+    $db = az_creative_db(70);
     $owner = (int)$actor['id'];
     $id = az_creative_project_id($body['requestId'] ?? null);
     $cardId = az_creative_project_id($body['cardId'] ?? null);
@@ -112,7 +113,6 @@ function az_print_submit(array $actor, array $body): array
     $outside = az_creative_project_id($body['outside'] ?? null);
     $inside = az_creative_project_id($body['inside'] ?? null);
     $hash = hash('sha256', json_encode([$cardId,$revision,$title,$description,$price,$outside,$inside], JSON_THROW_ON_ERROR));
-    $db = az_db();
     return az_creator_club_write($db, function () use ($db,$id,$cardId,$owner,$revision,$title,$description,$price,$outside,$inside,$hash): array {
         $query = $db->prepare('SELECT owner_id,request_hash,state FROM creative_print_editions WHERE id=?');
         $query->execute([$id]);

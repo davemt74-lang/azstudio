@@ -160,7 +160,7 @@ function az_creative_remove_publication(string $id, int $owner, int $revision, b
 
 function az_creative_card(string $id, ?array $viewer): array
 {
-    $db = az_db();
+    $db = az_creative_db();
     $query = $db->prepare('SELECT p.*,d.owner_id FROM creative_card_publications p JOIN creative_projects d ON d.id=p.card_id WHERE p.card_id=?');
     $query->execute([az_creative_project_id($id)]);
     $row = $query->fetch();
@@ -221,7 +221,9 @@ function az_creative_public_cards(?int $owner = null, int $page = 1): array
 
 function az_creative_product_card_id(string $productId): string
 {
-    $query = az_db()->prepare('SELECT card_id FROM creative_card_products WHERE product_id=?');
+    $db = az_db();
+    if (az_schema_version($db) < 69) return '';
+    $query = $db->prepare('SELECT card_id FROM creative_card_products WHERE product_id=?');
     $query->execute([$productId]);
     return (string)$query->fetchColumn();
 }
@@ -240,8 +242,8 @@ function az_creative_link_product(string $productId, mixed $input): void
         parse_str($url['query'] ?? '', $parameters);
         $cardId = az_creative_project_id($parameters['id'] ?? null);
     }
-    $db = az_db();
     if ($cardId === az_creative_product_card_id($productId)) return;
+    $db = az_creative_db();
     if ($cardId !== '') {
         $card = az_creative_card($cardId, null);
         if ($card['post_id'] !== null) throw new AzHttpError(400, 'Choose a publicly published card.', 'invalid_product_card');
