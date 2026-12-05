@@ -1,3 +1,5 @@
+1.79.0 adds reusable templates, account collections, customizable public galleries and personalized digital card links to the existing Creative Studio. The main database schema remains 73; the library tables are added on first use. Extract the flat deploy archive into the existing installation, preserve configuration/database/private storage, and open My Cards or Saved Photos. Profile visibility, Club access, native commerce and printing remain unchanged.
+
 1.78.0 adds shoppable cards to published posts, with matching approved editions, current prices, availability, and existing checkout. The database schema remains 73. Extract the flat deploy archive into the current installation, preserving configuration, database, and private storage. Use Stripe test mode to verify checkout before accepting live payments.
 
 1.77.0 adds Posts to user profiles, a Create post dialog in the feed, author deletion, and streamlined navigation. The database schema remains 73. Extract the flat deploy archive into the current installation, preserving configuration, database, and private storage.

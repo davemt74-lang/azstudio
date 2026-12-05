@@ -1,3 +1,11 @@
+## v1.79.0 — Account-backed creative library
+
+**Creative Studio → My Cards:** Save an existing editable design as a template, reuse it as a new card, rename or delete templates independently. **Saved Photos** and **My Cards** have separate account collections. New projects follow the selected collection, and deleting a collection leaves projects unfiled.
+
+**Public gallery** customizes the creator's published-card gallery with a display name, cover, theme and themed shareable collections. Existing AZHottie profile visibility applies. **Digital cards** adds personal recipient/sender names, messages and tap-to-open or automatic 3D greetings, with editable and revocable unlisted links. Video passwords remain in effect. Moving a release to a Club post or unpublishing it revokes its digital links and removes it from public collections. Existing shop and print behavior is unchanged.
+
+The library adds its own recoverable tables when its management tools first open. They do not change the existing schema version 73 or block legacy photo/card access if a hosting migration is temporarily unavailable.
+
 ## v1.78.0 — Shoppable card posts
 
 Published Studio and Creator Club card posts show the current Shop price, stock and purchase link when their saved artwork exactly matches an approved print edition. This works in the feed, post details, My Clubs and profile Posts. Cards without a matching public listing remain 3D showcases. Club audience checks still apply to the post and its media; an approved Shop listing remains publicly available.

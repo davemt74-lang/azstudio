@@ -1,0 +1,71 @@
+/* AZHottie Creative Library — editor extensions and native management pages. */
+.library-toolbar{flex-wrap:wrap;align-items:center;gap:9px}
+.library-collection-actions{display:flex;flex-wrap:wrap;align-items:center;gap:7px;min-width:0;max-width:100%}
+.library-collection-actions label,.library-collection-move{display:flex;flex-wrap:wrap;align-items:center;gap:7px;min-width:0;color:#65535f;font-size:.84rem;font-weight:600}
+.library-collection-actions select,.library-collection-move select{width:auto;min-width:0;max-width:100%;min-height:36px;background:#fff;color:inherit;border:1px solid #ded2da;border-radius:7px;padding:6px 8px;font:inherit}
+.library-collection-move{padding:0 10px 10px}
+.library-collection-move select{flex:1;max-width:100%}
+.library-status{width:100%;margin:0;color:#65535f;font-size:.85rem;overflow-wrap:anywhere}
+#card-templates .gallery-card .card-bottom{align-items:flex-start;flex-direction:column}
+#library-name-dialog{width:min(440px,calc(100% - 24px))}
+.azh-creative-library,.azh-public-gallery{max-width:880px;margin:0 auto;padding:clamp(12px,3vw,28px) 0;min-width:0;color:#37252f}
+.azh-creative-library *, .azh-public-gallery *{box-sizing:border-box}
+.azh-creative-library [hidden],.azh-public-gallery [hidden]{display:none!important}
+.azh-creative-library h1,.azh-public-gallery h1{margin:0 0 6px;font-size:clamp(1.7rem,4vw,2.25rem);line-height:1.13;overflow-wrap:anywhere}
+.azh-creative-library h2,.azh-public-gallery h2{margin:0 0 10px;font-size:1.25rem;overflow-wrap:anywhere}
+.azh-creative-library h3{font-size:1.075rem;margin:0;overflow-wrap:anywhere}
+.azh-creative-library p,.azh-public-gallery p{color:#67545f;overflow-wrap:anywhere}
+.azh-creative-library .library-header,.library-section-title{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:14px}
+.azh-creative-library .library-tab{display:flex;gap:8px;flex-wrap:wrap}
+.azh-creative-library .library-panel{background:#fff;border:1px solid #e7dce3;border-radius:12px;padding:clamp(14px,3vw,22px);margin:12px 0}
+.azh-creative-library form{display:grid;gap:12px}
+.azh-creative-library label{display:block;font-weight:650;font-size:.925rem;min-width:0}
+.azh-creative-library label>span{display:block;font-weight:400;font-size:.84rem;color:#67545f;margin-top:4px}
+.azh-creative-library :is(input:not([type=checkbox]),textarea,select){display:block;width:100%;min-width:0;max-width:100%;border:1px solid #dcd0d8;background:#fff;border-radius:7px;padding:9px;margin-top:4px;font:inherit;color:#37252f}
+.azh-creative-library input[type=checkbox]{accent-color:#9e2e68}
+.azh-creative-library textarea{resize:vertical}
+.azh-creative-library .library-check{display:flex;align-items:center;gap:8px}
+.azh-creative-library .library-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.azh-creative-library .library-actions,.azh-public-gallery .library-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.azh-creative-library :is(button,.library-button),.azh-public-gallery .library-button{display:inline-flex;align-items:center;justify-content:center;text-align:center;max-width:100%;border-radius:8px;min-height:42px;padding:8px 13px;font:inherit;font-size:.9rem;font-weight:650;text-decoration:none;background:#a52d68;color:white!important;border:1px solid #a52d68;cursor:pointer;overflow-wrap:anywhere}
+.azh-creative-library :is(button,.library-button).secondary,.azh-public-gallery .library-button.secondary{background:white;color:#852450!important;border-color:#e2d2db}
+.azh-creative-library :is(button,.library-button):focus-visible,.azh-public-gallery a:focus-visible{outline:3px solid #a52d68;outline-offset:3px}
+.azh-creative-library button:disabled{opacity:.55;cursor:default}
+.azh-creative-library [role=status]{margin:6px 0}
+.azh-creative-library [data-error]{color:#a22342}
+.azh-creative-library .library-items{display:grid;gap:9px}
+.azh-creative-library .library-item{padding:14px;border:1px solid #e7dce3;border-radius:9px;min-width:0}
+.azh-creative-library .library-item p{margin:4px 0 10px;white-space:pre-wrap}
+.azh-creative-library .library-item time{font-size:.85rem;color:#67545f;display:block;margin-top:8px}
+.azh-creative-library .library-card-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:8px}
+.azh-creative-library .library-card-choices label{display:flex;align-items:center;gap:8px;padding:8px;border-radius:7px;border:1px solid #e7dce3;overflow-wrap:anywhere}
+.azh-creative-library .library-card-choices input{flex:none}
+.azh-public-gallery{max-width:1050px}
+.azh-public-gallery .gallery-hero{display:flex;flex-wrap:wrap;align-items:center;gap:20px;padding:clamp(14px,4vw,28px);background:#fff;border-top:5px solid var(--gallery-accent,#922e60);border-radius:10px;margin-bottom:22px}
+.azh-public-gallery .gallery-hero>div{flex:1 1 180px;min-width:0}
+.azh-public-gallery .gallery-cover{width:clamp(120px,25vw,200px);max-height:260px;object-fit:contain;border-radius:8px;background:#faf7f9;border:1px solid #e7dce3}
+.azh-public-gallery .gallery-description{white-space:pre-wrap}
+.azh-public-gallery .gallery-collections{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:14px 0 20px}
+.azh-public-gallery .gallery-collections a{display:inline-flex;padding:8px 12px;border:1px solid #ded2da;border-radius:8px;color:var(--gallery-accent,#922e60);background:#fff;max-width:100%;overflow-wrap:anywhere;text-decoration:none}
+.azh-public-gallery .gallery-collections a[aria-current]{color:#fff;background:var(--gallery-accent,#922e60);border-color:var(--gallery-accent,#922e60)}
+.azh-public-gallery .gallery-card-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,155px),1fr));gap:12px}
+.azh-public-gallery .gallery-card-link{display:block;background:#fff;border:1px solid #e7dce3;border-radius:9px;overflow:hidden;color:#37252f;text-decoration:none;min-width:0}
+.azh-public-gallery .gallery-card-link img{display:block;width:100%;aspect-ratio:5/6;object-fit:contain;background:#f6eff3}
+.azh-public-gallery .gallery-card-link strong{display:block;padding:9px 12px;overflow-wrap:anywhere}
+.azh-public-gallery .gallery-pages{display:flex;gap:12px;flex-wrap:wrap;margin-top:18px}
+.azh-public-gallery .gallery-pages a{color:var(--gallery-accent,#922e60);font-weight:650}
+@media(max-width:520px){.azh-creative-library .library-fields{grid-template-columns:1fr}.library-collection-actions{width:100%;justify-content:flex-start}.library-collection-actions label{width:100%}.library-collection-actions select{flex:1}.library-collection-actions .button{min-width:0;font-size:12px}.azh-public-gallery .gallery-hero{gap:12px}}
+
+/* Compact labels and allow the tools to occupy a second row instead of
+   widening the entire editor iframe on very narrow phones. */
+@media(max-width:460px){
+  .app-header{flex-wrap:wrap;height:auto;min-height:55px;padding-block:5px}
+  .app-header .main-nav{flex:1 0 205px;min-width:0;justify-content:space-between}
+  .app-header .main-nav a{flex:1 1 auto;min-width:0;padding-inline:4px;font-size:12px}
+  .app-header .main-nav .nav-full{display:none}
+  .app-header .main-nav .nav-short{display:inline}
+  .app-header .top-actions{max-width:100%}
+  .app-header .top-actions:not(:has(> :not([hidden]))){display:none}
+  body:has(#editor:not([hidden])){display:flex;flex-direction:column;height:100dvh}
+  body:has(#editor:not([hidden])) .editor{flex:1 1 auto;height:auto;min-height:510px}
+}

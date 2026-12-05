@@ -95,7 +95,9 @@ if ($profile['visibility']!=='public') header('X-Robots-Tag: noindex, nofollow')
     <?php if ($wishlist) az_render_model_wishlist_profile($wishlist, (int)$target['id'], $owner); ?>
     <?php if ($cards['cards']): ?>
       <section class="social-posts-section" id="profile-cards">
-        <div class="social-section-heading"><h2>Cards</h2><a href="creator-cards.php?user=<?= (int)$target['id'] ?>">View all cards</a></div>
+        <?php $galleryPath = az_creative_gallery_ready(az_db()) && az_creative_gallery_profile(az_db(),(int)$target['id'])['enabled']
+            ? 'card-gallery.php?user=' : 'creator-cards.php?user='; ?>
+        <div class="social-section-heading"><h2>Cards</h2><a href="<?= az_h(az_url($galleryPath . (int)$target['id'])) ?>">View all cards</a></div>
         <?php az_render_creative_card_grid(array_slice($cards['cards'], 0, 6)); ?>
       </section>
     <?php endif; ?>

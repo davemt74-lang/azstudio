@@ -39,13 +39,14 @@ async function storeCardSnapshot(message) {
     }
     const card = { id, name, design: message.design, faces: message.faces, defaultView: message.defaultView,
       media: message.media, updated: Date.now() };
-    const saved = await studioStore.save("card", card, cardSaveRequest.revision);
+    const saved = await studioStore.save("card", card, cardSaveRequest.revision, cardSaveRequest.folder);
     activeCard = { id, name, revision: saved.revision };
     activeCardDirty = false;
     sendToCardMaker({ type: "stillroom:card-saved", revision: message.revision });
     $("save-card-dialog").close();
     notify("Card saved to My Cards");
   } catch (error) {
+    if (error.code === "creative_collection_missing") creativeLibrary.resetSelection("card");
     showCardSaveError(error.name === "QuotaExceededError" ? "Browser storage is full. Free some space and try again." :
       error.message || "AZHottie could not save this card.");
   } finally {
@@ -54,14 +55,14 @@ async function storeCardSnapshot(message) {
   }
 }
 
-function openEditableCard(card) {
+function openEditableCard(card, asNew = false) {
   if (cardLoadRequest || cardSaveRequest) return;
-  if (card && card.id === activeCard?.id) {
+  if (!asNew && card && card.id === activeCard?.id) {
     location.hash = "#card-maker";
     return;
   }
   if (activeCardDirty && !confirm("Discard unsaved edits to the current card?")) return;
-  cardLoadRequest = { requestId: ++cardRequestId, card, sent: false };
+  cardLoadRequest = { requestId: ++cardRequestId, card, asNew, sent: false };
   syncCardProjectActions();
   if (location.hash === "#card-maker") deliverCardLoad();
   else location.hash = "#card-maker";
@@ -79,9 +80,9 @@ function finishCardLoad(message) {
   if (message.error) {
     notify(message.error, true);
   } else {
-    const { card } = cardLoadRequest;
-    activeCard = card ? { id: card.id, name: card.name, revision: card.revision } : null;
-    activeCardDirty = false;
+    const { card, asNew } = cardLoadRequest;
+    activeCard = card && !asNew ? { id: card.id, name: card.name, revision: card.revision } : null;
+    activeCardDirty = asNew;
     $("card-maker-size").value = message.size;
   }
   cardLoadRequest = null;
@@ -108,6 +109,7 @@ function clearCardRoute() {
   cardLibraryRun++;
   cardLibraryPage = 1;
   $("my-cards-list").replaceChildren();
+  $("template-list").replaceChildren();
   $("card-profile-frame").hidden = true;
   $("card-profile-frame").removeAttribute("srcdoc");
   currentProfile = null;
@@ -292,7 +294,9 @@ function savedCardTile(card) {
   edit.setAttribute("aria-label", "Edit " + card.name);
   edit.addEventListener("click", () => editSavedCard(card.id));
   actions.append(profile, edit);
+  creativeLibrary.attachTemplate(actions, card);
   attachPublishButtons(actions, card);
+  creativeLibrary.attachDigital(actions, card);
   attachShopListing(actions, text, card);
   const print = document.createElement("button");
   print.type = "button";
@@ -317,6 +321,7 @@ function savedCardTile(card) {
   actions.append(remove);
   bottom.append(text, printCardChoice(card), actions);
   tile.append(picture, bottom);
+  creativeLibrary.attachMove(tile, "card", card);
   return tile;
 }
 
@@ -461,12 +466,16 @@ function connectPrintRequest(name, action, sending, completed) {
 }
 
 async function loadMyCards(page = 1) {
-  const run = cardLibraryRun;
+  const run = ++cardLibraryRun;
   const count = $("my-cards-count");
+  $("cards-more").hidden = true;
   count.textContent = "Loading cards…";
   try {
-    const {items: cards, hasMore} = await studioStore.list("card", page);
+    const result = await creativeLibrary.list("card", page);
     if (run !== cardLibraryRun) return;
+    creativeLibrary.apply("card", result);
+    const {items: cards, hasMore} = result;
+    if (result.restart) page = 1;
     cardLibraryPage = page;
     const list = $("my-cards-list");
     if (page === 1) list.replaceChildren();
@@ -478,9 +487,9 @@ async function loadMyCards(page = 1) {
       const empty = document.createElement("div");
       empty.className = "gallery-empty";
       const title = document.createElement("h2");
-      title.textContent = "No saved cards yet";
+      title.textContent = result.selected && result.selected !== "all" ? "No cards in this collection" : "No saved cards yet";
       const body = document.createElement("p");
-      body.textContent = "Design a card and choose Save card to add it here.";
+      body.textContent = result.selected && result.selected !== "all" ? "Choose All cards and move a saved card here." : "Design a card and choose Save card to add it here.";
       empty.append(title, body);
       $("my-cards-list").append(empty);
     }
@@ -505,11 +514,14 @@ async function loadCardProfile(rawId) {
   status.hidden = false;
   $("profile-edit").disabled = true;
   $("profile-download").disabled = true;
+  $("profile-gallery").hidden = true;
+  $("profile-digital").hidden = true;
+  $("profile-digital").removeAttribute("href");
   try {
     const id = decodeURIComponent(rawId);
     const card = await studioStore.read(id, "cardPreview");
     if (run !== cardLibraryRun) return;
-    if (!card) {
+    if (!card || card.kind !== "card") {
       status.textContent = "This card is unavailable.";
       return;
     }
@@ -520,6 +532,8 @@ async function loadCardProfile(rawId) {
     $("card-profile-frame").hidden = false;
     $("profile-edit").disabled = false;
     $("profile-download").disabled = false;
+    const digital = creativeLibrary.digitalLink(card);
+    if (digital) { $("profile-gallery").hidden = false; $("profile-digital").href = digital; $("profile-digital").hidden = false; }
     status.hidden = true;
   } catch {
     if (run === cardLibraryRun) status.textContent = "This card profile could not be opened.";
@@ -527,6 +541,7 @@ async function loadCardProfile(rawId) {
 }
 
 function connectCardLibrary() {
+  creativeLibrary.connect();
   connectBatchPrinting();
   $("save-card").addEventListener("click", () => {
     if (!cardMakerReady || cardLoadRequest || cardSaveRequest) return;
@@ -545,7 +560,8 @@ function connectCardLibrary() {
       return;
     }
     const requestId = ++cardRequestId;
-    cardSaveRequest = { requestId, id: activeCard?.id ?? studioStore.id(), name, revision: activeCard?.revision ?? 0 };
+    cardSaveRequest = { requestId, id: activeCard?.id ?? studioStore.id(), name, revision: activeCard?.revision ?? 0,
+      folder: activeCard ? "" : creativeLibrary.folderForSave("card") };
     $("save-card-error").hidden = true;
     syncCardProjectActions();
     sendToCardMaker({ type: "stillroom:capture-card", requestId });
@@ -2159,8 +2175,8 @@ async function readPhoto(id) {
   return photo;
 }
 
-async function writePhoto(photo) {
-  const result = await studioStore.save("photo", photo, photoRevisions.get(photo.id) ?? 0);
+async function writePhoto(photo, folder = "") {
+  const result = await studioStore.save("photo", photo, photoRevisions.get(photo.id) ?? 0, folder);
   photoRevisions.set(photo.id, result.revision);
 }
 
@@ -2295,7 +2311,8 @@ async function savePhoto() {
   const source = snapshot();
   if (pendingPhotoSave?.fromId !== state.photoId || pendingPhotoSave?.change !== source.change || pendingPhotoSave?.name !== name) {
     const id = saveCopy || !state.photoId ? studioStore.id() : state.photoId;
-    pendingPhotoSave = { id, fromId: state.photoId, change: source.change, name, updated: Date.now() };
+    pendingPhotoSave = { id, fromId: state.photoId, change: source.change, name, updated: Date.now(),
+      folder: saveCopy || !state.photoId ? creativeLibrary.folderForSave("photo") : "" };
   }
   // Keep the draft identity and payload stable if the server saved it before a connection failed.
   const { id, updated } = pendingPhotoSave;
@@ -2313,7 +2330,7 @@ async function savePhoto() {
     await writePhoto({
       id, name, image, preview, layers, width: source.width, height: source.height,
       updated, activeId: source.activeId, adjustments: source.adjustments
-    });
+    }, pendingPhotoSave.folder);
     pendingPhotoSave = null;
     state.photoId = id;
     state.name = name;
@@ -2322,6 +2339,7 @@ async function savePhoto() {
     notify(saveCopy ? "Copy saved to Saved Photos" : "Saved to Saved Photos");
     if (location.hash === "#saved") await loadGallery();
   } catch (error) {
+    if(error.code === "creative_collection_missing" && pendingPhotoSave) { pendingPhotoSave.folder = ""; creativeLibrary.resetSelection("photo"); }
     notify(error.message || "AZHottie could not save this photo. Export a local copy to keep your work.", true);
   } finally {
     busy = false;
@@ -2476,14 +2494,19 @@ function galleryCard(photo) {
   actions.append(exportButton, projectButton, trash);
   bottom.append(text, actions);
   card.append(preview, bottom);
+  creativeLibrary.attachMove(card, "photo", photo);
   return card;
 }
 
 async function loadGallery(page = 1) {
   const version = ++galleryVersion;
+  $("photos-more").hidden = true;
   try {
-    const {items: photos, hasMore} = await studioStore.list("photo", page);
+    const result = await creativeLibrary.list("photo", page);
     if (version !== galleryVersion || $("saved").hidden) return;
+    creativeLibrary.apply("photo", result);
+    const {items: photos, hasMore} = result;
+    if(result.restart) page=1;
     galleryPage = page;
     const list = $("gallery");
     if (page === 1) list.replaceChildren();
@@ -2492,7 +2515,8 @@ async function loadGallery(page = 1) {
     $("gallery-count").textContent = total === 1 ? "1 photo" : total + " photos";
     $("photos-more").hidden = !hasMore;
     if (!total) {
-      galleryMessage("No saved photos yet", "Upload an image to start editing. Your saves will appear here.");
+      if(result.selected && result.selected !== "all") galleryMessage("No photos in this collection","Choose All photos and move a saved photo here.");
+      else galleryMessage("No saved photos yet", "Upload an image to start editing. Your saves will appear here.");
     }
   } catch {
     if (version !== galleryVersion || $("saved").hidden) return;
@@ -2727,13 +2751,13 @@ window.addEventListener("message", event => {
 
 function route() {
   const [section, key] = location.hash.slice(1).split("/");
-  const page = ["editor", "card-maker", "my-cards", "card-profile"].includes(section) ? section : "saved";
+  const page = ["editor", "card-maker", "my-cards", "card-profile", "card-templates"].includes(section) ? section : "saved";
   clearCardRoute();
-  for (const id of ["editor", "saved", "card-maker", "my-cards", "card-profile"]) {
+  for (const id of ["editor", "saved", "card-maker", "my-cards", "card-profile", "card-templates"]) {
     const current = id === page;
     $(id).hidden = !current;
     const link = $(id + "-link");
-    if (current || (id === "my-cards" && page === "card-profile")) link?.setAttribute("aria-current", "page");
+    if (current || (id === "my-cards" && ["card-profile","card-templates"].includes(page))) link?.setAttribute("aria-current", "page");
     else link?.removeAttribute("aria-current");
   }
   $("save").hidden = page !== "editor";
@@ -2754,6 +2778,7 @@ function route() {
     }
     else if (page === "card-maker") openCardMaker();
     else if (page === "my-cards") loadMyCards();
+    else if (page === "card-templates") creativeLibrary.loadTemplates();
     else loadCardProfile(key ?? "");
   }
 }

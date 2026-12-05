@@ -341,7 +341,7 @@ function az_creative_replace_refs(string $project, string $purpose, array $asset
 function az_creative_save(array $body, int $owner): array
 {
     $id = az_creative_project_id($body['id'] ?? null);
-    $kind = az_enum($body['kind'] ?? '', ['photo', 'card'], 'Project type');
+    $kind = az_enum($body['kind'] ?? '', ['photo', 'card', 'template'], 'Project type');
     $revision = az_integer($body['revision'] ?? 0, 0, PHP_INT_MAX, 'Project revision');
     $name = az_text($body['name'] ?? '', 640, 'Project name');
     $data = $body['data'] ?? null;
@@ -372,8 +372,11 @@ function az_creative_save(array $body, int $owner): array
         $preview = $snapshot['faces'][$snapshot['defaultView'] === 'open' ? 'left' : 'front'];
     }
     $encoded = json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
-    $db = az_db();
-    return az_creator_club_write($db, function () use ($db, $id, $owner, $kind, $name, $encoded, $preview, $size, $ids, $revision, $width, $height): array {
+    $folder = az_text($body['collectionId'] ?? '', 32, 'Collection');
+    if ($folder !== '' && ($revision !== 0 || $kind === 'template')) throw new AzHttpError(400, 'Choose a collection when creating a new project.', 'creative_library_input');
+    $db = $folder !== '' ? az_creative_library_db() : az_db();
+    return az_creator_club_write($db, function () use ($db, $id, $owner, $kind, $name, $encoded, $preview, $size, $ids, $revision, $width, $height, $folder): array {
+        if ($folder !== '') az_creative_library_owner_lock($db, $owner);
         $query = $db->prepare('SELECT owner_id,kind,revision,name,payload FROM creative_projects WHERE id=?');
         $query->execute([$id]);
         $existing = $query->fetch();
@@ -381,6 +384,10 @@ function az_creative_save(array $body, int $owner): array
         if (!$existing && $revision === 0) {
             $db->prepare('INSERT INTO creative_projects(id,owner_id,kind,name,payload,preview_asset,print_size,width,height,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)')
                 ->execute([$id, $owner, $kind, $name, $encoded, $preview, $size, $width, $height, $now]);
+            if ($folder !== '') {
+                az_creative_collection($db, $owner, $kind, $folder);
+                $db->prepare('INSERT INTO creative_collection_members(project_id,collection_id) VALUES(?,?)')->execute([$id,$folder]);
+            }
         } elseif ($existing && (int)$existing['owner_id'] === $owner && $existing['kind'] === $kind) {
             if ($existing['name'] === $name && $existing['payload'] === $encoded) {
                 return ['id' => $id, 'revision' => (int)$existing['revision']];
