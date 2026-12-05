@@ -21,8 +21,12 @@ def save_card(studio, title, message):
     studio.locator('#save-card').click()
     studio.locator('#card-name').fill(title)
     studio.locator('#confirm-save-card').click()
+    # Saving renders and uploads four full card faces. Wait for persistence,
+    # not a previous toast or an arbitrary fast-runner deadline.
+    expect(studio.locator('#save-card-dialog')).to_be_hidden(timeout=60000)
     expect(studio.locator('#toast-text')).to_have_text('Card saved to My Cards')
     studio.locator('#my-cards-link').click()
+    expect(studio.get_by_role('heading', name=title, exact=True)).to_be_visible(timeout=15000)
 
 
 def submit(studio, action, title, price, printer='azhottie'):

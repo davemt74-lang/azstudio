@@ -24,9 +24,13 @@ const creativeLibrary = (() => {
     try {
       return await studioStore.list(kind,page,selected);
     } catch (error) {
-      if (error.code === "creative_collection_missing" && selected !== "all") return {...await studioStore.list(kind,1,"all"),restart:true};
+      if (error.code === "creative_collection_missing" && selected !== "all") {
+        try { return {...await studioStore.list(kind,1,"all"),restart:true}; }
+        catch (retry) { error=retry; }
+      }
       if (error.code !== "creative_library_pending") throw error;
-      return {...await studioStore.list(kind,page),collections:null,selected:"all"};
+      const restart=selected!=="all";
+      return {...await studioStore.list(kind,restart?1:page),collections:null,selected:"all",restart};
     }
   }
   function apply(kind, result) {

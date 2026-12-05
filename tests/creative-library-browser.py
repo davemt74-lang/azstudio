@@ -50,6 +50,48 @@ def save_card(workspace,name):
     expect(workspace.get_by_role("heading",name=name,exact=True)).to_be_visible()
 
 
+def check_migration_fallback(actor,base,app):
+    """A denied first-use migration must not lock an existing creator out of the studio."""
+    seeded=fixture.php_fixture(app,"""
+    $bytes=file_get_contents(AZ_ROOT.'/assets/shop-demo-bottle-v157.webp');
+    $a=az_creative_begin_upload(['checksum'=>hash('sha256',$bytes),'mime'=>'image/webp','size'=>strlen($bytes)],101);
+    $p=tempnam(sys_get_temp_dir(),'creative-fixture-');file_put_contents($p,$bytes);
+    az_creative_upload_chunk($a['id'],0,$p,101);unlink($p);
+    $m=['$asset'=>$a['id']];$photo=az_id();$card=az_id();
+    az_creative_save(['id'=>$photo,'kind'=>'photo','name'=>'Recovery photo','revision'=>0,
+        'data'=>['image'=>$m,'preview'=>$m,'width'=>100,'height'=>100,'layers'=>[['image'=>$m]]]],101);
+    az_creative_save(['id'=>$card,'kind'=>'card','revision'=>0,'name'=>'Recovery card',
+        'data'=>['design'=>['version'=>1,'size'=>'5x7','panels'=>[]],
+            'faces'=>array_fill_keys(['front','left','right','back'],$m)]],101);
+    echo json_encode([$photo,$card]);
+    """)
+    lock=app/"storage/schema-migration.lock"
+    backup=lock.with_name("schema-migration.library-fixture")
+    if lock.exists():lock.rename(backup)
+    lock.mkdir()
+    recovery=actor.new_page()
+    try:
+        recovery.goto(base+"creative-studio.php?tool=cards")
+        work=recovery.frame_locator("main iframe")
+        expect(work.get_by_role("heading",name="Recovery card",exact=True)).to_be_visible()
+        expect(work.locator("#cards-collection-status")).to_contain_text("temporarily unavailable")
+        expect(work.locator("#cards-collection-new")).to_be_disabled()
+        work.locator("#saved-link").click()
+        expect(work.get_by_role("heading",name="Recovery photo",exact=True)).to_be_visible()
+        expect(work.locator("#photos-collection-status")).to_contain_text("temporarily unavailable")
+    finally:
+        lock.rmdir()
+        if backup.exists():backup.rename(lock)
+    recovery.reload()
+    work=recovery.frame_locator("main iframe")
+    work.locator("#saved-link").click()
+    expect(work.locator("#photos-collection-new")).to_be_enabled()
+    expect(work.get_by_role("heading",name="Recovery photo",exact=True)).to_be_visible()
+    recovery.close()
+    fixture.php_fixture(app,"foreach(array_slice($argv,1) as $id) az_creative_remove_publication($id,101,1,true);",*seeded)
+    print("Library migration failure preserves existing projects; the next request repairs the library: PASS",base,flush=True)
+
+
 def check(browser,base,app,ids):
     club=fixture.php_fixture(app,"""
     az_social_save(['revision'=>0,'visibility'=>'public','handle'=>'library-creator'],101);
@@ -62,6 +104,7 @@ def check(browser,base,app,ids):
     creator=store.actor(browser,base,101);other_device=store.actor(browser,base,101)
     other=store.actor(browser,base,100);customer=store.actor(browser,base,102);guest=browser.new_context()
     creator.grant_permissions(["clipboard-read","clipboard-write"])
+    check_migration_fallback(creator,base,app)
     errors=[]
     page=creator.new_page();page.on("pageerror",lambda error:errors.append(str(error)))
     page.goto(base+"creative-studio.php?tool=cards")
@@ -166,6 +209,18 @@ def check(browser,base,app,ids):
     expect(device_ui.get_by_role("heading",name="No templates yet")).to_be_visible()
     device_ui.get_by_role("link",name="My Cards",exact=True).last.click()
     expect(device_ui.get_by_role("heading",name="Editable template copy")).to_be_visible()
+    # Narrow workspace navigation, a long collection title and the added card actions.
+    create_collection(device_ui,"cards","A long descriptive collection for mobile cards")
+    choose_collection(device_ui,"cards","All cards")
+    for width in (390,320):
+        device.set_viewport_size({"width":width,"height":844})
+        expect(device_ui.get_by_role("heading",name="Editable template copy")).to_be_visible()
+        assert device_ui.locator("body").evaluate("body=>document.documentElement.scrollWidth<=innerWidth+2")
+        device_ui.locator("#saved-link").click()
+        expect(device_ui.get_by_role("heading",name="Second portrait",exact=True)).to_be_visible()
+        assert device_ui.locator("body").evaluate("body=>document.documentElement.scrollWidth<=innerWidth+2")
+        device_ui.locator("#my-cards-link").click()
+    device.set_viewport_size({"width":1440,"height":1000})
     print("Editable reusable templates, asset retention, original independence, rename/delete and second device: PASS",base,flush=True)
 
     page.reload()

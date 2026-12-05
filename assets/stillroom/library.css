@@ -55,3 +55,17 @@
 .azh-public-gallery .gallery-pages{display:flex;gap:12px;flex-wrap:wrap;margin-top:18px}
 .azh-public-gallery .gallery-pages a{color:var(--gallery-accent,#922e60);font-weight:650}
 @media(max-width:520px){.azh-creative-library .library-fields{grid-template-columns:1fr}.library-collection-actions{width:100%;justify-content:flex-start}.library-collection-actions label{width:100%}.library-collection-actions select{flex:1}.library-collection-actions .button{min-width:0;font-size:12px}.azh-public-gallery .gallery-hero{gap:12px}}
+
+/* Compact labels and allow the tools to occupy a second row instead of
+   widening the entire editor iframe on very narrow phones. */
+@media(max-width:460px){
+  .app-header{flex-wrap:wrap;height:auto;min-height:55px;padding-block:5px}
+  .app-header .main-nav{flex:1 0 205px;min-width:0;justify-content:space-between}
+  .app-header .main-nav a{flex:1 1 auto;min-width:0;padding-inline:4px;font-size:12px}
+  .app-header .main-nav .nav-full{display:none}
+  .app-header .main-nav .nav-short{display:inline}
+  .app-header .top-actions{max-width:100%}
+  .app-header .top-actions:not(:has(> :not([hidden]))){display:none}
+  body:has(#editor:not([hidden])){display:flex;flex-direction:column;height:100dvh}
+  body:has(#editor:not([hidden])) .editor{flex:1 1 auto;height:auto;min-height:510px}
+}

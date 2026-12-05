@@ -25,11 +25,12 @@ function az_creative_library_db(): PDO
 {
     $db = az_creative_db();
     if (az_creative_library_ready($db)) return $db;
-    az_prepare_storage();
-    $lock = @fopen(AZ_STORAGE . '/schema-migration.lock', 'c+b');
-    if (!$lock) throw new AzHttpError(503, 'Creative library is temporarily unavailable.', 'creative_library_pending');
+    $lock = null;
     try {
-        if (!flock($lock, LOCK_EX)) throw new RuntimeException('Creative library upgrade unavailable.');
+        az_prepare_storage();
+        $lock = @fopen(AZ_STORAGE . '/schema-migration.lock', 'c+b');
+        if (!$lock || !flock($lock, LOCK_EX)) throw new RuntimeException('Creative library upgrade unavailable.');
+        if (az_creative_library_ready($db)) return $db;
         $mysql = $db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql';
         $owner = $mysql ? 'BIGINT UNSIGNED' : 'INTEGER';
         $text = $mysql ? 'LONGTEXT' : 'TEXT';
@@ -77,8 +78,10 @@ function az_creative_library_db(): PDO
         az_log_exception($error);
         throw new AzHttpError(503, 'The new library tools are temporarily unavailable. Your saved projects are unchanged.', 'creative_library_pending');
     } finally {
-        flock($lock, LOCK_UN);
-        fclose($lock);
+        if (is_resource($lock)) {
+            flock($lock, LOCK_UN);
+            fclose($lock);
+        }
     }
 }
 
