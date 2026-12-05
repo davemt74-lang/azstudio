@@ -94,7 +94,7 @@ function az_feed_engagement_source(array $viewer, string $origin, string $id): a
         $row = az_news_read($id, $viewer);
         $product = $row['product_id'] ? az_news_product($row['product_id']) : null;
         return ['origin' => $origin, 'id' => $id, 'ownerId' => (int)$row['author_id'],
-            'title' => $row['title'], 'body' => $row['body'], 'credit' => 'AZHottie Studio',
+            'title' => $row['title'], 'body' => $row['body'], 'credit' => 'AZHottie Studio', 'revision' => (int)$row['revision'],
             'publishedAt' => $row['published_at'], 'moduleLabel' => $product ? 'Products' : 'Studio posts',
             'originalUrl' => az_url('feed.php?post=' . $id), 'product' => $product,
             'kind' => $row['kind'],
@@ -109,7 +109,7 @@ function az_feed_engagement_source(array $viewer, string $origin, string $id): a
         $row = $q->fetch();
         if (!$row) throw new AzHttpError(404, 'This post is unavailable.', 'not_found');
         return ['origin' => $origin, 'id' => $id, 'ownerId' => (int)$row['creator_id'],
-            'title' => $row['title'], 'body' => $row['body'], 'credit' => $row['creator_name'],
+            'title' => $row['title'], 'body' => $row['body'], 'credit' => $row['creator_name'], 'revision' => (int)$row['revision'],
             'publishedAt' => $row['published_at'], 'moduleLabel' => 'Creator Club', 'product' => null,
             'originalUrl' => az_url('creator-club.php?creator=' . $row['creator_id'] . '#club-posts'),
             'coverUrl' => $row['photo_storage_name'] ? az_url('creator-club-media.php?post=' . $id . '&type=photo&v=' . $row['revision']) : null,

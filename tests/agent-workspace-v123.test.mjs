@@ -13,7 +13,7 @@ test('notification badge and safe deep links never navigate off site',()=>{
   assert.match(backend,/function az_agent_workspace_href/);
 });
 test('user header renders role-scoped bell, three tabs and focusable drawer on signed-in pages',()=>{
-  assert.match(header,/\$admin \|\| az_has_role\(\$user,'model'\)/);
+  assert.match(header,/az_agent_activity_available\(\$user\)/);
   assert.match(header,/id="azh-aw-bell"/);assert.match(header,/aria-controls="azh-aw-drawer"/);
   assert.match(header,/role="dialog" aria-modal="true"/);assert.match(header,/data-aw-tab="notifications"/);
   assert.match(header,/data-aw-tab="history"/);assert.match(header,/data-aw-tab="brain"/);

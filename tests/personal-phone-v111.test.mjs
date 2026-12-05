@@ -71,6 +71,6 @@ test('model editor offers library upload, signed-in camera and second-phone conn
 test('member navigation hides hamburger at desktop and forms use light surfaces',()=>{
   const css=read('../assets/universal-header.css');
   assert.match(css,/@media\(min-width:851px\)/);
-  assert.match(css,/azh-global-header__menu-toggle--member\{display:none!important\}/);
+  assert.match(css,/azh-global-header__menu-toggle--member:not\(\.azh-global-header__menu-toggle--floating\)\{display:none!important\}/);
   assert.match(read('../assets/form-light.css'),/color:#211b22!important/);
 });

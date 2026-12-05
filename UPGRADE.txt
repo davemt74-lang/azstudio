@@ -1,3 +1,5 @@
+1.77.0 adds Posts to user profiles, a Create post dialog in the feed, author deletion, and streamlined navigation. The database schema remains 73. Extract the flat deploy archive into the current installation, preserving configuration, database, and private storage.
+
 1.76.0 adds monthly Club subscriptions through Stripe Checkout. Schema 72 upgrades automatically to 73. Keep your configuration, database, and private storage. Configure the Club events and customer portal listed under Shop → Stripe payments, then enable Club subscriptions and verify a test payment before enabling live payments.
 
 1.75.0 adds saved cards to posts with a 3D viewer and a Club / Subscriptions audience control in model posts. Schema 71 upgrades automatically to 72. Extract the flat deploy archive into the folder containing index.php while preserving configuration, database, and private storage.

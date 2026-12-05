@@ -30,6 +30,8 @@ try{
     $creator=filter_var($_POST['creator']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]])?:0;
     $return=$text('returnTo',$text('return','club'));
     $destination=$return==='mine'?'creator-club-workspace.php':($creator>0?'creator-club.php?creator='.$creator:'creator-clubs.php');
+    $fromFeed=$return==='feed'&&$action==='postSave';
+    if($fromFeed)$destination='feed.php';
     if($return==='mine'){
         $feedCreator=az_integer($_POST['feedCreator']??0,0,PHP_INT_MAX,'Creator filter');
         $feedView=$text('feedView','all');$feedCursor=$text('feedCursor');
@@ -97,7 +99,7 @@ try{
         az_creator_club_revoke_access($user,$text('id'));
     }else throw new AzHttpError(400,'Unknown action.','invalid_action');
     if($action!=='readPost')try{az_commerce_dispatch(45);}catch(Throwable $deliveryError){az_log_exception($deliveryError);}
-    $destination.=(str_contains($destination,'?')?'&':'?').'done=1';
+    $destination.=$fromFeed?'?posted='.($intent==='submit'?'review':'draft'):(str_contains($destination,'?')?'&':'?').'done=1';
     if($action==='readPost')$destination.='#club-updates';
     if($wantsJson)az_json(['ok'=>true,'redirect'=>$destination,'result'=>$result]);
     az_redirect($destination);

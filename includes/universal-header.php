@@ -7,20 +7,16 @@ require_once __DIR__ . '/header-cart.php';
  * Include assets/universal-header.css in <head>; script is emitted here once.
  * No admin destinations are emitted for non-admin accounts.
  */
-function az_render_universal_header(string $current, ?array $user = null, bool $installed = true): void
+function az_render_universal_header(string $current, ?array $user = null, bool $installed = true, ?string $composeHref = null, ?bool $workspaceSidebar = null): void
 {
-    $admin = $user !== null && az_has_role($user, 'admin');
     if($current==='cart')$current='shop';
-    $liveEditor = $user !== null && az_has_role($user, 'editor');
-    $team = $user !== null && ($admin || $liveEditor || az_has_role($user, 'model') || az_has_role($user, 'professional'));
-    $current = in_array($current, ['shop-admin','shop-categories','shop-payments','shop-orders','index','about','shop-admin','shop-categories','shop-payments','shop-orders','feed','feed-moderation','news-admin','watch','dashboard','agent-chat','calendar','classes','appointments','account','user','settings','accounts','my-work','my-media','my-videos','my-editor','my-camera','productions','director','library','interview','editor','profiles','questionnaires','videos','user-submissions','admin','login','signup','install','phone','apply','casting','admin-studio','live-director','live-productions','live','live-shows','commerce','shop','shop-homepage-editor','creator-club-admin','creator-clubs','creator-club','creator-club-workspace','creator-analytics','publishing','wishlist','model-wishlist','creative-studio'], true) ? $current : 'index';
-    $studioCurrent = in_array($current, ['productions','director','library','interview','editor','profiles','questionnaires','videos','user-submissions','accounts','admin','casting','shop-homepage-editor','creator-club-admin','creator-analytics','publishing','wishlist','model-wishlist'], true);
+    $current = in_array($current, ['shop-admin','shop-categories','shop-payments','shop-orders','shop-mail-admin','shop-cart-admin','shop-coupons','shop-promotions','shop-card-reviews','shop-print-jobs','index','about','feed','feed-moderation','news-admin','watch','dashboard','agent-chat','calendar','classes','appointments','account','user','settings','accounts','my-work','my-media','my-videos','my-editor','my-camera','productions','director','library','interview','editor','profiles','questionnaires','videos','user-submissions','admin','login','signup','install','phone','apply','casting','admin-studio','live-director','live-productions','live','live-shows','commerce','shop','shop-homepage-editor','creator-club-admin','creator-clubs','creator-club','creator-club-workspace','creator-analytics','publishing','wishlist','model-wishlist','creative-studio'], true) ? $current : 'index';
     $item = static function (string $href, string $label, bool $active = false): string {
         return '<a class="azh-nav-link' . ($active ? ' is-active' : '') . '" href="' . az_h($href) . '"' . ($active ? ' aria-current="page"' : '') . '>' . az_h($label) . '</a>';
     };
     $signedIn = $user !== null;
-    $hasWorkspace = in_array($current, [
-        'feed','feed-moderation','news-admin','dashboard','admin-studio','live-director','live-productions','live','live-shows','agent-chat','commerce','account','user','settings','accounts','calendar','classes','appointments','my-work','my-media','my-videos','my-editor','my-camera',
+    $hasWorkspace = $workspaceSidebar ?? in_array($current, [
+        'feed','feed-moderation','news-admin','dashboard','admin-studio','live-productions','live','agent-chat','commerce','account','settings','accounts','calendar','classes','appointments','my-work','my-media','my-videos','my-editor','my-camera',
         'productions','director','library','interview','editor','profiles','questionnaires','videos','user-submissions','admin','casting','shop-homepage-editor','creator-club-admin','creator-clubs','creator-club','creator-club-workspace','creator-analytics','publishing',
     ], true);
     if ($signedIn && !function_exists('az_render_member_nav_links')) {
@@ -31,9 +27,7 @@ function az_render_universal_header(string $current, ?array $user = null, bool $
 <header id="azh-global-header" class="azh-global-header" data-authenticated="<?= $signedIn ? 'true' : 'false' ?>">
   <div class="azh-global-header__inner">
     <?php if ($signedIn): ?>
-      <?php if ($current !== 'user' && $current !== 'live-director' && $current !== 'live-shows'): ?>
-        <button id="azh-member-menu-button" class="azh-global-header__menu-toggle azh-global-header__menu-toggle--member" type="button" aria-label="Open sidebar navigation" aria-controls="azh-side-navigation" aria-expanded="<?= $hasWorkspace ? 'true' : 'false' ?>" aria-haspopup="false"><span aria-hidden="true">☰</span></button>
-      <?php endif; ?>
+      <button id="azh-member-menu-button" class="azh-global-header__menu-toggle azh-global-header__menu-toggle--member<?= $hasWorkspace ? '' : ' azh-global-header__menu-toggle--floating' ?>" type="button" aria-label="Open sidebar navigation" aria-controls="azh-side-navigation" aria-expanded="<?= $hasWorkspace ? 'true' : 'false' ?>" aria-haspopup="false"><span aria-hidden="true">☰</span></button>
     <?php else: ?>
       <button class="azh-global-header__menu-toggle" type="button" aria-label="Open navigation" aria-controls="azh-global-navigation" aria-expanded="false"><span aria-hidden="true">☰</span><span class="azh-menu-label">Menu</span></button>
     <?php endif; ?>
@@ -55,6 +49,7 @@ function az_render_universal_header(string $current, ?array $user = null, bool $
     <?php endif; ?>
     <div class="azh-header-actions">
     <?php if ($signedIn): ?>
+      <?php if ($composeHref): ?><a class="azh-feed-create-link" href="<?= az_h(az_url($composeHref)) ?>" data-open-feed-composer aria-label="Create post" aria-haspopup="dialog" aria-controls="azh-feed-composer"><span aria-hidden="true">+</span><span>Create post</span></a><?php endif; ?>
       <?php if (az_agent_activity_available($user)): ?>
       <button type="button" id="azh-aw-bell" class="azh-aw-bell" aria-label="Open agent notifications" aria-controls="azh-aw-drawer" aria-expanded="false" title="Agent notifications">
         <svg viewBox="0 0 24 24" aria-hidden="true" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>
@@ -66,15 +61,11 @@ function az_render_universal_header(string $current, ?array $user = null, bool $
         <summary aria-label="Open account menu"><span class="azh-account-avatar"><?php if(!empty($social['avatar_storage_name'])):?><img src="<?= az_h(az_url('user-media.php?u='.(int)$user['id'].'&type=avatar')) ?>" alt=""><?php else: ?><?= az_h(strtoupper(substr((string)$user['name'],0,1))) ?><?php endif;?></span><span class="azh-account-menu__name"><?= az_h($memberName) ?></span><span aria-hidden="true" class="azh-account-menu__chevron">⌄</span></summary>
         <div class="azh-account-menu__panel" role="group" aria-label="Account actions">
           <strong><?= az_h($memberName) ?></strong><small>AZHottie member</small>
-          <a href="<?= az_h(az_url('feed.php')) ?>">News feed</a>
           <a href="<?= az_h(az_url('user.php')) ?>">My profile</a>
-          <a href="<?= az_h(az_url('account-settings.php')) ?>">Account settings</a>
+          <a href="<?= az_h(az_url('account-settings.php')) ?>"<?= $current === 'settings' ? ' aria-current="page"' : '' ?>>Account settings</a>
           <a href="<?= az_h(az_url('wishlist.php')) ?>"<?= $current === 'wishlist' ? ' aria-current="page"' : '' ?>>My wishlist</a>
+          <a href="<?= az_h(az_url('shop-orders.php')) ?>">My orders</a>
           <a href="<?= az_h(az_url('shop-notifications.php')) ?>">Order updates</a>
-          <?php if ($admin || $liveEditor): ?><a href="<?= az_h(az_url('admin-studio.php')) ?>">Admin Studio</a><?php endif; ?>
-          <?php if ($team): ?><a href="<?= az_h(az_url('my-media.php')) ?>">My media gallery</a><a href="<?= az_h(az_url('creative-studio.php')) ?>">Photo Editor &amp; Card Builder</a><?php endif; ?>
-          <?php if ($admin || az_has_role($user,'model')): ?><a href="<?= az_h(az_url('commerce.php')) ?>">Commerce</a><?php endif; ?>
-          <?php if ($admin || az_has_role($user, 'model')): ?><a href="<?= az_h(az_url('my-videos.php')) ?>">My Videos</a><?php endif; ?>
           <form method="post" action="<?= az_h(az_url('logout.php')) ?>"><input type="hidden" name="csrf" value="<?= az_h(az_csrf_token()) ?>"><button type="submit">Sign out</button></form>
         </div>
       </details>
@@ -102,10 +93,10 @@ function az_render_universal_header(string $current, ?array $user = null, bool $
 <script type="module" src="assets/agent-workspace.js?v=1.69.0"></script>
 <?php endif; ?>
 <?php if ($signedIn && !$hasWorkspace): ?>
-  <link rel="stylesheet" href="assets/member-layout.css?v=1.57.1">
+  <link rel="stylesheet" href="assets/member-layout.css?v=1.77.0">
   <aside class="azh-floating-sidebar" id="azh-side-navigation" aria-label="Workspace sidebar" hidden><?php az_render_member_nav_links($current, $user); ?></aside>
 <?php endif; ?>
-<script defer src="assets/universal-header.js?v=1.57.1"></script>
+<script defer src="assets/universal-header.js?v=1.77.0"></script>
 <script defer src="<?= az_h(az_url('assets/header-cart.js?v=1.69.0')) ?>"></script>
 
 <?php

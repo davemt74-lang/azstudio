@@ -1,10 +1,10 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/includes/bootstrap.php';
-require_once __DIR__ . '/includes/creative-card-links.php';
 require_once __DIR__ . '/includes/universal-header.php';
 require_once __DIR__ . '/includes/member-layout.php';
-require_once __DIR__ . '/includes/watch-views.php';
+require_once __DIR__ . '/includes/news-feed-view.php';
+require_once __DIR__ . '/includes/feed-composer-view.php';
 
 $user = az_require_auth();
 $admin = az_has_role($user, 'admin');
@@ -30,6 +30,14 @@ try {
     $error = 'The news feed is temporarily unavailable. Please try again shortly.';
 }
 $olderUrl = $feed && $feed['nextCursor'] ? 'feed.php?' . http_build_query(['source' => $feed['source'], 'search' => $feed['search'], 'cursor' => $feed['nextCursor']]) : null;
+$composerLink = $feed ? ($admin ? 'news-admin.php' : (az_has_role($user, 'model') ? 'creator-club.php#club-create' : null)) : null;
+$notice = match ($_GET['posted'] ?? '') {
+    'published' => 'Your post is published.',
+    'draft' => 'Your draft is saved.',
+    'review' => 'Your post was submitted for review.',
+    'deleted' => 'Your post was deleted.',
+    default => null,
+};
 ?><!doctype html>
 <html lang="en">
 <head>
@@ -40,22 +48,25 @@ $olderUrl = $feed && $feed['nextCursor'] ? 'feed.php?' . http_build_query(['sour
   <title><?= az_h($article ? $article['title'] : 'News feed') ?> · AZHottie</title>
   <link rel="icon" href="assets/favicon.svg">
   <link rel="stylesheet" href="assets/style.css">
-  <link rel="stylesheet" href="assets/universal-header.css?v=1.18.1">
-  <link rel="stylesheet" href="assets/member-layout.css?v=1.57.1">
-  <link rel="stylesheet" href="assets/news-feed.css?v=1.61.0">
+  <link rel="stylesheet" href="assets/universal-header.css?v=1.77.0">
+  <link rel="stylesheet" href="assets/news-feed.css?v=1.77.0">
   <link rel="stylesheet" href="assets/post-card.css?v=1.75.0">
   <link rel="stylesheet" href="assets/feed-engagement.css?v=1.62.0">
+  <?php if ($composerLink && az_has_role($user, 'model')): ?><link rel="stylesheet" href="assets/creator-club.css?v=1.61.0"><?php endif; ?>
 </head>
 <body data-page="feed">
-<?php az_render_universal_header('feed', $user); az_render_member_layout_open('feed', $user); ?>
-<main class="azh-news-page" id="main-content">
+<?php az_render_universal_header('feed', $user, composeHref: $composerLink); az_render_member_layout_open('feed', $user, $feed === null); ?>
+<main class="azh-news-page<?= $feed ? ' azh-news-stream' : '' ?>" id="main-content"<?= $feed ? ' data-post-stream="feed"' : '' ?>>
   <?php if ($error !== ''): ?>
     <section class="azh-feed-empty" role="alert"><h1>Feed unavailable</h1><p><?= az_h($error) ?></p><a class="azh-news-button" href="feed.php">Back to the feed</a></section>
   <?php elseif ($article): ?>
     <a class="azh-news-back" href="feed.php">Back to the news feed</a>
     <?php if ($preview): ?><div class="azh-news-preview-note" role="status">Post preview <a href="news-admin.php?edit=<?= az_h($article['id']) ?>">Continue editing</a></div><?php endif; ?>
     <article class="azh-news-article">
-      <div class="azh-news-meta"><span class="azh-feed-source" data-module="news">News</span><span>AZHottie Studio</span><?php if ($article['published_at']): ?><time datetime="<?= az_h($article['published_at']) ?>"><?= az_h(az_watch_date($article['published_at'])) ?></time><?php endif; ?></div>
+      <div class="azh-news-meta"><span class="azh-feed-source" data-module="news">News</span><span>AZHottie Studio</span><?php if ($article['published_at']): ?><time datetime="<?= az_h($article['published_at']) ?>"><?= az_h(az_watch_date($article['published_at'])) ?></time><?php endif; ?>
+        <?php az_render_post_menu(['origin' => 'news', 'id' => $article['id'], 'ownerId' => $article['author_id'], 'revision' => $article['revision'],
+            'url' => $preview ? null : az_url('feed-post.php?origin=news&id=' . $article['id']), 'linkLabel' => 'Open conversation'], $user); ?>
+      </div>
       <?php if ($article['title'] !== ''): ?><h1><?= az_h($article['title']) ?></h1><?php else: ?><h1 class="sr-only">AZHottie Studio post</h1><?php endif; ?>
       <?php if ($article['summary'] !== ''): ?><p class="azh-news-summary"><?= az_h($article['summary']) ?></p><?php endif; ?>
       <?php if ($article['cover_storage_name']): ?><img class="azh-news-cover" src="news-media.php?id=<?= az_h($article['id']) ?>&amp;v=<?= (int)$article['revision'] ?><?= $preview ? '&amp;preview=1' : '' ?>" alt="<?= az_h($article['cover_alt'] ?: $article['title']) ?>"><?php endif; ?>
@@ -69,48 +80,12 @@ $olderUrl = $feed && $feed['nextCursor'] ? 'feed.php?' . http_build_query(['sour
       <?php if (!$preview): az_render_feed_engagement('news', $article['id'], $user); endif; ?>
     </article>
   <?php else: ?>
-    <header class="azh-news-heading">
-      <div><p class="azh-news-eyebrow">AZHOTTIE COMMUNITY</p><h1>Your news feed<span>.</span></h1><p>Studio updates, creator posts, interviews, and videos.</p></div>
-      <?php if ($admin): ?><a class="azh-news-button" href="news-admin.php">Create post</a><?php elseif (az_has_role($user, 'model')): ?><a class="azh-news-button" href="creator-club.php#club-create">Create post</a><?php endif; ?>
-    </header>
-    <div class="azh-feed-toolbar">
-      <nav class="azh-feed-filters" aria-label="Feed sources">
-        <?php foreach (['all' => 'All posts', 'news' => 'Studio posts', 'club' => 'Creator Clubs', 'production' => 'Interviews & edits', 'creator' => 'Model videos', 'products' => 'Products','promotions'=>'Shop offers'] as $key => $label): ?>
-          <a href="feed.php?<?= az_h(http_build_query(['source' => $key, 'search' => $feed['search']])) ?>"<?= $feed['source'] === $key ? ' aria-current="page"' : '' ?>><?= az_h($label) ?></a>
-        <?php endforeach; ?>
-      </nav>
-      <form class="azh-feed-search" method="get" action="feed.php" role="search">
-        <label class="sr-only" for="feed-search">Search the news feed</label>
-        <input type="hidden" name="source" value="<?= az_h($feed['source']) ?>">
-        <input type="search" id="feed-search" name="search" value="<?= az_h($feed['search']) ?>" maxlength="120" placeholder="Search the feed">
-        <button type="submit">Search</button>
-      </form>
-    </div>
+    <h1 class="sr-only">Your news feed.</h1>
     <?php if (!$feed['posts']): ?>
       <section class="azh-feed-empty"><h2><?= $feed['search'] !== '' ? 'No posts found' : 'You’re all caught up' ?></h2><p><?= $feed['search'] !== '' ? 'Try another search or browse all posts.' : 'New studio posts and published videos will appear here.' ?></p><?php if ($feed['search'] !== '' || $feed['source'] !== 'all' || $feed['page'] > 1): ?><a class="azh-news-button azh-news-button-quiet" href="feed.php">See all posts</a><?php endif; ?></section>
     <?php else: ?>
-      <div class="azh-feed-layout">
-        <div class="azh-feed-posts">
-          <?php foreach ($feed['posts'] as $post): ?>
-            <article class="azh-feed-card" data-post-id="<?= az_h($post['id']) ?>" data-post-key="<?= az_h($post['origin'] . '/' . $post['id']) ?>">
-              <div class="azh-news-meta"><span class="azh-feed-source" data-module="<?= az_h($post['module']) ?>"><?= az_h($post['moduleLabel']) ?></span><span><?= az_h($post['credit']) ?></span><time datetime="<?= az_h($post['publishedAt']) ?>"><?= az_h(az_watch_date($post['publishedAt'])) ?></time></div>
-              <?php if ($post['title'] !== ''): ?><h2><a href="<?= az_h($post['url']) ?>"><?= az_h($post['title']) ?></a></h2><?php endif; ?>
-              <?php if ($post['origin'] === 'club'): ?><p class="azh-feed-audience"><?= az_h($post['audienceLabel']) ?></p><?php endif; ?>
-              <?php if ($post['excerpt'] !== ''): ?><p class="azh-feed-excerpt"><?= az_h($post['excerpt']) ?></p><?php endif; ?>
-              <?php if ($post['origin'] === 'news' && $post['kind'] === 'card') az_render_news_post_card($post['id']); ?>
-              <?php if ($post['mediaUrl']): ?>
-                <div class="watch-player azh-feed-player"><video controls playsinline preload="none" src="<?= az_h($post['mediaUrl']) ?>"<?= $post['coverUrl'] ? ' poster="' . az_h($post['coverUrl']) . '"' : '' ?><?php if (in_array($post['origin'], ['production', 'creator'], true)): ?> data-engagement-kind="<?= az_h($post['origin']) ?>" data-engagement-id="<?= az_h($post['id']) ?>" data-engagement-csrf="<?= az_h(az_csrf_token()) ?>"<?php endif; ?> aria-label="<?= az_h($post['title'] ?: 'Post video') ?>"></video></div>
-              <?php elseif ($post['coverUrl']): ?>
-                <a class="azh-feed-cover-link" href="<?= az_h($post['url']) ?>"><img class="azh-news-cover" src="<?= az_h($post['coverUrl']) ?>" alt="<?= az_h($post['coverAlt'] ?: $post['title']) ?>" loading="lazy"></a>
-              <?php endif; ?>
-              <?php if ($post['product']): ?><div class="azh-feed-product"><strong><?= az_h($post['product']['title']) ?></strong><span>$<?= number_format($post['product']['priceCents'] / 100, 2) ?> USD</span></div><?php endif; ?>
-              <div class="azh-feed-card-foot"><a href="<?= az_h($post['url']) ?>"><?= $post['product'] ? 'View product' : ($post['origin'] === 'club' ? 'Visit club' : ($post['origin'] === 'news' ? 'Open post' : ($post['origin']==='promotion'?'Shop offer':'Open video'))) ?></a><?php if ($post['mediaUrl'] && $post['durationMs'] > 0): ?><span><?= az_h(az_watch_duration($post['durationMs'])) ?></span><?php endif; ?></div>
-              <?php if ($post['origin'] === 'club') az_render_creative_club_card($post['id'], $user); ?>
-              <?php az_render_feed_engagement($post['origin'], $post['id'], $user); ?>
-            </article>
-          <?php endforeach; ?>
-        </div>
-        <aside class="azh-feed-aside" aria-label="Your AZHottie workspace"><h2>Your AZHottie</h2><a href="dashboard.php">My dashboard</a><a href="shop.php">Shop the collection</a><?php if (az_has_role($user, 'model')): ?><a href="my-videos.php">My Videos</a><?php endif; ?><?php if ($admin): ?><a href="news-admin.php">Manage news posts</a><a href="admin-studio.php">Admin Studio</a><?php endif; ?></aside>
+      <div class="azh-feed-posts">
+        <?php foreach ($feed['posts'] as $post) az_render_feed_post($post, $user); ?>
       </div>
     <?php endif; ?>
     <div class="azh-news-pagination" aria-label="More feed posts">
@@ -119,7 +94,9 @@ $olderUrl = $feed && $feed['nextCursor'] ? 'feed.php?' . http_build_query(['sour
     </div>
   <?php endif; ?>
 </main>
-<?php az_render_member_layout_close(); ?>
-<script type="module" src="assets/news-feed.js?v=1.62.0"></script>
+<?php az_render_member_layout_close($feed === null); ?>
+<?php if ($composerLink) az_render_feed_composer($user); ?>
+<?php if ($feed && $notice): ?><p class="azh-feed-notice" data-feed-notice role="status"><?= az_h($notice) ?></p><?php endif; ?>
+<script type="module" src="assets/news-feed.js?v=1.77.0"></script>
 </body>
 </html>

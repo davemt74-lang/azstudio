@@ -53,9 +53,9 @@ test('All page shells call one universal header and load its common stylesheet',
 });
 test('Header includes role-sensitive navigation and accessible mobile toggling',()=>{
  const php=read('includes/universal-header.php');
- assert.match(php,/az_has_role\(\$user, 'admin'\)/);
- assert.match(php,/az_has_role\(\$user, 'model'\)/);
- assert.match(php,/az_has_role\(\$user, 'professional'\)/);
+ assert.match(php,/az_render_member_nav_links\(\$current, \$user\)/);
+ const sidebar=read('includes/member-layout.php');
+ for (const role of ['admin', 'model', 'professional']) assert.ok(sidebar.includes(`az_has_role($user, '${role}')`));
  assert.match(php,/aria-expanded="false"/);
  const js=read('assets/universal-header.js');
  assert.match(js,/aria-expanded/);

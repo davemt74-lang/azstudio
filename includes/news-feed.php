@@ -79,7 +79,7 @@ function az_post_photo_upload(array $photo): ?array
 function az_news_row(string $id): array
 {
     if (!az_valid_id($id)) throw new AzHttpError(404, 'This post is unavailable.', 'not_found');
-    $q = az_db()->prepare('SELECT * FROM news_posts WHERE id=?');
+    $q = az_db()->prepare("SELECT * FROM news_posts WHERE id=? AND state<>'deleted'");
     $q->execute([$id]);
     $row = $q->fetch();
     if (!$row) throw new AzHttpError(404, 'This post is unavailable.', 'not_found');
@@ -122,6 +122,7 @@ function az_news_save(array $body, array $actor, ?array $cover = null): array
     $q = az_db()->prepare('SELECT * FROM news_posts WHERE id=?');
     $q->execute([$id]);
     $old = $q->fetch() ?: null;
+    if (($old['state'] ?? '') === 'deleted') throw new AzHttpError(404, 'This post is unavailable.', 'not_found');
     if (($old && (int)$old['revision'] !== $revision) || (!$old && $revision !== 0)) {
         throw new AzHttpError(409, 'This post changed in another tab. Copy your edits and reload the saved post.', 'revision_conflict');
     }
@@ -250,7 +251,7 @@ function az_news_source_module(array $row): array
 }
 
 /** Published sources are read directly, so edits and withdrawals appear without a second copy. */
-function az_member_news_feed(array $viewer, array $query): array
+function az_member_news_feed(array $viewer, array $query, ?int $authorId = null): array
 {
     az_creator_club_require_active($viewer, az_db());
     $source = az_enum($query['source'] ?? 'all', ['all', 'news', 'production', 'creator', 'club', 'products','promotions'], 'Feed filter');
@@ -258,7 +259,9 @@ function az_member_news_feed(array $viewer, array $query): array
     $page = az_integer($query['page'] ?? 1, 1, 100000, 'Page');
     $now = az_now();
     $cursor = az_text($query['cursor'] ?? '', 1024, 'Feed page');
-    $scope = hash('sha256', json_encode([(int)$viewer['id'], $source, $search]));
+    $scopeParts = [(int)$viewer['id'], $source, $search];
+    if ($authorId !== null) $scopeParts[] = $authorId;
+    $scope = hash('sha256', json_encode($scopeParts));
     $after = null;
     if ($cursor !== '') {
         $raw = base64_decode(strtr($cursor, '-_', '+/'), true);
@@ -278,29 +281,29 @@ function az_member_news_feed(array $viewer, array $query): array
     if ($productArgs) $productWhere .= ' OR n.product_id IN (' . implode(',', array_fill(0, count($productArgs), '?')) . ')';
     [$clubWhere, $clubArgs] = az_creator_club_feed_predicate($viewer, $now, true);
     $parts = [
-        "SELECT n.id,n.title,n.body AS description,n.summary,'AZHottie Studio' AS credit,n.published_at,n.updated_at,
+        'news' => "SELECT n.id,n.title,n.body AS description,n.summary,'AZHottie Studio' AS credit,n.published_at,n.updated_at,
             COALESCE(m.duration_ms,0) AS duration_ms,COALESCE(m.mime_type,'') AS mime_type,
             COALESCE(n.cover_storage_name,m.cover_storage_name) AS cover_storage_name,n.cover_alt,n.revision AS source_revision,
-            'news' AS origin,'' AS source_edit_json,NULL AS project_id,0 AS owner_id,n.kind,n.product_id,'' AS audience
+            'news' AS origin,'' AS source_edit_json,NULL AS project_id,n.author_id AS owner_id,n.kind,n.product_id,'' AS audience
             FROM news_posts n JOIN users u ON u.id=n.author_id
             LEFT JOIN personal_media m ON m.id=n.media_id AND m.user_id=n.media_owner_id AND m.revision=n.media_revision
             WHERE n.state='published' AND n.published_at IS NOT NULL AND u.status='active'
             AND (n.media_id IS NULL OR (m.id IS NOT NULL AND EXISTS(SELECT 1 FROM users mu WHERE mu.id=n.media_owner_id AND mu.status='active'))) AND ($productWhere)",
-        "SELECT v.id,v.fan_title AS title,v.fan_description AS description,'' AS summary,v.fan_credit AS credit,
+        'production' => "SELECT v.id,v.fan_title AS title,v.fan_description AS description,'' AS summary,v.fan_credit AS credit,
             v.fan_published_at AS published_at,v.fan_updated_at AS updated_at,v.duration_ms,v.mime_type,
             v.cover_storage_name,'' AS cover_alt,v.revision AS source_revision,'production' AS origin,v.source_edit_json,
             p.id AS project_id,v.owner_id,'video' AS kind,NULL AS product_id,'' AS audience
             FROM finished_videos v JOIN interviews i ON i.id=v.interview_id JOIN users u ON u.id=v.owner_id
             LEFT JOIN production_projects p ON p.interview_id=i.id AND p.owner_id=v.owner_id
             WHERE " . az_public_video_conditions(),
-        "SELECT v.id,v.title,v.description,'' AS summary,v.public_credit AS credit,v.published_at,v.updated_at,
+        'creator' => "SELECT v.id,v.title,v.description,'' AS summary,v.public_credit AS credit,v.published_at,v.updated_at,
             m.duration_ms,m.mime_type,m.cover_storage_name,'' AS cover_alt,m.revision AS source_revision,
             'creator' AS origin,'' AS source_edit_json,NULL AS project_id,0 AS owner_id,
             'video' AS kind,NULL AS product_id,'' AS audience
             FROM model_videos v JOIN personal_media m ON m.id=v.media_id AND m.user_id=v.user_id JOIN users u ON u.id=v.user_id
             WHERE v.status='published' AND v.published_at IS NOT NULL AND v.rights_confirmed=1 AND u.status='active'
             AND EXISTS(SELECT 1 FROM user_roles ur WHERE ur.user_id=v.user_id AND ur.role='model')",
-        "SELECT p.id,p.title,p.body AS description,'' AS summary," . az_creator_club_name_sql() . " AS credit,
+        'club' => "SELECT p.id,p.title,p.body AS description,'' AS summary," . az_creator_club_name_sql() . " AS credit,
             p.published_at,p.updated_at,COALESCE(m.duration_ms,0) AS duration_ms,COALESCE(m.mime_type,'') AS mime_type,
             p.photo_storage_name AS cover_storage_name,p.photo_alt AS cover_alt,p.revision AS source_revision,
             'club' AS origin,'' AS source_edit_json,NULL AS project_id,p.creator_id AS owner_id,
@@ -310,12 +313,20 @@ function az_member_news_feed(array $viewer, array $query): array
             LEFT JOIN personal_media m ON m.id=p.media_id AND m.user_id=p.creator_id
             WHERE $clubWhere",
     ];
-    $saleIds=array_column(array_filter(az_sale_public_campaigns(),static fn(array $s):bool=>(bool)$s['show_feed']),'id');
-    if($saleIds)$parts[]="SELECT s.id,s.title,s.description,'' AS summary,'AZHottie Shop' AS credit,s.published_at,s.updated_at,0 AS duration_ms,'' AS mime_type,
-        NULL AS cover_storage_name,'' AS cover_alt,s.revision AS source_revision,'promotion' AS origin,'' AS source_edit_json,NULL AS project_id,s.created_by AS owner_id,'post' AS kind,NULL AS product_id,'' AS audience
-        FROM shop_sale_campaigns s WHERE s.id IN (".implode(',',array_map(static fn($id)=>az_db()->quote($id),$saleIds)).')';
+    if ($authorId === null) {
+        $saleIds = array_column(array_filter(az_sale_public_campaigns(), static fn(array $s): bool => (bool)$s['show_feed']), 'id');
+        if ($saleIds) $parts[] = "SELECT s.id,s.title,s.description,'' AS summary,'AZHottie Shop' AS credit,s.published_at,s.updated_at,0 AS duration_ms,'' AS mime_type,
+            NULL AS cover_storage_name,'' AS cover_alt,s.revision AS source_revision,'promotion' AS origin,'' AS source_edit_json,NULL AS project_id,s.created_by AS owner_id,'post' AS kind,NULL AS product_id,'' AS audience
+            FROM shop_sale_campaigns s WHERE s.id IN (" . implode(',', array_map(static fn($id) => az_db()->quote($id), $saleIds)) . ')';
+    } else {
+        $parts = [$parts['news'], $parts['club']];
+    }
     $from = ' FROM (' . implode(' UNION ALL ', $parts) . ') AS posts WHERE published_at<=?';
     $args = [...$productArgs, ...$clubArgs, $now];
+    if ($authorId !== null) {
+        $from .= ' AND owner_id=?';
+        $args[] = $authorId;
+    }
     if($source==='promotions'){$from.=" AND origin='promotion'";}
     elseif ($source === 'products') {
         $from .= " AND origin='news' AND kind='product'";
@@ -362,10 +373,12 @@ function az_member_news_feed(array $viewer, array $query): array
         if ($product) $cover = $product['images'][0]['src'] ?? null;
         $posts[] = [
             'id' => $row['id'], 'title' => (string)$row['title'], 'origin' => $row['origin'],
+            'ownerId' => (int)$row['owner_id'], 'revision' => (int)$row['source_revision'],
             'excerpt' => $news || $club ? (string)$row['description'] : az_news_excerpt((string)$row['description']),
             'credit' => $row['credit'] ?: 'AZHottie Studio', 'publishedAt' => $row['published_at'],
             'module' => $module, 'moduleLabel' => $label, 'durationMs' => (int)$row['duration_ms'],
             'url' => $url, 'mediaUrl' => $row['kind'] === 'video' ? az_url($endpoint . '?' . $identity . '&type=' . ($row['origin'] === 'production' ? 'finished' : 'video')) : null,
+            'profileUrl' => $club ? az_url('user.php?id=' . (int)$row['owner_id'] . '#profile-posts') : null,
             'coverUrl' => $cover, 'coverAlt' => $row['cover_alt'], 'kind' => $row['kind'],
             'audienceLabel' => $club ? ($row['audience'] === 'followers' ? 'Free followers' : 'Tier members') : 'AZHottie members',
             'product' => $product,

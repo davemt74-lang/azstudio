@@ -196,8 +196,12 @@ function az_shop_auth_return(mixed $value): string
     if (!is_string($value) || strlen($value) > 800 || preg_match('/[\x00-\x20\\\\]/', $value)) return '';
     if ($value === 'live.php') return 'live.php';
     $url = parse_url($value);
-    if (!is_array($url) || array_diff(array_keys($url), ['path', 'query']) || !in_array($url['path'] ?? '', ['wishlist.php','shop-product.php','shop-checkout.php', 'shop-orders.php', 'cart.php','shop-cart-order.php','shop-notifications.php'], true)) return '';
+    if (!is_array($url) || array_diff(array_keys($url), ['path', 'query']) || !in_array($url['path'] ?? '', ['user.php','wishlist.php','shop-product.php','shop-checkout.php', 'shop-orders.php', 'cart.php','shop-cart-order.php','shop-notifications.php'], true)) return '';
     parse_str($url['query'] ?? '', $query);
+    if ($url['path'] === 'user.php') {
+        $id = filter_var($query['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        return $id ? 'user.php?id=' . $id : '';
+    }
     if ($url['path'] === 'wishlist.php') return 'wishlist.php' . (($query['list'] ?? '') === 'model' ? '?list=model' : '');
     if ($url['path'] === 'shop-product.php') {
         if (!is_string($query['id'] ?? null) || !az_valid_id($query['id'])) return '';

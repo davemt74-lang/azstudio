@@ -6,7 +6,8 @@ declare(strict_types=1);
  */
 function az_is_admin_workspace_page(string $page, array $user): bool
 {
-    return in_array($page, ['shop-admin','shop-categories','shop-payments','shop-mail-admin','shop-cart-admin','shop-coupons','shop-promotions','feed-moderation','news-admin','admin-studio','live-director','live-productions','productions','director','library','interview','editor','profiles','casting','questionnaires','videos','user-submissions','publishing','commerce','shop-homepage-editor','accounts','admin','creator-club-admin'], true)
+    return in_array($page, ['shop-admin','shop-categories','shop-payments','shop-mail-admin','shop-cart-admin','shop-coupons','shop-promotions','shop-card-reviews','shop-print-jobs','feed-moderation','news-admin','admin-studio','live-director','live-productions','productions','director','library','interview','editor','profiles','casting','questionnaires','videos','user-submissions','publishing','shop-homepage-editor','accounts','admin','creator-club-admin'], true)
+        || ($page === 'commerce' && az_has_role($user, 'admin'))
         || (az_has_role($user, 'admin') && in_array($page, ['creator-analytics','agent-chat','account','user','settings'], true));
 }
 
@@ -18,15 +19,8 @@ function az_render_member_nav_links(string $page, array $user): void
     $contributor = $admin || az_has_role($user, 'editor') || az_has_role($user, 'model') || az_has_role($user, 'professional');
     $links = [
         ['feed.php', 'News feed', 'feed', '▤'],
-        ['shop.php', 'Shop', 'shop', '◇'],
-        ['cart.php', 'Cart', 'cart', '▣'],
-        ['wishlist.php', 'My wishlist', 'wishlist', '♡'],
-        ['shop-orders.php', 'My orders', 'shop-orders', '▣'],
-        ['shop-notifications.php', 'Order updates', 'shop-orders', '▣'],
         ['dashboard.php', 'Overview', 'dashboard', '⌂'],
         ['agent-chat.php', 'Agent chat', 'agent-chat', '✧'],
-        ['user.php', 'My profile', 'user', '◌'],
-        ['account-settings.php', 'Account settings', 'settings', '⚙'],
         ['calendar.php', 'Private calendar', 'calendar', '▦'],
         ['live.php', 'Live AZHottie', 'live', '◉'],
         ['live-shows.php', 'Published live shows', 'live-shows', '▶'],
@@ -46,8 +40,6 @@ function az_render_member_nav_links(string $page, array $user): void
     ];
     $adminGroups = [
         'account' => ['Account', '◌', [
-            ['user.php', 'My profile', 'user', '◌'],
-            ['account-settings.php', 'Account settings', 'settings', '⚙'],
             ['accounts.php', 'Manage accounts', 'accounts', '◈'],
         ]],
         'content' => ['Content', '▣', [
@@ -58,6 +50,9 @@ function az_render_member_nav_links(string $page, array $user): void
             ['productions.php', 'Productions', 'productions', '▥'],
             ['library.php', 'Interviews', 'library', '▣'],
             ['profiles.php', 'Models', 'profiles', '♧'],
+            ['my-media.php', 'My media gallery', 'my-media', '▣'],
+            ['creative-studio.php', 'Photo Editor & Card Builder', 'creative-studio', '✎'],
+            ['my-videos.php', 'My Videos', 'my-videos', '▷'],
             ['casting.php', 'Casting CRM', 'casting', '✧'],
             ['questionnaires.php', 'Questionnaires', 'questionnaires', '☷'],
             ['videos.php', 'Video library', 'videos', '▸'],
@@ -67,6 +62,8 @@ function az_render_member_nav_links(string $page, array $user): void
         ]],
         'commerce' => ['Commerce', '◇', [
             ['shop-admin.php', 'Products & inventory', 'shop-admin', '▣'],
+            ['shop-card-reviews.php', 'Card reviews', 'shop-card-reviews', '◇'],
+            ['shop-print-jobs.php', 'Print jobs', 'shop-print-jobs', '▤'],
             ['shop-categories.php', 'Shop categories', 'shop-categories', '◇'],
             ['shop-payments.php', 'Stripe payments', 'shop-payments', '◈'],
             ['shop-mail-admin.php','Shop email','shop-mail-admin','✉'],
@@ -141,21 +138,22 @@ function az_render_member_nav_links(string $page, array $user): void
       ]); ?>
       </nav>
       <p class="azh-side-foot">AZHOTTIE · ARIZONA<br>Membership &amp; studio</p>
-      <form class="azh-side-signout" method="post" action="logout.php"><input type="hidden" name="csrf" value="<?= az_h(az_csrf_token()) ?>"><button type="submit" class="azh-side-link"><span class="azh-side-glyph" aria-hidden="true">↪</span><span>Sign out</span></button></form>
     </div>
 <?php
 }
 
-function az_render_member_layout_open(string $page, array $user): void
+function az_render_member_layout_open(string $page, array $user, bool $showTopline = true): void
 {
     ?>
-<link rel="stylesheet" href="assets/member-layout.css?v=1.57.1">
+<link rel="stylesheet" href="assets/member-layout.css?v=1.77.0">
 <div class="azh-member-layout" id="azh-member-layout">
   <aside class="azh-member-sidebar" aria-label="Member workspace navigation">
     <div id="azh-side-navigation"><?php az_render_member_nav_links($page, $user); ?></div>
   </aside>
   <div class="azh-member-canvas" id="azh-page-canvas">
+    <?php if ($showTopline): ?>
     <div class="azh-canvas-topline"><span>AZHOTTIE <span class="azh-canvas-slash">/</span> <?= az_h($page === 'my-media' ? 'My media gallery' : ('dashboard' === $page ? 'Overview' : ucwords(str_replace('-', ' ', $page)))) ?></span><span class="azh-canvas-member-pill"><span aria-hidden="true">✳</span> <?= az_is_admin_workspace_page($page, $user) ? 'ADMIN STUDIO' : 'MEMBER AREA' ?></span></div>
+    <?php endif; ?>
 <?php
 }
 
@@ -174,7 +172,7 @@ function az_render_member_layout_close(bool $withAgent = true): void
     <?php endif; ?>
   </div>
 </div>
-<script defer src="assets/member-layout.js?v=1.57.1"></script>
+<script defer src="assets/member-layout.js?v=1.77.0"></script>
 <?php if ($withAgent): ?>
 <link rel="stylesheet" href="assets/agent-chat.css?v=1.29.2">
 <script type="module" src="assets/agent-chat.js?v=1.29.2"></script>

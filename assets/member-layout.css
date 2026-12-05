@@ -62,9 +62,6 @@ body:has(.azh-member-layout) .studio-footer{max-width:1750px;margin:0 auto;paddi
 @media(prefers-reduced-motion:reduce){.azh-side-link{transition:none}}
 
 /* v1.10: one header hamburger operates the sidebar on desktop and mobile. */
-.azh-side-signout { margin:14px 0 0; padding:12px 0 0; border-top:1px solid #f0e9ee; }
-.azh-side-signout .azh-side-link { border:0; background:transparent; width:100%; text-align:left; cursor:pointer; font:inherit; }
-.azh-side-signout .azh-side-link:hover { background:#fceaf2; }
 @media(min-width:851px) {
  .azh-member-layout[data-side-open="false"] { grid-template-columns:minmax(0,1fr); }
  .azh-member-layout[data-side-open="false"] .azh-member-sidebar { display:none; }

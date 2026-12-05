@@ -15,6 +15,7 @@ if ($fixture !== '') {
     $GLOBALS['az_config_cache'] = ['app_secret' => str_repeat('test-only-', 8)];
     az_create_schema($db);
 }
+require AZ_ROOT . '/includes/post-deletion.php';
 $GLOBALS['az_config_cache']['features']['creator_club_test_grants'] = true;
 if ($fixture !== '') file_put_contents(AZ_CONFIG_FILE, '<?php return ' . var_export($GLOBALS['az_config_cache'], true) . ';');
 
@@ -188,7 +189,27 @@ try {
     $db->prepare('UPDATE finished_videos SET fan_published_at=NULL WHERE id=?')->execute([$videoId]);
     $videos = az_member_news_feed($fan, ['source' => 'production']);
     feed_test_ok($videos['total'] === 1 && $videos['posts'][0]['id'] === $aiVideoId, 'Interview withdrawal must reach the main feed.');
-    echo "Feed roles, source tags, draft isolation, access revocation, publication changes, stable continuation and retry guards: PASS\n";
+    $profile = az_member_news_feed($fan, [], 100);
+    feed_test_ok($profile['total'] === 20 && $profile['nextCursor'] !== null, 'An author profile should show only published authored posts.');
+    feed_test_ok(array_unique(array_column($profile['posts'], 'origin')) === ['news'], 'Finished studio videos do not become profile posts.');
+    feed_test_denied(fn() => az_member_news_feed($fan, ['cursor' => $profile['nextCursor']], 101), 400);
+    $olderProfile = az_member_news_feed($fan, ['cursor' => $profile['nextCursor']], 100);
+    feed_test_ok($olderProfile['posts'] && !array_intersect(array_column($profile['posts'], 'id'), array_column($olderProfile['posts'], 'id')), 'Profile posts must page without repeats.');
+    feed_test_ok(!az_member_news_feed($fan, [], 101)['posts'], 'Profile feeds must enforce revoked Club access.');
+    feed_test_ok(count(az_member_news_feed($model, [], 101)['posts']) === 2, 'The creator sees their published posts and never sees drafts in the profile stream.');
+
+    feed_test_denied(fn() => az_delete_authored_post($model, 'news', $news['id'], (int)$news['revision']), 403);
+    feed_test_denied(fn() => az_delete_authored_post($admin, 'news', $news['id'], (int)$news['revision'] + 1), 409);
+    az_delete_authored_post($admin, 'news', $news['id'], (int)$news['revision']);
+    feed_test_denied(fn() => az_news_read($news['id'], $admin, true), 404);
+    feed_test_denied(fn() => az_news_save(['id' => $news['id'], 'revision' => $news['revision'] + 1, 'action' => 'publish', 'body' => 'Stale edit'], $admin), 404);
+    feed_test_ok(az_member_news_feed($fan, [], 100)['total'] === 19, 'Deleted news leaves the profile count.');
+    $clubPost = az_creator_club_post_row($clubIds['followers'], $model);
+    az_delete_authored_post($model, 'club', $clubPost['id'], (int)$clubPost['revision']);
+    feed_test_denied(fn() => az_creator_club_post_row($clubPost['id'], $model), 404);
+    feed_test_denied(fn() => az_feed_engagement_source($admin, 'club', $clubPost['id']), 404);
+    feed_test_ok(!in_array($clubPost['id'], array_column(az_creator_club_posts_page(101, $model)['posts'], 'id'), true), 'Deleted Club posts leave the creator workspace.');
+    echo "Feed and profile scope, draft isolation, Club access, pagination and authorized deletion: PASS\n";
 } finally {
     foreach ($files as $storage) @unlink(az_media_path(['storage_name' => $storage]));
 }

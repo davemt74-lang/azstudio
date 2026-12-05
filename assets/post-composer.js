@@ -90,12 +90,37 @@ if (form) {
     void uploadVideo();
   });
   retry.addEventListener('click', () => void uploadVideo());
-  form.addEventListener('submit', event => {
+  form.addEventListener('submit', async event => {
     if (busy || submitting) {
       event.preventDefault();
       return;
     }
     submitting = true;
     form.setAttribute('aria-busy', 'true');
+    if (!form.hasAttribute('data-feed-news-composer')) return;
+    event.preventDefault();
+    const error = form.querySelector('[data-feed-composer-error]');
+    error.hidden = true;
+    const data = new FormData(form);
+    data.set('action', event.submitter?.value || 'publish');
+    setBusy(true);
+    try {
+      const response = await fetch(form.getAttribute('action'), {
+        method: 'POST', body: data, credentials: 'same-origin', headers: {Accept: 'application/json'},
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok || !result?.ok) throw new Error(result?.error?.message || 'The post could not be saved. Your entries are still here.');
+      const target = new URL(result.redirect, location.href);
+      if (target.origin !== location.origin || !result.redirect) throw new Error('The post was saved. Reload your feed to see it.');
+      location.assign(target.href);
+    } catch (failure) {
+      error.textContent = failure.message;
+      error.hidden = false;
+      error.tabIndex = -1;
+      error.focus();
+    } finally {
+      submitting = false;
+      setBusy(false);
+    }
   });
 }

@@ -229,7 +229,7 @@ function az_creator_club_test_grant(array $actor,int $fan,int $creator,string $t
 }
 function az_creator_club_can_view(?array $viewer,array $post,?PDO $db=null,?string $now=null):bool
 {
-    if(!$viewer)return false;
+    if(!$viewer||($post['state']??'')==='deleted')return false;
     $db??=az_db();$creator=(int)$post['creator_id'];$viewerId=(int)$viewer['id'];
     if($viewerId===$creator&&az_has_role($viewer,'model'))return true;
     if(az_has_role($viewer,'admin'))return true;
@@ -268,7 +268,7 @@ function az_creator_club_posts(int $creator,?array $viewer,?PDO $db=null):array
 {
     if(!$viewer)return [];$db??=az_db();$isStaff=az_has_role($viewer,'admin')||((int)$viewer['id']===$creator&&az_has_role($viewer,'model'));
     $publishing=function_exists('az_creator_club_publishing_enabled')&&az_creator_club_publishing_enabled($db);
-    $sql='SELECT * FROM creator_club_posts p WHERE creator_id=?'.($isStaff?'':" AND state='approved'");$args=[$creator];
+    $sql="SELECT * FROM creator_club_posts p WHERE creator_id=? AND state<>'deleted'".($isStaff?'':" AND state='approved'");$args=[$creator];
     if(!$isStaff&&$publishing){
         $sql.=' AND published_at IS NOT NULL AND published_at<=? AND (p.media_id IS NULL OR EXISTS(SELECT 1 FROM personal_media m WHERE m.id=p.media_id AND m.user_id=p.creator_id AND m.revision=p.media_revision))';$args[]=az_now();
     }

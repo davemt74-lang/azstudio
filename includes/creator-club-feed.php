@@ -174,7 +174,7 @@ function az_creator_club_posts_page(int $creator,?array $viewer,array $options=[
     $manager=az_has_role($viewer,'admin')||((int)$viewer['id']===$creator&&az_has_role($viewer,'model'));
     $limit=az_creator_club_page_limit($options);$scope=az_creator_club_cursor_scope('posts',[(int)$viewer['id'],$creator,$manager]);
     $cursor=az_creator_club_cursor_parse(az_creator_club_option($options,'cursor'),'posts',$scope);
-    if($manager){$where='p.creator_id=?';$args=[$creator];$sort='COALESCE(p.published_at,p.updated_at,p.created_at)';}
+    if($manager){$where="p.creator_id=? AND p.state<>'deleted'";$args=[$creator];$sort='COALESCE(p.published_at,p.updated_at,p.created_at)';}
     else{[$where,$args]=az_creator_club_feed_predicate($viewer,az_now());$where.=' AND p.creator_id=?';$args[]=$creator;$sort='p.published_at';}
     $baseArgs=array_merge([(int)$viewer['id']],$args);
     if($cursor){$where.=' AND ('.$sort.'<? OR ('.$sort.'=? AND p.id<?))';array_push($baseArgs,$cursor['sort'],$cursor['sort'],$cursor['id']);}
