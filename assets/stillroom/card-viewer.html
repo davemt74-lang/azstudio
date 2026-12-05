@@ -286,6 +286,16 @@ dialog ul { margin-block: 9px; padding-inline-start: 23px; }
 .profile-hotspot { position: absolute; z-index: 1; color: white; background: transparent; border: 0; padding: 0; display: grid; place-items: center; pointer-events: auto; }
 .profile-hotspot span { display: grid; place-items: center; background: #241a21bf; border: 1px solid #ffffffbd; border-radius: 50%; width: clamp(18px, 4vw, 42px); aspect-ratio: 1; font-size: clamp(9px, 1.4vw, 15px); }
 .profile-hotspot:hover span, .profile-hotspot:focus-visible span { background: #241a21; }
+/* Greetings reuse the original viewer without changing ordinary card links. */
+.digital-greeting { margin-bottom: 16px; padding: clamp(12px,3vw,22px); border: 1px solid var(--line); border-radius: 14px; background: var(--white); }
+.greeting-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+.greeting-heading > div { min-width: 0; }
+.greeting-heading h2 { margin: 0; font: 700 clamp(22px,4vw,34px)/1.15 var(--serif); overflow-wrap: anywhere; }
+.greeting-heading p { margin: 4px 0 0; color: var(--muted); overflow-wrap: anywhere; }
+#digital-message { margin-top: 16px; border: 1px solid var(--line); border-radius: 12px; padding: clamp(14px,4vw,26px); background: var(--white); }
+#digital-message h2 { margin: 0 0 8px; font: 700 22px/1.2 var(--serif); }
+#greeting-message { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+#greeting-read { display: inline-block; color: var(--accent); margin-top: 6px; font-weight: 650; }
 #profile-video-dialog { width: min(720px, calc(100vw - 24px)); }
 #profile-video-password-form { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
 #profile-video-password { border: 1px solid var(--line); border-radius: 8px; min-height: 38px; padding: 6px 8px; }
@@ -306,6 +316,14 @@ dialog ul { margin-block: 9px; padding-inline-start: 23px; }
 </head>
 <body>
   <main class="preview public-profile">
+    <section id="digital-greeting" class="digital-greeting" hidden aria-labelledby="greeting-title">
+      <div class="greeting-heading">
+        <div><h2 id="greeting-title">A card for you</h2><p id="greeting-sender" hidden></p>
+          <a id="greeting-read" href="#digital-message" hidden>Read your message</a>
+        </div>
+        <button id="greeting-open" type="button" class="button primary" aria-pressed="false">Open card</button>
+      </div>
+    </section>
     <div class="preview-bar">
       <div class="profile-title"><h1 id="profile-name"></h1><span id="profile-size"></span></div>
       <div class="segmented preview-modes" role="group" aria-label="Preview mode">
@@ -341,6 +359,10 @@ dialog ul { margin-block: 9px; padding-inline-start: 23px; }
         <button data-view="back" aria-pressed="false">Back</button>
       </div>
     </div>
+    <section id="digital-message" hidden aria-labelledby="greeting-message-title">
+      <h2 id="greeting-message-title">A personal message</h2>
+      <p id="greeting-message"></p>
+    </section>
   </main>
   <dialog id="profile-video-dialog" aria-labelledby="profile-video-title">
     <div class="dialog-heading"><h2 id="profile-video-title">Card video</h2><button id="close-profile-video" class="button">Close</button></div>
@@ -368,6 +390,26 @@ let side = profile.defaultView === "open" ? "open" : "front";
 let yaw = headings[side];
 let pitch = 9;
 let drag;
+let greetingOpened = false;
+let openingTimer;
+function cancelAutoOpening() {
+  clearTimeout(openingTimer);
+}
+if (profile.greeting) {
+  $("digital-greeting").hidden = false;
+  $("greeting-title").textContent = profile.greeting.recipient ? "A card for " + profile.greeting.recipient : "A card for you";
+  if (profile.greeting.sender) {
+    $("greeting-sender").textContent = "From " + profile.greeting.sender;
+    $("greeting-sender").hidden = false;
+  }
+  $("greeting-message").textContent = profile.greeting.message;
+  $("greeting-open").addEventListener("click", () => showSide(side === "open" ? "front" : "open"));
+  // Do not interrupt someone who has already started viewing the card.
+  document.addEventListener("pointerdown", cancelAutoOpening, { once: true });
+  document.addEventListener("keydown", cancelAutoOpening, { once: true });
+}
+
+
 
 document.title = profile.name;
 $("profile-name").textContent = profile.name;
@@ -419,6 +461,14 @@ function show() {
   $("profile-flat").setAttribute("aria-pressed", String(mode === "flat"));
   for (const button of viewButtons) button.setAttribute("aria-pressed", String(button.dataset.view === side));
   $("profile-book").classList.toggle("open", side === "open");
+  if (profile.greeting) {
+    $("greeting-open").textContent = side === "open" ? "Close card" : "Open card";
+    $("greeting-open").setAttribute("aria-pressed", String(side === "open"));
+    if (side === "open") greetingOpened = true;
+    $("digital-message").hidden = !greetingOpened || !profile.greeting.message;
+    $("greeting-read").hidden = $("digital-message").hidden;
+  }
+
   const names = side === "open" ? ["left", "right"] : [side];
   if (mode === "flat") {
     $("profile-flat-images").replaceChildren(...names.map(face => {
@@ -435,6 +485,7 @@ function show() {
 }
 
 function showSide(value) {
+  cancelAutoOpening();
   side = value;
   yaw += ((headings[value] - yaw + 180) % 360 + 360) % 360 - 180;
   pitch = 9;
@@ -546,6 +597,14 @@ $("profile-video-dialog").addEventListener("close", () => {
 });
 new ResizeObserver(resize).observe(stage);
 show();
+if (profile.greeting?.animation === "auto") {
+  // Let the closed card render before opening; reduced-motion users see it open immediately.
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) showSide("open");
+  else openingTimer = setTimeout(() => showSide("open"), 650);
+}
+
+
+
 
 </script>
 </body>

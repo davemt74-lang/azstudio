@@ -25,6 +25,9 @@ az_shop_page_start($title, $viewer, 'user');
 <h1><?= az_h($title) ?></h1>
 <?php if ($listing): ?>
     <p><a href="user.php?id=<?= $id ?>#profile-cards">View model profile</a></p>
+    <?php if (az_creative_gallery_ready(az_db()) && az_creative_gallery_profile(az_db(),$id)['enabled']): ?>
+        <p><a href="<?= az_h(az_url('card-gallery.php?user='.$id)) ?>">View themed card gallery</a></p>
+    <?php endif; ?>
     <?php if ($listing['cards']): az_render_creative_card_grid($listing['cards']); else: ?><p>There are no cards on this page.</p><?php endif; ?>
     <nav class="azh-creative-card-pages" aria-label="Card pages">
         <?php if ($page > 1): ?><a class="azh-store-button" href="creator-cards.php?user=<?= $id ?>&amp;page=<?= $page - 1 ?>">Previous cards</a><?php endif; ?>

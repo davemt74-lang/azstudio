@@ -19,6 +19,7 @@
 .card-batch-frame { display: block; border: 0; width: 100%; height: min(77vh, 690px); }
 
 </style>
+  <link rel="stylesheet" href="assets/stillroom/library.css?v=1">
 </head>
 <body>
   <header class="app-header">
@@ -202,7 +203,16 @@
         <button id="gallery-upload" class="button primary"><span data-icon="upload"></span> Upload image</button>
       </div>
     </div>
-    <div class="gallery-toolbar"><span id="gallery-count"></span></div>
+    <div class="gallery-toolbar library-toolbar">
+      <span id="gallery-count"></span>
+      <div class="library-collection-actions">
+        <label>Collection <select id="photos-collection-filter" aria-label="Photo collection"><option value="all">All photos</option></select></label>
+        <button class="button" id="photos-collection-new" type="button">New collection</button>
+        <button class="button" id="photos-collection-rename" type="button" hidden>Rename collection</button>
+        <button class="button" id="photos-collection-delete" type="button" hidden>Delete collection</button>
+      </div>
+      <p class="library-status" id="photos-collection-status" role="status" hidden></p>
+    </div>
     <div id="gallery" class="gallery"></div>
     <button class="button studio-more" id="photos-more" hidden>Load more photos</button>
   </main>
@@ -214,23 +224,59 @@
     <div class="gallery-heading">
       <div><h1 id="my-cards-title">My Cards</h1><p>Drafts and published cards in your AZHottie account.</p></div>
       <div class="card-print-actions">
+        <a class="button" href="#card-templates">Templates</a>
+        <a class="button" href="creative-library.php?view=gallery" target="_top">Public gallery</a>
+        <a class="button" href="creative-library.php?view=digital" target="_top">Digital cards</a>
         <button id="print-selected-cards" class="button" type="button" disabled>Print selected</button>
         <button id="new-card" class="button primary"><span data-icon="plus"></span>New card</button>
       </div>
     </div>
-    <div class="gallery-toolbar"><span id="my-cards-count"></span><a class="button" href="shop-print-jobs.php" target="_top">Print Jobs</a></div>
+    <div class="gallery-toolbar library-toolbar">
+      <span id="my-cards-count"></span><a class="button" href="shop-print-jobs.php" target="_top">Print Jobs</a>
+      <div class="library-collection-actions">
+        <label>Collection <select id="cards-collection-filter" aria-label="Card collection"><option value="all">All cards</option></select></label>
+        <button class="button" id="cards-collection-new" type="button">New collection</button>
+        <button class="button" id="cards-collection-rename" type="button" hidden>Rename collection</button>
+        <button class="button" id="cards-collection-delete" type="button" hidden>Delete collection</button>
+      </div>
+      <p class="library-status" id="cards-collection-status" role="status" hidden></p>
+    </div>
     <div id="my-cards-list" class="gallery"></div>
     <button class="button studio-more" id="cards-more" hidden>Load more cards</button>
   </main>
   <main id="card-profile" class="profile-page" aria-label="Card profile" hidden>
     <div class="profile-actions">
       <a class="button" href="#my-cards">My Cards</a>
+      <a id="profile-gallery" class="button" href="creative-library.php?view=gallery" target="_top" hidden>Manage gallery</a>
+      <a id="profile-digital" class="button" target="_top" hidden>Personalize digital card</a>
       <button id="profile-edit" class="button">Edit card</button>
       <button id="profile-download" class="button primary"><span data-icon="download"></span>Download public page</button>
     </div>
     <p id="profile-status" role="status" hidden></p>
     <iframe id="card-profile-frame" title="Card profile viewer" sandbox="allow-scripts" hidden></iframe>
   </main>
+
+  <main id="card-templates" class="saved-page" aria-labelledby="card-templates-title" hidden>
+    <div class="gallery-heading">
+      <div><h1 id="card-templates-title">Card templates</h1><p>Reuse saved designs with editable photos, text, layouts and videos. Your original card stays unchanged.</p></div>
+      <a class="button" href="#my-cards">My Cards</a>
+    </div>
+    <div class="gallery-toolbar"><span id="template-count"></span></div>
+    <div id="template-list" class="gallery"></div>
+    <button class="button studio-more" id="templates-more" hidden>Load more templates</button>
+  </main>
+  <dialog id="library-name-dialog" aria-labelledby="library-name-title">
+    <form id="library-name-form">
+      <div class="dialog-heading"><h2 id="library-name-title">Collection</h2></div>
+      <label class="form-field" for="library-name">Name</label>
+      <input id="library-name" type="text" maxlength="160" required autocomplete="off">
+      <p id="library-name-error" class="form-error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button class="button" type="button" id="library-name-cancel">Cancel</button>
+        <button class="button primary" type="submit" id="library-name-save">Save</button>
+      </div>
+    </form>
+  </dialog>
 
   <div id="toast" class="toast" role="status" hidden><span data-icon="check"></span><span id="toast-text"></span></div>
 
@@ -393,7 +439,8 @@
       <dt>Apply crop / Clear selection</dt><dd>Enter / Esc</dd>
     </dl>
   </dialog>
-<script src="assets/stillroom/studio-api.js?v=1.74.0"></script>
-<script src="assets/stillroom/workspace.js?v=1.74.1"></script>
+<script src="assets/stillroom/studio-api.js?v=creative-library-1"></script>
+<script src="assets/stillroom/library-workspace.js?v=creative-library-1"></script>
+<script src="assets/stillroom/workspace.js?v=creative-library-1"></script>
 </body>
 </html>

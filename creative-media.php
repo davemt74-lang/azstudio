@@ -16,9 +16,11 @@ try {
         $side = az_enum($_GET['face'] ?? '', ['front', 'left', 'right', 'back'], 'Card face');
         $owner = (int)$card['owner_id'];
         $assetId = $card[$side . '_asset'];
-    } elseif (array_key_exists('card', $_GET)) {
+    } elseif (array_key_exists('card', $_GET) || array_key_exists('greeting', $_GET)) {
         if (!az_is_installed()) throw new AzHttpError(404, 'Card unavailable.', 'creative_missing');
-        $card = az_creative_card(az_creative_project_id($_GET['card']), az_current_user());
+        $digital = array_key_exists('greeting', $_GET);
+        $card = $digital ? az_creative_digital_public(az_creative_project_id($_GET['greeting']), az_current_user())['card']
+            : az_creative_card(az_creative_project_id($_GET['card']), az_current_user());
         $owner = (int)$card['owner_id'];
         if (isset($_GET['clip'])) {
             $clip = $card['content']['clips'][az_creative_project_id($_GET['clip'])] ?? null;
@@ -27,6 +29,7 @@ try {
             }
             $assetId = $clip['asset'];
         } else {
+            if ($digital && ($_GET['v'] ?? '') !== $card['version_id']) throw new AzHttpError(404, 'Reopen the greeting to view its current artwork.', 'creative_media_missing');
             $side = az_enum($_GET['face'] ?? '', ['front', 'left', 'right', 'back'], 'Card face');
             $assetId = $card['content']['faces'][$side];
         }

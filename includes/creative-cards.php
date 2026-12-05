@@ -137,6 +137,7 @@ function az_creative_publish(array $actor, array $body): array
             if ($clip['kind'] === 'upload') $files[] = $clip['asset'];
         }
         az_creative_replace_refs($cardId, 'publication', array_unique($files));
+        if ($postId !== '' || ($previous && $previous['post_id'] !== null)) az_creative_library_restrict($db, $cardId);
         return ['url' => az_url('creator-card.php?id=' . $cardId), 'protectedVideos' => $hash !== null, 'clubPostId' => $postId ?: null, 'publishedEdit' => $revision];
     });
 }
@@ -145,8 +146,10 @@ function az_creative_remove_publication(string $id, int $owner, int $revision, b
 {
     $db = az_db();
     az_creator_club_write($db, function () use ($db, $id, $owner, $revision, $delete): void {
+        az_creative_library_owner_lock($db, $owner);
         $project = az_creative_project($id, $owner);
         if ((int)$project['revision'] !== $revision) throw new AzHttpError(409, 'Reopen this project before changing it.', 'revision_conflict');
+        if ($project['kind'] === 'card') az_creative_library_restrict($db, $id);
         if ($delete) {
             if (az_schema_version($db) >= 70) $db->prepare("UPDATE creative_print_editions SET state='withdrawn',reviewed_at=? WHERE card_id=? AND state='pending'")
                 ->execute([az_now(),$id]);

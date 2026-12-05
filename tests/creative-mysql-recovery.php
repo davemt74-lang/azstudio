@@ -125,3 +125,26 @@ az_print_batch_finish($db, $actor, $batchId, 'printed');
 require_recovery_check(az_print_job_row($db, 'order', $newOrder, $actor)['print_state'] === 'printed'
     && az_print_job_row($db, 'job', $job, $actor)['print_state'] === 'printed', 'Both MySQL print job types must commit together.');
 echo "MySQL lazily adds print batches and commits queued editions and promotion jobs together.\n";
+
+// The optional creative library is added against the preserved v73 tables.
+require_recovery_check(!az_creative_library_ready($db), 'The library must not be required by the old storefront.');
+az_creative_library_db();
+$folder = az_creative_collection_save(100, ['kind'=>'card', 'name'=>'Existing artwork']);
+az_creative_collection_move(100, ['kind'=>'card','projectId'=>$card,'collectionId'=>$folder['id'],'previousCollectionId'=>'']);
+require_recovery_check(az_creative_library_projects(100,'card',1,$folder['id'])['items'][0]['id']===$card,
+    'A preserved MySQL card could not be added to the library.');
+$gallery = az_creative_gallery_save(100, ['enabled'=>true,'displayName'=>'Fixture gallery','bio'=>'Preserved artwork','theme'=>'rose','cover'=>$card]);
+$gallery = az_creative_gallery_group_save(100, ['name'=>'Original edition','cards'=>[$card]]);
+require_recovery_check($gallery['cover']===$card && $gallery['collections'][0]['cards']===[$card], 'MySQL gallery relations failed.');
+$greeting = az_creative_greeting_save(100,['card'=>$card,'recipient'=>'Fixture recipient','sender'=>'Studio','message'=>'A card for you','animation'=>'tap']);
+require_recovery_check(az_creative_digital_public($greeting['id'],null)['card']['card_id']===$card, 'MySQL greeting lookup failed.');
+az_creative_greeting_revoke(100,['id'=>$greeting['id']]);
+$db->exec('DROP TABLE creative_digital_greetings');
+require_recovery_check(!az_creative_library_ready($db),'The optional library repair must detect a missing table.');
+az_creative_library_db();
+require_recovery_check(az_creative_library_ready($db)
+    && az_creative_library_projects(100,'card',1,$folder['id'])['items'][0]['id']===$card
+    && az_creative_gallery_state(100)['collections'][0]['cards']===[$card]
+    && az_creative_product_card_id($product)===$card,
+    'Repair must preserve library memberships, gallery groups and existing catalog links.');
+echo "MySQL adds and repairs creative library tables without disturbing existing projects, releases, or print orders.\n";

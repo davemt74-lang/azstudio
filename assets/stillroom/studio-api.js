@@ -22,7 +22,12 @@ const studioStore = (() => {
     }
     const response = await fetch(url, init);
     const result = await response.json().catch(() => null);
-    if (!response.ok || !result?.ok) throw new Error(result?.error?.message || 'Creative Studio is unavailable. Try again.');
+    if (!response.ok || !result?.ok) {
+      const error = new Error(result?.error?.message || 'Creative Studio is unavailable. Try again.');
+      error.code = result?.error?.code;
+      error.status = response.status;
+      throw error;
+    }
     return result.data;
   }
 
@@ -57,7 +62,7 @@ const studioStore = (() => {
     return {$asset: upload.id};
   }
 
-  async function save(kind, project, revision) {
+  async function save(kind, project, revision, collectionId = "") {
     const assets = new WeakMap();
     async function encode(value) {
       if (value instanceof Blob) {
@@ -77,7 +82,7 @@ const studioStore = (() => {
       return value;
     }
     const {id: projectId, name, ...data} = project;
-    return mutate('save', {id: projectId, kind, name, revision, data: await encode(data)});
+    return mutate('save', {id: projectId, kind, name, revision, collectionId, data: await encode(data)});
   }
 
   async function loadAsset(assetId) {
@@ -122,5 +127,7 @@ const studioStore = (() => {
     return mutate(action, {...values, outside: outsideAsset.$asset, inside: insideAsset.$asset});
   }
 
-  return {id, save, read, template, settings, mutate, submitPrintRequest, list: (kind, page) => request('list', {kind, page})};
+  return {id, save, read, template, settings, mutate, submitPrintRequest,
+    fetch: (action, query = {}) => request(action, query),
+    list: (kind, page, collection) => request('list', collection === undefined ? {kind, page} : {kind, page, collection})};
 })();
