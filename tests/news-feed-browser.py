@@ -11,6 +11,9 @@ import subprocess
 import tempfile
 import time
 import urllib.request
+from datetime import datetime, timezone
+from urllib.parse import parse_qs, urlparse
+from uuid import uuid4
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -44,6 +47,38 @@ def post_text(page, base, text):
     page.get_by_role('button', name='Post', exact=True).click()
     expect(page.get_by_role('status').filter(has_text='Your post is published')).to_be_visible()
 
+def card_offer_fixture(app, owner, card_name, title, price):
+    """Seed the catalog side of a disposable fixture; the print-shop suite tests actual review."""
+    product, edition = uuid4().hex, uuid4().hex
+    now = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+    with sqlite3.connect(app / 'storage/interviews.sqlite') as db:
+        card, revision, raw = db.execute(
+            'SELECT id,revision,payload FROM creative_projects WHERE owner_id=? AND name=?',
+            (owner, card_name)).fetchone()
+        data = json.loads(raw)
+        images = {'faces': {side: data['faces'][side]['$asset'] for side in ('front','left','right','back')}}
+        db.execute("""INSERT INTO commerce_products(id,owner_id,title,description,price_cents,checkout_mode,state,created_at,updated_at)
+            VALUES(?,100,?,'Fixture printed card',?,'stripe','active',?,?)""", (product,title,price,now,now))
+        db.execute("INSERT INTO commerce_product_catalog(product_id,category,updated_at) VALUES(?,'lifestyle',?)",(product,now))
+        db.execute("INSERT INTO commerce_product_fulfillment(product_id,stock_mode,updated_at) VALUES(?,'made_to_order',?)",(product,now))
+        db.execute("""INSERT INTO creative_print_editions(id,card_id,owner_id,card_revision,title,description,price_cents,print_size,
+            images,request_hash,state,created_at) VALUES(?,?,?,?,?,'Fixture printed card',?,?,?,?, 'approved',?)""",
+            (edition,card,owner,revision,title,price,data['design']['size'],json.dumps(images),uuid4().hex+uuid4().hex,now))
+        db.execute('INSERT INTO creative_print_products(product_id,card_id,edition_id) VALUES(?,?,?)',(product,card,edition))
+    return {'product':product,'edition':edition,'title':title}
+
+
+def expect_card_offer(page, offer, price, button='Buy card', availability='Made to order'):
+    row = page.locator('[data-card-shop-offer]').filter(has_text=offer['title'])
+    expect(row).to_have_count(1)
+    expect(row.locator('.azh-card-shop-price')).to_have_text(price)
+    expect(row.locator('.azh-card-shop-availability')).to_have_text(availability)
+    link = row.get_by_role('link', name=button, exact=True)
+    expect(link).to_be_visible()
+    query = parse_qs(urlparse(link.evaluate('(link)=>link.href')).query)
+    assert query == {'id':[offer['product']], 'printEdition':[offer['edition']]}
+    return link
+
 
 def check_card_posts(base, app, contexts, pages):
     admin, model, fan = (pages[user] for user in (100, 101, 102))
@@ -71,11 +106,25 @@ def check_card_posts(base, app, contexts, pages):
     assert contexts[102].request.get(path).status == 404
     assert contexts[102].request.get(path + '&preview=1').status == 403
     assert contexts[100].request.get(path + '&preview=1').status == 200
+    studio_offer = card_offer_fixture(app, 100, 'Studio saved card', 'Studio printed card', 1600)
+    preview = contexts[100].request.get(base + 'feed.php?preview=' + news_id)
+    assert preview.ok and 'data-post-card-view' in preview.text() and 'data-card-shop-offer' not in preview.text()
     admin.get_by_role('button', name='Post', exact=True).click()
     expect(admin.locator('.azh-news-success')).to_be_visible()
     fan.goto(base + 'feed.php?search=Studio+card+announcement')
     frame = fan.frame_locator('[data-post-card-view]')
     expect(frame.locator('#profile-3d')).to_have_attribute('aria-pressed', 'true')
+    expect_card_offer(fan, studio_offer, '$16.00 USD', 'View in shop', 'Made to order · Checkout unavailable')
+    payments = contexts[100].new_page()
+    payments.goto(base + 'shop-payments.php')
+    payments.get_by_label('Public site URL', exact=True).fill('https://store.example.invalid/studio')
+    payments.get_by_label('Stripe secret key', exact=True).fill('sk_test_card_post_browser_fixture')
+    payments.get_by_label('Webhook signing secret', exact=True).fill('whsec_card_post_browser_fixture')
+    payments.get_by_role('button', name='Save Stripe settings', exact=True).click()
+    expect(payments.locator('.azh-store-success')).to_be_visible()
+    payments.close()
+    fan.reload()
+    expect_card_offer(fan, studio_offer, '$16.00 USD')
     expect(frame.locator('#profile-face-front img')).to_have_js_property('complete', True)
     frame.locator('#profile-scene').press('Enter')
     expect(frame.get_by_role('button', name='Open', exact=True)).to_have_attribute('aria-pressed', 'true')
@@ -83,8 +132,44 @@ def check_card_posts(base, app, contexts, pages):
         fan.set_viewport_size({'width': width, 'height': 844})
         assert fan.evaluate('document.documentElement.scrollWidth <= innerWidth + 2')
         assert frame.locator('main').evaluate('main => main.scrollHeight <= innerHeight + 2')
+        assert fan.locator('[data-card-shop-offer]').evaluate('(node)=>node.scrollWidth<=node.clientWidth+2')
     fan.goto(base + 'feed-post.php?origin=news&id=' + news_id)
     expect(fan.frame_locator('[data-post-card-view]').locator('#profile-3d')).to_have_attribute('aria-pressed', 'true')
+    buy = expect_card_offer(fan, studio_offer, '$16.00 USD')
+    buy.click()
+    expect(fan.get_by_role('heading', name=studio_offer['title'], exact=True)).to_be_visible()
+    expect(fan.frame_locator('[data-gallery-print-view]').locator('#profile-3d')).to_have_attribute('aria-pressed','true')
+    expect(fan.locator('input[name="printEdition"]')).to_have_value(studio_offer['edition'])
+    checkout = fan.get_by_role('link', name='Checkout', exact=True).evaluate('(link)=>link.href')
+    assert parse_qs(urlparse(checkout).query)['printEdition'] == [studio_offer['edition']]
+    assert 'data-print-edition="'+studio_offer['edition']+'"' in contexts[102].request.get(checkout).text()
+    article_url = base + 'feed.php?post=' + news_id
+    with sqlite3.connect(app / 'storage/interviews.sqlite') as db:
+        db.execute('UPDATE commerce_products SET price_cents=1850,revision=revision+1 WHERE id=?',(studio_offer['product'],))
+        db.execute("UPDATE commerce_product_fulfillment SET stock_mode='tracked',on_hand=0 WHERE product_id=?",(studio_offer['product'],))
+    fan.goto(article_url)
+    expect_card_offer(fan, studio_offer, '$18.50 USD', 'View in shop', 'Sold out')
+    with sqlite3.connect(app / 'storage/interviews.sqlite') as db:
+        db.execute("UPDATE commerce_product_fulfillment SET stock_mode='made_to_order' WHERE product_id=?",(studio_offer['product'],))
+        home = db.execute('SELECT published_json FROM shop_homepage_settings WHERE id=1').fetchone()[0]
+        paused=json.loads(home);paused['storeEnabled']=False
+        db.execute('UPDATE shop_homepage_settings SET published_json=? WHERE id=1',(json.dumps(paused),))
+    fan.reload()
+    expect(fan.locator('[data-card-shop-offer]')).to_have_count(0)
+    expect(fan.frame_locator('[data-post-card-view]').locator('#profile-3d')).to_have_attribute('aria-pressed','true')
+    with sqlite3.connect(app / 'storage/interviews.sqlite') as db:
+        db.execute('UPDATE shop_homepage_settings SET published_json=? WHERE id=1',(home,))
+        db.execute("UPDATE shop_categories SET active=0 WHERE slug='lifestyle'")
+    fan.reload()
+    expect(fan.locator('[data-card-shop-offer]')).to_have_count(0)
+    with sqlite3.connect(app / 'storage/interviews.sqlite') as db:
+        db.execute("UPDATE shop_categories SET active=1 WHERE slug='lifestyle'")
+    fan.reload()
+    expect_card_offer(fan, studio_offer, '$18.50 USD')
+    admin.goto(base + 'user.php')
+    expect_card_offer(admin, studio_offer, '$18.50 USD')
+    admin.goto(base + 'news-admin.php')
+    print('Studio card offers use live pricing, availability and the existing edition-bound product page; hidden shops and previews keep showcases: PASS',flush=True)
 
     model.goto(base + 'feed.php')
     model.get_by_role('link', name='Create post').click()
@@ -104,16 +189,37 @@ def check_card_posts(base, app, contexts, pages):
     with sqlite3.connect(app / 'storage/interviews.sqlite') as db:
         post_id, revision = db.execute("SELECT id,revision FROM creator_club_posts WHERE title='A card for the Studio circle'").fetchone()
     path = base + 'creator-card.php?origin=club&post=' + post_id
+    model_offer = card_offer_fixture(app, 101, 'Model saved card', 'Model printed card', 2300)
+    review_html = contexts[100].request.get(base + 'creator-club-admin.php').text()
+    assert 'A card for the Studio circle' in review_html and 'data-card-shop-offer' not in review_html
     assert contexts[102].request.get(path).status == 404
     club_action(contexts[100], base, csrf(admin), {'action': 'review', 'creator': '101', 'type': 'post',
                 'id': post_id, 'revision': str(revision), 'decision': 'approve'})
     fan.goto(base + 'feed.php?search=A+card+for+the+Studio+circle')
     club_view = fan.frame_locator('[data-post-card-view]')
     expect(club_view.locator('#profile-3d')).to_have_attribute('aria-pressed', 'true')
+    expect_card_offer(fan, model_offer, '$23.00 USD')
     face = club_view.locator('#profile-face-front img').get_attribute('src')
     assert contexts[102].request.head(face).status == 200
     assert contexts[103].request.get(path).status == 404
     assert contexts[103].request.get(face, headers={'Range': 'bytes=0-31'}).status == 404
+    for route in ('feed.php?search=A+card+for+the+Studio+circle', 'user.php?id=101',
+                  'creator-club.php?creator=101','creator-club-workspace.php',
+                  'feed-post.php?origin=club&id='+post_id):
+        response = contexts[103].request.get(base+route)
+        assert model_offer['product'] not in response.text() and 'Model printed card' not in response.text()
+    for route in ('creator-club.php?creator=101','creator-club-workspace.php','feed-post.php?origin=club&id='+post_id):
+        fan.goto(base+route)
+        expect_card_offer(fan, model_offer, '$23.00 USD')
+        assert fan.evaluate('document.documentElement.scrollWidth<=innerWidth+2'),route
+    with sqlite3.connect(app / 'storage/interviews.sqlite') as db:
+        current_grants = db.execute('SELECT id FROM creator_club_entitlements WHERE fan_id=102 AND creator_id=101 AND revoked_at IS NULL').fetchall()
+        db.executemany("UPDATE creator_club_entitlements SET revoked_at='2026-01-01T00:00:00Z' WHERE id=?",current_grants)
+    fan.goto(base+'feed.php?search=A+card+for+the+Studio+circle')
+    expect(fan.locator('[data-card-shop-offer]')).to_have_count(0)
+    assert contexts[102].request.get(path).status==404 and contexts[102].request.head(face).status==404
+    with sqlite3.connect(app / 'storage/interviews.sqlite') as db:
+        db.executemany('UPDATE creator_club_entitlements SET revoked_at=NULL WHERE id=?',current_grants)
     wishlist = contexts[101].request.post(base + 'wishlist-action.php', headers={'X-Requested-With': 'fetch'},
         form={'csrf': csrf(model), 'action': 'add', 'list': 'model', 'productId': '2' * 32, 'requestToken': '3' * 32})
     assert wishlist.ok, wishlist.text()
@@ -125,6 +231,7 @@ def check_card_posts(base, app, contexts, pages):
     posts = fan.locator('#profile-posts')
     expect(posts.get_by_role('heading', name='A card for the Studio circle')).to_be_visible()
     expect(posts.frame_locator('[data-post-card-view]').locator('#profile-3d')).to_have_attribute('aria-pressed', 'true')
+    expect_card_offer(fan, model_offer, '$23.00 USD')
     assert 'A card for the Studio circle' not in contexts[103].request.get(base + 'user.php?id=101').text()
     model.goto(base + 'user.php')
     card = model.locator('#profile-posts article[data-post-key="club/' + post_id + '"]')
@@ -142,6 +249,8 @@ def check_card_posts(base, app, contexts, pages):
     expect(card).to_have_count(0)
     assert contexts[102].request.get(path).status == 404
     assert contexts[102].request.head(face).status == 404
+    assert contexts[102].request.get(base+'shop-product.php?id='+model_offer['product']).ok
+    print('Model card offers across feed, profile, Club and conversation retain tier audience, review and revocation boundaries: PASS',flush=True)
     print('Card catalog, model post modal, protected 3D cards on profiles and author deletion: PASS', flush=True)
 
 

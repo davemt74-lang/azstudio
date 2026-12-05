@@ -225,6 +225,7 @@ function az_stripe_checkout_start(array $body): array
     $c=az_stripe_assert_ready();
     az_account_throttle('stripe-checkout',18,900);
     $id=az_text($body['productId']??'',32,'Product');
+    $printEdition=az_print_expected_edition($body['printEdition']??'');
     $product=az_commerce_row($id);
     if (az_schema_version(az_db()) >= 60) az_shop_product_available($id);
     if(!az_stripe_product_ready($product))throw new AzHttpError(409,'This product is not available for Stripe Checkout.','product_unavailable');
@@ -251,6 +252,7 @@ function az_stripe_checkout_start(array $body): array
             $q=$db->prepare('SELECT * FROM commerce_checkout_attempts WHERE attempt_key=?');
             $q->execute([$attemptKey]);$old=$q->fetch();
             if($old){
+                az_print_check_checkout_retry($db,$old['id'],$printEdition);
                 if((az_coupon_use('single',$old['id'])['code']??'')!==$couponCode)throw new AzHttpError(409,'This checkout token belongs to a different coupon.','token_reused');
                 if((az_variant_attempt($old['id'])['variant_id']??'')!==$variantId)throw new AzHttpError(409,'This checkout token was used for another product option.','attempt_mismatch');
                 if((int)$old['buyer_id']!==(int)$buyer['id']||$old['product_id']!==$id||(int)$old['quantity']!==$qty
@@ -266,6 +268,10 @@ function az_stripe_checkout_start(array $body): array
                     throw new AzHttpError(409,'Checkout token belongs to a carrier shipping order.','token_reused');
                 $attempt=$old;
             }else{
+                if ($printEdition !== '') {
+                    if (az_schema_version($db) < 70) az_print_edition_changed();
+                    az_print_purchase_edition($db,$id,(int)$product['revision'],$printEdition);
+                }
                 az_sale_assert_coupon($couponCode,[$product]);
                 if(isset($body['expectedUnitCents'])&&az_integer($body['expectedUnitCents'],1,100000000,'Expected item price')!==(int)$product['price_cents'])throw new AzHttpError(409,'This product price changed. Review it before paying.','price_changed');
                 $now=az_now();$attemptId=az_id();$mode=$c['mode'];
@@ -277,7 +283,7 @@ function az_stripe_checkout_start(array $body): array
                 $q->execute([$attemptId,$attemptKey,$id,$promotionId,$channel,$sourceRef,$qty,
                     (int)$product['price_cents'],(int)$product['price_cents']*$qty,
                     $commission,'USD',$mode,$shippingFee,$ship,$now,$now,(int)$buyer['id']]);
-                az_print_pin_checkout($db,$attemptId,$id,(int)$product['revision']);
+                az_print_pin_checkout($db,$attemptId,$id,(int)$product['revision'],$printEdition);
                 az_sale_snapshot($attemptId,$product);
                 if($needsQuote){
                     $selected=az_customer_ship_select($db,$attemptId,$product,$stock,$qty,$body,$mode);

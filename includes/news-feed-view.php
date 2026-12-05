@@ -41,7 +41,7 @@ function az_render_feed_post(array $post, array $viewer, bool $profile = false):
       <?php if ($post['title'] !== ''): ?><<?= $heading ?>><a href="<?= az_h($post['url']) ?>"><?= az_h($post['title']) ?></a></<?= $heading ?>><?php endif; ?>
       <?php if ($post['origin'] === 'club'): ?><p class="azh-feed-audience"><?= az_h($post['audienceLabel']) ?></p><?php endif; ?>
       <?php if ($post['excerpt'] !== ''): ?><p class="azh-feed-excerpt"><?= az_h($post['excerpt']) ?></p><?php endif; ?>
-      <?php if ($post['origin'] === 'news' && $post['kind'] === 'card') az_render_news_post_card($post['id']); ?>
+      <?php if ($post['origin'] === 'news' && $post['kind'] === 'card') az_render_news_post_card($post['id'], $viewer); ?>
       <?php if ($post['mediaUrl']): ?>
         <div class="watch-player azh-feed-player"><video controls playsinline preload="none" src="<?= az_h($post['mediaUrl']) ?>"<?= $post['coverUrl'] ? ' poster="' . az_h($post['coverUrl']) . '"' : '' ?><?php if (in_array($post['origin'], ['production', 'creator'], true)): ?> data-engagement-kind="<?= az_h($post['origin']) ?>" data-engagement-id="<?= az_h($post['id']) ?>" data-engagement-csrf="<?= az_h(az_csrf_token()) ?>"<?php endif; ?> aria-label="<?= az_h($post['title'] ?: 'Post video') ?>"></video></div>
       <?php elseif ($post['coverUrl']): ?>

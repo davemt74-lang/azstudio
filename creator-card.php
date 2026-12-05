@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/includes/bootstrap.php';
+require_once __DIR__ . '/includes/creative-card-commerce.php';
 header('Cache-Control: private, no-store');
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: no-referrer');
@@ -12,7 +13,8 @@ try {
     $origin = isset($_GET['post']) ? az_enum($_GET['origin'] ?? '', ['news', 'club'], 'Post source') : null;
     $preview = ($_GET['preview'] ?? '') === '1';
     $attachment = $origin ? az_post_card_view($origin, $id, $viewer, $preview) : null;
-    $print = !$attachment && isset($_GET['print']) ? az_print_public_edition($id) : null;
+    $print = !$attachment && isset($_GET['print'])
+        ? az_print_public_edition($id, az_print_expected_edition($_GET['printEdition'] ?? '')) : null;
     $card = $print || $attachment ? null : az_creative_card($id, $viewer);
 } catch (AzHttpError $error) {
     http_response_code($error->status);
@@ -37,7 +39,7 @@ if ($attachment) {
     foreach (['front','left','right','back'] as $side) $faces[$side] = az_url(az_print_face_path($id, $print['id'], $side));
     $view = ['name' => $print['title'], 'size' => $print['print_size'], 'defaultView' => 'front', 'faces' => $faces,
         'hotspots' => [], 'protectedVideos' => false, 'clipEndpoint' => ''];
-    $shop = az_url('shop-product.php?id=' . $id);
+    $shop = az_url('shop-product.php?' . http_build_query(['id' => $id, 'printEdition' => $print['id']]));
 } else {
     foreach (array_keys($card['content']['faces']) as $side) {
         $faces[$side] = az_url('creative-media.php?card=' . $id . '&face=' . $side . '&v=' . $card['version_id']);
@@ -59,15 +61,9 @@ if (!$print && !$attachment && $clubPostId === null) {
             if ($error->status !== 404) throw $error;
         }
     }
-    $listingId = az_print_card_listing($id)['productId'] ?? null;
-    if ($listingId) {
-        try {
-            az_shop_product_available($listingId);
-            $printShop = az_url('shop-product.php?id=' . $listingId);
-        } catch (AzHttpError $error) {
-            if ($error->status !== 404) throw $error;
-        }
-    }
+    $offer = az_card_shop_offer($id, (int)$card['draft_revision'], (int)$card['owner_id'],
+        $card['content']['size'], $card['content']['faces']);
+    if ($offer) $printShop = az_card_shop_offer_path($offer);
 }
 $back = $clubPostId !== null ? az_url('creator-club.php?creator=' . $card['owner_id'] . '#club-posts') : az_url('shop.php');
 $links = '<nav class="studio-public-links" aria-label="Card links"><a class="button" href="' . az_h($back) . '">'

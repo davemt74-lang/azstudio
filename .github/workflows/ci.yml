@@ -86,6 +86,7 @@ jobs:
           php tests/shop-variants.php
           php tests/shop-options-wishlists.php
           php tests/creative-studio.php
+          php tests/card-post-commerce.php
           php tests/shop-notifications.php
           php tests/shop-coupons.php
           php tests/shop-promotions.php

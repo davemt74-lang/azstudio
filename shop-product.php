@@ -5,13 +5,22 @@ require_once __DIR__.'/includes/shop-store-view.php';require_once __DIR__.'/incl
 require_once __DIR__.'/includes/shop-wishlist-view.php';
 header('Cache-Control: no-store');header('X-Content-Type-Options: nosniff');
 $id=is_string($_GET['id']??null)?$_GET['id']:'';$user=az_is_installed()?az_current_user():null;
-$home=az_shop_homepage_public();$p=null;$products=[];
+$home=az_shop_homepage_public();$p=null;$products=[];$editionChanged=false;
 try {
     if(az_is_installed()) $p=az_shop_product_available($id);
+    if ($p && array_key_exists('printEdition', $_GET)) {
+        $expectedEdition = $_GET['printEdition'];
+        if (!is_string($expectedEdition) || !az_valid_id($expectedEdition)) $p = null;
+        elseif (!az_print_product_matches_edition($p, $expectedEdition)) {
+            $editionChanged = true;
+            $p = null;
+        }
+    }
     if($p) $products=az_shop_store_page($home,['category'=>$p['category']])['products'];
 }catch(AzHttpError $error){$p=null;}
-if(!$p){http_response_code(404);}
+if(!$p){http_response_code($editionChanged ? 409 : 404);}
 $printView = !empty($p['creativeCard']['print']);
+$printEdition = az_print_product_edition_id($p ?? []);
 $selectedVariant = '';
 $requestedVariant = $_GET['variantId'] ?? '';
 if (!empty($p['hasVariants']) && is_string($requestedVariant) && az_valid_id($requestedVariant)
@@ -25,7 +34,10 @@ if (!empty($p['hasVariants']) && is_string($requestedVariant) && az_valid_id($re
 <link rel="stylesheet" href="assets/shop-product-options.css?v=1.70.0"><link rel="stylesheet" href="assets/shop-wishlists.css?v=1.70.0"></head>
 <body data-page="shop" data-local-csrf="<?= az_h(az_csrf_token()) ?>"><?php az_render_universal_header('shop',$user); ?>
 <main class="azh-commerce azh-commerce-public azh-shop" id="azh-shop"><p class="azh-shop-crumb"><a href="shop.php">← All products</a></p>
-<?php if(!$p): ?><section class="azh-shop-empty"><h1>Product unavailable</h1><p>This product may have been removed or is no longer available for purchase.</p><a href="shop.php">Return to shop</a></section>
+<?php if(!$p): ?><section class="azh-shop-empty">
+  <?php if ($editionChanged): ?><h1>This card edition has changed</h1><p>The Shop listing no longer matches the card you saw. Review the current edition before purchasing.</p><p><a href="shop-product.php?id=<?= az_h($id) ?>">View current listing</a></p>
+  <?php else: ?><h1>Product unavailable</h1><p>This product may have been removed or is no longer available for purchase.</p><?php endif; ?>
+  <a href="shop.php">Return to shop</a></section>
 <?php else: ?><article class="azh-shop-detail" data-variant-product>
   <div class="azh-shop-gallery" data-shop-gallery>
     <?php if ($printView): ?>
@@ -70,11 +82,12 @@ if (!empty($p['hasVariants']) && is_string($requestedVariant) && az_valid_id($re
 </div>
 <?php if(!empty($p['hasVariants']))az_variant_add_form($p,$selectedVariant);else az_cart_add_form($p); ?>
 <?php if($p['fulfillment']['inStock'] && ($p['stripeReady'] || $p['checkoutUrl'])): ?>
-<a class="azh-commerce-cta"<?= !empty($p['hasVariants']) ? ' data-variant-checkout-link' : '' ?> href="<?= az_h(az_shop_checkout_path(['productId' => $p['id'], 'variantId' => $selectedVariant])) ?>"><?= $user ? 'Checkout' : 'Sign in to checkout' ?></a>
+<a class="azh-commerce-cta"<?= !empty($p['hasVariants']) ? ' data-variant-checkout-link' : '' ?> href="<?= az_h(az_shop_checkout_path(['productId' => $p['id'], 'variantId' => $selectedVariant, 'printEdition' => $printEdition])) ?>"><?= $user ? 'Checkout' : 'Sign in to checkout' ?></a>
 <?php elseif($p['fulfillment']['inStock']): ?><p>Online payments are temporarily unavailable.</p><?php endif; ?>
 <?php if($p['localEnabled'] && $p['fulfillment']['inStock']): ?><button type="button" class="azh-commerce-cta azh-local-checkout-button"
 data-local-order data-local-enabled="1" data-product-id="<?= az_h($p['id']) ?>"
 data-product-title="<?= az_h($p['title']) ?>" data-price-cents="<?= (int)$p['priceCents'] ?>"
+<?= $printEdition !== '' ? 'data-print-edition="' . az_h($printEdition) . '"' : '' ?>
 data-channel="shop" data-csrf="<?= az_h(az_csrf_token()) ?>">Pay with cash · Pickup / Delivery</button><?php endif; ?>
 <?php az_render_wishlist_save_buttons($p,$user,true,$selectedVariant); ?>
 </div></div></div></article>
@@ -87,5 +100,5 @@ data-channel="shop" data-csrf="<?= az_h(az_csrf_token()) ?>">Pay with cash · Pi
 </main><script type="module" src="assets/shop-v156.js?v=1.73.0"></script>
 <script type="module" src="assets/shop-product-options.js?v=1.70.0"></script>
 <script type="module" src="assets/shop-wishlists.js?v=1.70.0"></script>
-<script type="module" src="assets/commerce-checkout.js?v=1.69.0"></script><script type="module" src="assets/commerce-shipping-checkout.js?v=1.35.0"></script>
-<script type="module" src="assets/commerce-local.js?v=1.69.0"></script></body></html>
+<script type="module" src="assets/commerce-checkout.js?v=1.78.0"></script><script type="module" src="assets/commerce-shipping-checkout.js?v=1.35.0"></script>
+<script type="module" src="assets/commerce-local.js?v=1.78.0"></script></body></html>

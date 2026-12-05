@@ -36,6 +36,35 @@ def submit(studio, action, title, price, printer='azhottie'):
     expect(studio.locator('#toast-text')).to_have_text('Card submitted for Shop review', timeout=60000)
     expect(studio.get_by_text('Awaiting Shop review', exact=True)).to_be_visible()
 
+def publish_card_post(base, app, creator, admin, reader, card, title):
+    """Use the real Club post/review actions, never manufacture a published post."""
+    def token(context):
+        return context.request.get(base+'creative-studio-api.php?action=settings').json()['data']['csrf']
+    # The store fixture starts with private profiles; share this disposable model's profile.
+    store.sql(app,"INSERT OR IGNORE INTO user_social_profiles(user_id,visibility,bio,specialties,created_at,updated_at) VALUES(101,'members','','',strftime('%Y-%m-%dT%H:%M:%SZ','now'),strftime('%Y-%m-%dT%H:%M:%SZ','now'))")
+    store.sql(app,"UPDATE user_social_profiles SET visibility='members' WHERE user_id=101")
+    reader_page=reader.new_page()
+    reader_page.goto(base+'creator-club.php?creator=101')
+    csrf=reader_page.locator('input[name="csrf"]').first.get_attribute('value')
+    response=reader.request.post(base+'creator-club-action.php',form={'csrf':csrf,'creator':'101','action':'follow'},
+                                 headers={'Accept':'application/json'})
+    assert response.ok,response.text()
+    reader_page.close()
+    revision=store.sql(app,'SELECT revision FROM creative_projects WHERE id=?',(card,))[0]['revision']
+    response=creator.request.post(base+'creator-club-action.php',form={
+        'csrf':token(creator),'creator':'101','action':'postSave','id':'','revision':'0','postIntent':'submit',
+        'title':title,'body':'The pictured print edition','audience':'followers','rights_confirmed':'1',
+        'card_id':card,'card_revision':str(revision),
+    },headers={'Accept':'application/json'})
+    assert response.ok,response.text()
+    post=store.sql(app,'SELECT id,revision FROM creator_club_posts WHERE title=?',(title,))[0]
+    response=admin.request.post(base+'creator-club-action.php',form={
+        'csrf':token(admin),'creator':'101','action':'review','type':'post','id':post['id'],
+        'revision':str(post['revision']),'decision':'approve',
+    },headers={'Accept':'application/json'})
+    assert response.ok,response.text()
+    return post['id']
+
 
 def review(admin_page, base, button, note=''):
     admin_page.goto(base + 'shop-card-reviews.php')
@@ -356,6 +385,12 @@ def check(browser, base, app, ids):
     expect(studio.locator('#toast-text')).to_have_text('Save your card before creating a print job.')
     save_card(studio, 'Print fixture', 'The first print edition')
     card = store.sql(app, "SELECT id FROM creative_projects WHERE kind='card'")[0]['id']
+    post = publish_card_post(base, app, creator, admin, buyer, card, 'First print edition post')
+    post_url = base+'feed-post.php?origin=club&id='+post
+    post_page = buyer.new_page()
+    post_page.goto(post_url)
+    expect(post_page.locator('[data-post-card-view]')).to_be_visible()
+    expect(post_page.locator('[data-card-shop-offer]')).to_have_count(0)
     manual_pdf_url, manual_pdf = check_manual_print_jobs(studio, creator_page, base, app, creator, admin, buyer, other)
     submit(studio, 'List in Shop', 'Print card fixture', '14.00')
     pending = store.sql(app, "SELECT * FROM creative_print_editions WHERE state='pending'")[0]
@@ -391,6 +426,19 @@ def check(browser, base, app, ids):
     editor.get_by_label('Visibility').select_option('active')
     editor.get_by_role('button', name='Save product', exact=True).click()
     expect(admin_page.locator('.azh-store-success')).to_be_visible()
+    post_page.reload()
+    expect(post_page.locator('[data-card-shop-offer]')).to_contain_text('$16.00 USD')
+    buy_link=post_page.get_by_role('link',name='Buy card',exact=True)
+    old_offer_url=buy_link.evaluate('(node)=>node.href')
+    assert old_offer_url==product_url+'&printEdition='+first
+    assert other.request.get(post_url).status==404
+    buy_link.click()
+    expect(post_page).to_have_url(old_offer_url)
+    expect(post_page.locator('input[name="printEdition"]')).to_have_value(first)
+    old_checkout=post_page.get_by_role('link',name='Checkout',exact=True).evaluate('(node)=>node.href')
+    old_checkout_page=buyer.new_page()
+    old_checkout_page.goto(old_checkout)
+    expect(old_checkout_page.locator('[data-stripe-checkout]')).to_have_attribute('data-print-edition',first)
     public = guest.new_page()
     public.goto(base + 'shop.php?q=Print+card+fixture')
     tile = public.locator('[data-shop-product]').filter(has=public.get_by_role('heading', name='Print card fixture', exact=True))
@@ -446,6 +494,23 @@ def check(browser, base, app, ids):
     review(admin_page, base, 'Approve update')
     revised = store.sql(app, 'SELECT edition_id FROM creative_print_products WHERE product_id=?', (product,))[0]['edition_id']
     assert revised != first
+    assert buyer.request.get(old_offer_url).status==409
+    assert buyer.request.get(preview_url+'&printEdition='+first).status==409
+    assert buyer.request.get(old_checkout).status==409
+    assert buyer.request.post(base+'cart.php',form={
+        'csrf':post_page.locator('input[name="csrf"]').first.get_attribute('value'),
+        'action':'add','requestToken':uuid4().hex,'productId':product,'quantity':'1','printEdition':first,
+    }).status==409
+    # Even an already open checkout page cannot start a payment for a different edition.
+    before=len(store.sql(app,'SELECT id FROM commerce_checkout_attempts'))
+    old_checkout_page.get_by_role('button',name='Continue to Stripe',exact=True).click()
+    expect(old_checkout_page.locator('[data-checkout-status]')).to_contain_text('edition has changed')
+    assert len(store.sql(app,'SELECT id FROM commerce_checkout_attempts'))==before
+    old_checkout_page.close()
+    post_page.goto(post_url)
+    expect(post_page.locator('[data-post-card-view]')).to_be_visible()
+    expect(post_page.locator('[data-card-shop-offer]')).to_have_count(0)
+    revised_post=publish_card_post(base,app,creator,admin,buyer,card,'Revised print edition post')
     assert guest.request.get(urljoin(base, first_cover)).status == 404
     revised_proof = admin.request.get(base + 'card-print-proof.php?edition=' + revised + '&sheet=outside').body()
     assert revised_proof != first_proof
@@ -467,7 +532,10 @@ def check(browser, base, app, ids):
     expect(admin_page.get_by_role('link', name='Download print PDF')).to_have_attribute('href', re.compile(order_id))
 
     basket = buyer.new_page()
-    basket.goto(product_url)
+    basket.goto(base+'feed-post.php?origin=club&id='+revised_post)
+    expect(basket.locator('[data-card-shop-offer]')).to_contain_text('$18.00 USD')
+    basket.get_by_role('link',name='Buy card',exact=True).click()
+    expect(basket).to_have_url(product_url+'&printEdition='+revised)
     basket.get_by_role('button', name='Add to cart', exact=True).click()
 
     def checkout_redirect(route):
@@ -493,6 +561,7 @@ def check(browser, base, app, ids):
     assert store.sql(app, 'SELECT print_state FROM creative_print_orders WHERE order_id=?', (order['id'],)) == [{'print_state': 'queued'}]
     self_sale_pdf = base + 'shop-print-order.php?id=' + order['id']
     assert revised_proof in creator.request.get(self_sale_pdf).body() and admin.request.get(self_sale_pdf).status == 403
+    print('Shoppable posts follow approved editions, reject stale actions, and route paid cart orders to the selected printer: PASS',base,flush=True)
     model_jobs = creator.new_page()
     model_jobs.goto(base + 'shop-print-jobs.php')
     self_sale = model_jobs.locator('#job-' + order['id'])

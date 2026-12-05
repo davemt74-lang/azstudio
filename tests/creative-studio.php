@@ -163,8 +163,25 @@ az_creator_club_review($admin, 'post', $submitted['id'], $submitted['revision'],
 cs_denied(fn() => az_creative_card($clubCardId, $fan), 404);
 $grant = az_creator_club_test_grant($admin, 3, 2, $tier['id'], 7, $db);
 cs_ok(az_creative_card($clubCardId, $fan)['post_id'] === $tierDraft['id'], 'An exact tier grant unlocks the card through the existing Club rules.');
+// A previously published Club card (before post snapshots were introduced)
+// can advertise the same approved print artwork, without widening the audience.
+require_once __DIR__ . '/../includes/creative-card-links.php';
+$legacyEdition = az_id();
+$legacyFaces = array_fill_keys(['front','left','right','back'],$assetId);
+$db->prepare("INSERT INTO creative_print_editions(id,card_id,owner_id,card_revision,title,description,price_cents,
+    print_size,images,request_hash,state,created_at) VALUES(?,?,2,1,'Legacy printed card','',1200,'5x7',?,?,'pending',?)")
+    ->execute([$legacyEdition,$clubCardId,json_encode(['faces'=>$legacyFaces],JSON_THROW_ON_ERROR),hash('sha256',$legacyEdition),az_now()]);
+$legacyListing = az_print_review($admin,['id'=>$legacyEdition,'decision'=>'approved'])['productId'];
+$db->prepare("UPDATE commerce_products SET state='active' WHERE id=?")->execute([$legacyListing]);
+$renderLegacy = static function (array $viewer, bool $showShop = true) use ($tierDraft): string {
+    ob_start(); az_render_creative_club_card($tierDraft['id'],$viewer,$showShop); return ob_get_clean();
+};
+cs_ok(str_contains($renderLegacy($fan),'data-card-shop-offer') && str_contains($renderLegacy($fan),'printEdition='.$legacyEdition),
+    'Legacy Club publications show their exact approved offer to authorized fans.');
+cs_ok(!str_contains($renderLegacy($admin,false),'data-card-shop-offer'), 'Staff review previews never advertise checkout.');
 az_creator_club_revoke_access($admin, $grant['id'], $db);
 cs_denied(fn() => az_creative_card($clubCardId, $fan), 404);
+cs_ok($renderLegacy($fan)==='', 'Legacy offers disappear when their Club access is revoked.');
 
 $adminUpload = az_creative_begin_upload($body, 1);
 $assetsForCleanup[] = $adminUpload['id'];

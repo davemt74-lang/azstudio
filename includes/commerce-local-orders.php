@@ -47,6 +47,7 @@ function az_local_create_order(array $body): array
 {
     az_account_throttle('cash-order',6,3600);
     $product=az_commerce_row(az_text($body['productId']??'',32,'Product'));
+    $printEdition=az_print_expected_edition($body['printEdition']??'');
     $product=az_sale_product_row($product);
     if(az_variant_settings($product['id'])['enabled'])throw new AzHttpError(409,'Choose this product option at Stripe Checkout.','variant_checkout_required');
     $s=az_local_options($product['id']);
@@ -70,15 +71,16 @@ function az_local_create_order(array $body): array
     $session=session_id();
     if($session==='')throw new AzHttpError(403,'A browser session is required to place a cash order.','session_required');
     $key=hash_hmac('sha256','cash-order|'.$session.'|'.$clientToken,az_local_secret());
-    $cart=hash_hmac('sha256',json_encode([$product['id'],$qty,$method,$subtotal,$fee,
-        $promotionId,$channel,$sourceRef,$contact],JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE),az_local_secret());
+    $cartParts=[$product['id'],$qty,$method,$subtotal,$fee,$promotionId,$channel,$sourceRef,$contact];
+    if ($printEdition !== '') $cartParts[]=$printEdition;
+    $cart=hash_hmac('sha256',json_encode($cartParts,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE),az_local_secret());
     $receipt=az_local_receipt_token($key);
     $actor=(int)$product['owner_id'];
     $owner=az_account_user($actor);
     if(!$owner||$owner['status']!=='active'||!az_has_role($owner,'admin'))
         throw new AzHttpError(503,'This store is not accepting cash orders right now.','store_unavailable');
     return az_local_write(static function(PDO $db)use($product,$method,$qty,$subtotal,$fee,$contact,
-        $promotionId,$channel,$sourceRef,$attributed,$key,$cart,$receipt,$actor,$s):array{
+        $promotionId,$channel,$sourceRef,$attributed,$key,$cart,$receipt,$actor,$s,$printEdition):array{
         $q=$db->prepare("SELECT l.*,o.quantity,o.amount_cents,p.title FROM commerce_local_orders l
             JOIN commerce_orders o ON o.id=l.order_id JOIN commerce_products p ON p.id=o.product_id
             WHERE l.request_key=?");
@@ -93,7 +95,7 @@ function az_local_create_order(array $body): array
             amount_cents,currency,commission_bps,commission_cents,state,recorded_by,provider,created_at,updated_at)
             VALUES(?,?,?,?,? ,?,'USD',?,0,'recorded',?,'cash',?,?)");
         $q->execute([$id,'cash:'.$id,$product['id'],$promotionId,$qty,$subtotal,$commission,$actor,$now,$now]);
-        az_print_pin_direct_order($db,$id,$product);
+        az_print_pin_direct_order($db,$id,$product,$printEdition);
         if(az_schema_version($db)>=64){
             $buyer=az_shop_buyer();$db->prepare('UPDATE commerce_orders SET buyer_id=? WHERE id=?')->execute([$buyer['id'],$id]);
             az_shop_notify_order($id,'cash_update','requested','Cash order request received','Payment is still due. Staff must confirm the total and availability before pickup or delivery.');
