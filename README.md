@@ -1,3 +1,9 @@
+## v1.78.0 — Shoppable card posts
+
+Published Studio and Creator Club card posts show the current Shop price, stock and purchase link when their saved artwork exactly matches an approved print edition. This works in the feed, post details, My Clubs and profile Posts. Cards without a matching public listing remain 3D showcases. Club audience checks still apply to the post and its media; an approved Shop listing remains publicly available.
+
+Buy card opens the existing product page for the pictured edition. If the listing changes, the buyer reviews the current edition instead of being sent silently to different artwork. Existing cart, Stripe and local checkout, and paid print-order tracking remain in use.
+
 ## v1.77.0 — Feed, profile posts, and account navigation
 
 The news feed opens directly to posts. Administrators and models can open Create post from the header. Profile Posts show published updates available to the current viewer, with the same member, follower, and tier access as the feed. Authors can delete their posts from Post options.

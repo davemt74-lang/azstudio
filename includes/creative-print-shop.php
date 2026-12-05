@@ -224,12 +224,37 @@ function az_print_product_edition(string $productId): ?array
     return $query->fetch() ?: null;
 }
 
-function az_print_public_edition(string $productId): array
+function az_print_public_edition(string $productId, string $expected = ''): array
 {
     az_shop_product_available($productId);
     $edition = az_print_product_edition($productId);
     if (!$edition || $edition['state'] !== 'approved') throw new AzHttpError(404, 'Print listing unavailable.', 'print_listing_missing');
+    if ($expected !== '' && $edition['id'] !== $expected) az_print_edition_changed();
     return $edition;
+}
+
+function az_print_expected_edition(mixed $value): string
+{
+    $edition = az_text($value, 32, 'Card edition');
+    if ($edition !== '' && !az_valid_id($edition)) throw new AzHttpError(400, 'Invalid card edition.', 'invalid_print_edition');
+    return $edition;
+}
+
+function az_print_edition_changed(): never
+{
+    throw new AzHttpError(409, 'This card edition has changed. Review the current listing before purchasing.', 'print_listing_changed');
+}
+
+function az_print_product_edition_id(array $product): string
+{
+    $card = $product['creativeCard'] ?? [];
+    return !empty($card['print']) && is_string($card['id'] ?? null) && az_valid_id($card['id']) ? $card['id'] : '';
+}
+
+/** Check the exact edition shown by the canonical product view. */
+function az_print_product_matches_edition(array $product, string $editionId): bool
+{
+    return az_valid_id($editionId) && az_print_product_edition_id($product) === $editionId;
 }
 
 function az_print_face_path(string $productId, string $edition, string $face): string
@@ -243,34 +268,48 @@ function az_print_product_cards(array $ids): array
     if (!$ids || az_schema_version($db) < 70) return [];
     $marks = implode(',', array_fill(0, count($ids), '?'));
     $query = $db->prepare("SELECT p.product_id,e.title,e.id FROM creative_print_products p
-        JOIN creative_print_editions e ON e.id=p.edition_id WHERE p.product_id IN ($marks)");
+        JOIN creative_print_editions e ON e.id=p.edition_id WHERE p.product_id IN ($marks) AND e.state='approved'");
     $query->execute($ids);
     $cards = [];
     foreach ($query->fetchAll() as $row) {
         $product = $row['product_id'];
         $cards[$product] = ['id' => $row['id'], 'name' => $row['title'], 'print' => true,
-            'url' => 'creator-card.php?print=' . $product, 'cover' => az_print_face_path($product, $row['id'], 'front')];
+            'url' => 'creator-card.php?print=' . $product . '&printEdition=' . $row['id'],
+            'cover' => az_print_face_path($product, $row['id'], 'front')];
     }
     return $cards;
 }
 
-function az_print_purchase_edition(PDO $db, string $productId, int $revision): ?string
+function az_print_purchase_edition(PDO $db, string $productId, int $revision, string $expected = ''): ?string
 {
-    $query = $db->prepare('SELECT l.edition_id,p.revision FROM creative_print_products l
-        JOIN commerce_products p ON p.id=l.product_id WHERE p.id=?');
+    $query = $db->prepare('SELECT l.edition_id,p.revision,e.state FROM creative_print_products l
+        JOIN commerce_products p ON p.id=l.product_id JOIN creative_print_editions e ON e.id=l.edition_id WHERE p.id=?');
     $query->execute([$productId]);
     $edition = $query->fetch();
-    if ($edition && (int)$edition['revision'] !== $revision) {
+    if ($edition && ((int)$edition['revision'] !== $revision || $edition['state'] !== 'approved')) {
         throw new AzHttpError(409, 'This print listing changed. Review the current product and try again.', 'print_listing_changed');
     }
+    if ($expected !== '' && ($edition['edition_id'] ?? null) !== $expected) az_print_edition_changed();
     return $edition ? $edition['edition_id'] : null;
 }
 
-function az_print_pin_checkout(PDO $db, string $attemptId, string $productId, int $revision): void
+function az_print_pin_checkout(PDO $db, string $attemptId, string $productId, int $revision, string $expected = ''): void
 {
-    if (az_schema_version($db) < 70) return;
-    $edition = az_print_purchase_edition($db,$productId,$revision);
+    if (az_schema_version($db) < 70) {
+        if ($expected !== '') az_print_edition_changed();
+        return;
+    }
+    $edition = az_print_purchase_edition($db,$productId,$revision,$expected);
     if ($edition) $db->prepare('INSERT INTO creative_print_checkouts(attempt_id,edition_id) VALUES(?,?)')->execute([$attemptId,$edition]);
+}
+
+function az_print_check_checkout_retry(PDO $db, string $attemptId, string $expected): void
+{
+    if ($expected === '') return;
+    if (az_schema_version($db) < 70) az_print_edition_changed();
+    $query = $db->prepare('SELECT edition_id FROM creative_print_checkouts WHERE attempt_id=?');
+    $query->execute([$attemptId]);
+    if ($query->fetchColumn() !== $expected) az_print_edition_changed();
 }
 
 function az_print_pin_paid_order(PDO $db, string $orderId, string $attemptId): void
@@ -283,10 +322,13 @@ function az_print_pin_paid_order(PDO $db, string $orderId, string $attemptId): v
         SELECT $values FROM creative_print_checkouts WHERE attempt_id=?")->execute([$orderId,$attemptId]);
 }
 
-function az_print_pin_direct_order(PDO $db, string $orderId, array $product): void
+function az_print_pin_direct_order(PDO $db, string $orderId, array $product, string $expected = ''): void
 {
-    if (az_schema_version($db) < 70) return;
-    $edition = az_print_purchase_edition($db,$product['id'],(int)$product['revision']);
+    if (az_schema_version($db) < 70) {
+        if ($expected !== '') az_print_edition_changed();
+        return;
+    }
+    $edition = az_print_purchase_edition($db,$product['id'],(int)$product['revision'],$expected);
     if (!$edition) return;
     $sql = az_stripe_has_column($db, 'creative_print_orders', 'print_state')
         ? "INSERT INTO creative_print_orders(order_id,edition_id,print_state) VALUES(?,?,'queued')"

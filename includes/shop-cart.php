@@ -119,11 +119,14 @@ function az_cart_mutate(string $action, array $body): array
     if (!az_valid_id($token)) throw new AzHttpError(400,'Refresh the page and retry.','invalid_request');
     $productId = az_text($body['productId'] ?? '',32,'Product'); $lineId = az_text($body['lineId'] ?? '',32,'Cart item');
     $variant = az_text($body['variantId'] ?? '',32,'Product option');
+    $printEdition = $action === 'add' ? az_print_expected_edition($body['printEdition'] ?? '') : '';
     $quantity = az_integer($body['quantity'] ?? 1,1,99,'Quantity');
     $revision = az_integer($body['revision'] ?? 0,0,PHP_INT_MAX,'Cart revision');
-    $fingerprint = hash('sha256',json_encode([$action,$productId,$lineId,$variant,$quantity,$revision],JSON_THROW_ON_ERROR));
+    $fingerprintParts = [$action,$productId,$lineId,$variant,$quantity,$revision];
+    if ($printEdition !== '') $fingerprintParts[] = $printEdition;
+    $fingerprint = hash('sha256',json_encode($fingerprintParts,JSON_THROW_ON_ERROR));
     $lock = az_community_lock();
-    try { return az_creator_club_write(az_db(), function () use ($action,$token,$productId,$lineId,$variant,$quantity,$revision,$fingerprint): array {
+    try { return az_creator_club_write(az_db(), function () use ($action,$token,$productId,$lineId,$variant,$quantity,$revision,$fingerprint,$printEdition): array {
         $cart = az_cart_current(true);
         $q = az_db()->prepare('SELECT fingerprint,result_json FROM shop_cart_requests WHERE cart_id=? AND token=?');$q->execute([$cart['id'],$token]);
         if ($receipt=$q->fetch()) { if(!hash_equals($receipt['fingerprint'],$fingerprint))throw new AzHttpError(409,'This request was used for a different cart change.','request_conflict'); return json_decode($receipt['result_json'],true,16,JSON_THROW_ON_ERROR); }
@@ -131,6 +134,7 @@ function az_cart_mutate(string $action, array $body): array
         if ($action !== 'add' && $revision !== (int)$cart['revision']) throw new AzHttpError(409,'Your cart changed in another tab. Review the latest items before saving.','revision_conflict');
         if ($action === 'add') {
             $product = az_cart_line_product(['product_id'=>$productId,'variant_key'=>$variant]);
+            if ($printEdition !== '' && !az_print_product_matches_edition($product, $printEdition)) az_print_edition_changed();
             $q=az_db()->prepare('SELECT * FROM shop_cart_lines WHERE cart_id=? AND product_id=? AND variant_key=?');$q->execute([$cart['id'],$productId,$variant]);$old=$q->fetch();
             $qty=$quantity+(int)($old['quantity']??0);
             if($qty>99)throw new AzHttpError(400,'Use up to 99 of each item.','quantity_limit');
@@ -179,5 +183,5 @@ function az_cart_add_form(array $product): void
 {
     if(($product['checkoutMode']??'')!=='stripe'||empty($product['fulfillment']['inStock']))return;
     if(!empty($product['hasVariants'])){ ?><a class="azh-store-button" href="shop-product.php?id=<?=az_h($product['id'])?>">Choose options</a><?php return;}
-    ?><form action="cart.php" method="post" class="azh-cart-add"><input type="hidden" name="csrf" value="<?=az_h(az_csrf_token())?>"><input type="hidden" name="requestToken" value="<?=az_h(az_id())?>"><input type="hidden" name="action" value="add"><input type="hidden" name="productId" value="<?=az_h($product['id'])?>"><input type="hidden" name="quantity" value="1"><button class="azh-store-button" type="submit">Add to cart</button></form><?php
+    ?><form action="cart.php" method="post" class="azh-cart-add"><input type="hidden" name="csrf" value="<?=az_h(az_csrf_token())?>"><input type="hidden" name="requestToken" value="<?=az_h(az_id())?>"><input type="hidden" name="action" value="add"><input type="hidden" name="productId" value="<?=az_h($product['id'])?>"><?php if ($edition = az_print_product_edition_id($product)): ?><input type="hidden" name="printEdition" value="<?= az_h($edition) ?>"><?php endif; ?><input type="hidden" name="quantity" value="1"><button class="azh-store-button" type="submit">Add to cart</button></form><?php
 }

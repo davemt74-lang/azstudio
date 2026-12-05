@@ -4,6 +4,7 @@
  * reads card numbers or trusts a browser-provided shipping fee.
  */
 const checkoutButtons=document.querySelectorAll('[data-stripe-checkout]');
+const azCheckoutStatus=form=>form.querySelector('[data-checkout-status]')||form.querySelector('[role=status]');
 const freshToken=()=>{
   const bytes=new Uint8Array(16);crypto.getRandomValues(bytes);
   return Array.from(bytes,x=>x.toString(16).padStart(2,'0')).join('');
@@ -12,7 +13,7 @@ async function azCheckoutStart(form,extra={}){
   if (azCheckoutRequireLogin(form, extra.quantity)) return;
   if(form.dataset.submitting==='1')return;
   const button=form.querySelector('button[type=submit]');
-  const status=form.querySelector('[role=status]');
+  const status=azCheckoutStatus(form);
   const token=form.dataset.checkoutToken||freshToken();
   form.dataset.checkoutToken=token;
   form.dataset.submitting='1';
@@ -36,6 +37,7 @@ async function azCheckoutStart(form,extra={}){
       couponCode:couponInput?.value||''
     };
     if(Number(form.dataset.priceCents)>0)body.expectedUnitCents=Number(form.dataset.priceCents);
+    if(form.dataset.printEdition)body.printEdition=form.dataset.printEdition;
     if(form.dataset.shippingMode==='carrier'){
       if(!extra.shippingQuoteId||!extra.shippingRateId)
         throw new Error('Select a current live carrier rate before checkout.');
@@ -72,7 +74,7 @@ function azCheckoutPage(form, quantity) {
   const checkout = new URL('shop-checkout.php', document.baseURI);
   checkout.searchParams.set('id', form.dataset.productId);
   checkout.searchParams.set('quantity', String(quantity || form.elements?.quantity?.value || form.dataset.quantity || 1));
-  for (const key of ['channel','videoId','promotionId','roomId','variantId']) if(form.dataset[key]) checkout.searchParams.set(key, form.dataset[key]);
+  for (const key of ['channel','videoId','promotionId','roomId','variantId','printEdition']) if(form.dataset[key]) checkout.searchParams.set(key, form.dataset[key]);
   return checkout;
 }
 function azCheckoutRequireLogin(form, quantity) {
@@ -100,7 +102,7 @@ for(const form of checkoutButtons){
       if(typeof window.azShippingModalOpen==='function')
         window.azShippingModalOpen(form);
       else{
-        const status=form.querySelector('[role=status]');
+        const status=azCheckoutStatus(form);
         if(status)status.textContent='Live carrier shipping is unavailable. Retry after refreshing the page.';
       }
       return;

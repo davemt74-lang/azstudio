@@ -1,27 +1,50 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/creative-card-commerce.php';
 
-function az_render_creative_club_card(string $postId, array $viewer): void
+function az_render_creative_club_card(string $postId, array $viewer, bool $showShop = true): void
 {
     $attachment = az_post_card_attachment(az_db(), 'club', $postId);
     if ($attachment) {
-        try { az_creator_club_post_row($postId, $viewer); }
+        try { $post = az_creator_club_post_row($postId, $viewer); }
         catch (AzHttpError $error) { if ($error->status === 404) return; throw $error; }
+        if ((int)$attachment['owner_id'] !== (int)$post['creator_id']) return;
         az_render_post_card_frame('creator-card.php?origin=club&post=' . $postId, $attachment['name']);
+        if ($showShop && az_card_post_published($post)) az_render_card_shop_offer(az_card_shop_attachment_offer($attachment));
         return;
     }
     $card = az_creative_club_card($postId, $viewer);
     if (!$card) return;
     az_render_post_card_frame($card['url'] . '&embed=1', $card['name']);
     ?><p><a class="club-text-link" href="<?= az_h(az_url($card['url'])) ?>"><?= az_h($card['name']) ?> · View card</a></p><?php
+    // Older Club posts publish their card directly instead of using a post snapshot.
+    if ($showShop) {
+        try {
+            $post = az_creator_club_post_row($postId, $viewer);
+            if (!az_card_post_published($post)) return;
+            $published = az_creative_card($card['id'], $viewer);
+            if ($published['post_id'] === $postId && (int)$published['owner_id'] === (int)$post['creator_id']) {
+                az_render_card_shop_offer(az_card_shop_offer($published['card_id'], (int)$published['draft_revision'],
+                    (int)$published['owner_id'], $published['content']['size'], $published['content']['faces']));
+            }
+        } catch (AzHttpError $error) {
+            if ($error->status !== 404) az_log_exception($error);
+        } catch (Throwable $error) { az_log_exception($error); }
+    }
 }
 
-function az_render_news_post_card(string $postId, bool $preview = false): void
+function az_card_post_published(array $post): bool
 {
-    $attachment = az_post_card_attachment(az_db(), 'news', $postId);
-    if ($attachment) {
-        az_render_post_card_frame('creator-card.php?origin=news&post=' . $postId . ($preview ? '&preview=1' : ''), $attachment['name']);
-    }
+    return $post['state'] === 'approved' && (int)$post['rights_confirmed'] === 1
+        && !empty($post['published_at']) && $post['published_at'] <= az_now();
+}
+
+function az_render_news_post_card(string $postId, array $viewer, bool $preview = false): void
+{
+    try { $attachment = az_post_card_view('news', $postId, $viewer, $preview); }
+    catch (AzHttpError $error) { if ($error->status === 404) return; throw $error; }
+    az_render_post_card_frame('creator-card.php?origin=news&post=' . $postId . ($preview ? '&preview=1' : ''), $attachment['name']);
+    if (!$preview) az_render_card_shop_offer(az_card_shop_attachment_offer($attachment));
 }
 
 function az_render_post_card_frame(string $path, string $name): void
@@ -38,6 +61,7 @@ function az_render_post_card_selection(?array $card = null): void
         <span data-post-card-selected role="status"><?= az_h($card['name'] ?? '') ?></span>
         <button type="button" class="azh-post-card-button" data-post-card-remove<?= empty($card['card_id']) ? ' hidden' : '' ?>>Remove card</button>
     </div><?php
+    ?><p class="azh-post-card-help">If this exact saved design has an approved, available Shop listing, published posts show its price and purchase link automatically. Other cards are shared as showcases. The Shop listing is public even when a post is restricted to Club members.</p><?php
 }
 
 function az_render_post_card_picker(): void

@@ -43,6 +43,7 @@ function az_variant_add_form(array $product, string $selected = ''): void
     <form method="post" action="cart.php" class="azh-store-form azh-variant-purchase" data-variant-picker>
         <?php az_shop_form_hidden('add'); ?>
         <input type="hidden" name="productId" value="<?= az_h($product['id']) ?>">
+        <?php if ($edition = az_print_product_edition_id($product)): ?><input type="hidden" name="printEdition" value="<?= az_h($edition) ?>"><?php endif; ?>
         <?php az_variant_select($product, $selected, $variants); ?>
         <div class="azh-variant-choices azh-store-wide" data-variant-choices hidden>
         <?php foreach (['size' => 'Size', 'color' => 'Color'] as $dimension => $label):

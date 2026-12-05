@@ -183,7 +183,7 @@ function az_shop_checkout_path(array $body): string
 {
     $id = is_string($body['productId'] ?? null) && az_valid_id($body['productId']) ? $body['productId'] : '';
     $query = ['id' => $id, 'quantity' => max(1, min(10, (int)($body['quantity'] ?? 1)))];
-    foreach (['channel', 'videoId', 'promotionId', 'roomId','variantId'] as $key) {
+    foreach (['channel', 'videoId', 'promotionId', 'roomId','variantId','printEdition'] as $key) {
         $value = $body[$key] ?? '';
         if (is_string($value) && ($key === 'channel' ? in_array($value, ['shop', 'video', 'live'], true) : az_valid_id($value))) $query[$key] = $value;
     }
@@ -206,7 +206,8 @@ function az_shop_auth_return(mixed $value): string
     if ($url['path'] === 'shop-product.php') {
         if (!is_string($query['id'] ?? null) || !az_valid_id($query['id'])) return '';
         return 'shop-product.php?id=' . $query['id']
-            . (is_string($query['variantId'] ?? null) && az_valid_id($query['variantId']) ? '&variantId=' . $query['variantId'] : '');
+            . (is_string($query['variantId'] ?? null) && az_valid_id($query['variantId']) ? '&variantId=' . $query['variantId'] : '')
+            . (is_string($query['printEdition'] ?? null) && az_valid_id($query['printEdition']) ? '&printEdition=' . $query['printEdition'] : '');
     }
     if($url['path']==='shop-notifications.php')return 'shop-notifications.php';
     if($url['path']==='shop-cart-order.php')return isset($query['id'])&&is_string($query['id'])&&az_valid_id($query['id'])?'shop-cart-order.php?id='.$query['id']:'';

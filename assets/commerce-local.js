@@ -101,7 +101,7 @@ async function localBegin(button){
 document.addEventListener('click',e=>{
   const button=e.target.closest?.('[data-local-order]');
   if (button && document.getElementById('azh-global-header')?.dataset.authenticated === 'false') {
-    e.preventDefault(); location.assign('shop-checkout.php?id=' + encodeURIComponent(button.dataset.productId)); return;
+    e.preventDefault(); location.assign('shop-checkout.php?id=' + encodeURIComponent(button.dataset.productId) + (button.dataset.printEdition ? '&printEdition=' + encodeURIComponent(button.dataset.printEdition) : '')); return;
   }
   if(button){e.preventDefault();void localBegin(button);}
   const statusButton=e.target.closest?.('[data-local-status]');
@@ -122,7 +122,8 @@ localForm.addEventListener('submit',async e=>{
     const result=await localApi('create',{
       ...d,productId:localActive.dataset.productId,channel:localActive.dataset.channel||'shop',
       promotionId:localActive.dataset.promotionId||'',videoId:localActive.dataset.videoId||'',
-      roomId:localActive.dataset.roomId||'',quantity:Number(d.quantity),clientToken:localToken
+      roomId:localActive.dataset.roomId||'',quantity:Number(d.quantity),clientToken:localToken,
+      ...(localActive.dataset.printEdition ? {printEdition:localActive.dataset.printEdition} : {})
     },localActive.dataset.csrf||'');
     localEl('azh-local-receipt-token').value=result.receiptToken;
     localEl('azh-local-status-token').value=result.receiptToken;

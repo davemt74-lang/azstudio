@@ -29,7 +29,7 @@ try {
   <link rel="stylesheet" href="assets/style.css"><link rel="stylesheet" href="assets/universal-header.css?v=1.18.1">
   <link rel="stylesheet" href="assets/news-feed.css?v=1.77.0">
   <link rel="stylesheet" href="assets/feed-engagement.css?v=1.62.0">
-  <link rel="stylesheet" href="assets/post-card.css?v=1.75.0">
+  <link rel="stylesheet" href="assets/post-card.css?v=1.78.0">
 </head>
 <body data-page="feed-post">
 <?php az_render_universal_header('feed', $user); az_render_member_layout_open('feed', $user); ?>
@@ -42,7 +42,7 @@ try {
       </div>
       <?php if ($post['title'] !== ''): ?><h1><?= az_h($post['title']) ?></h1><?php else: ?><h1 class="sr-only">Post conversation</h1><?php endif; ?>
       <p class="azh-feed-excerpt"><?= az_h($post['body']) ?></p>
-      <?php if ($post['origin'] === 'news' && ($post['kind'] ?? '') === 'card') az_render_news_post_card($post['id']); ?>
+      <?php if ($post['origin'] === 'news' && ($post['kind'] ?? '') === 'card') az_render_news_post_card($post['id'], $user); ?>
       <?php if ($post['origin'] === 'club') az_render_creative_club_card($post['id'], $user); ?>
       <?php if ($post['mediaUrl']): ?><div class="azh-feed-player"><video controls playsinline preload="none" src="<?= az_h($post['mediaUrl']) ?>"<?= $post['coverUrl'] ? ' poster="' . az_h($post['coverUrl']) . '"' : '' ?> aria-label="<?= az_h($post['title'] ?: 'Post video') ?>"></video></div>
       <?php elseif ($post['coverUrl']): ?><img class="azh-news-cover" src="<?= az_h($post['coverUrl']) ?>" alt="" loading="lazy"><?php endif; ?>

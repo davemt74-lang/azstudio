@@ -80,7 +80,7 @@ $cardsReady = az_post_cards_ready(az_db());
   <link rel="stylesheet" href="assets/universal-header.css?v=1.18.1">
   <link rel="stylesheet" href="assets/member-layout.css?v=1.57.1">
   <link rel="stylesheet" href="assets/news-feed.css?v=1.77.0">
-  <link rel="stylesheet" href="assets/post-card.css?v=1.75.0">
+  <link rel="stylesheet" href="assets/post-card.css?v=1.78.0">
 </head>
 <body data-page="news-admin">
 <?php az_render_universal_header('news-admin', $user); az_render_member_layout_open('news-admin', $user); ?>
