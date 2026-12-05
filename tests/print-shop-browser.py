@@ -3,7 +3,8 @@
 import importlib.util
 import re
 from pathlib import Path
-from urllib.parse import urljoin
+from urllib.parse import urlencode, urljoin
+from uuid import uuid4
 
 from playwright.sync_api import expect
 
@@ -137,12 +138,8 @@ def new_print_job(studio, purpose, quantity, printer, button='Create print job')
     form.get_by_label('Number of cards').fill(str(quantity))
     form.get_by_label('Who prints this job?').select_option(printer)
     form.get_by_role('button', name='Create job', exact=True).click()
-    # The previous request can leave the same success text in the toast.
-    try:
-        expect(form).to_be_hidden(timeout=60000)
-    except AssertionError as error:
-        raise AssertionError(f'Print job did not finish: {form.locator("#print-job-status").text_content()}') from error
-    expect(studio.locator('#toast-text')).to_have_text('Print job queued')
+    expect(form).to_be_hidden(timeout=60000)
+    expect(studio.locator('#toast-text')).to_have_text('Print job queued', timeout=60000)
 
 
 def check_local_prints(studio, page, app):
@@ -169,6 +166,12 @@ def check_local_prints(studio, page, app):
     assert proof.startswith(b'%PDF-1.7') and b'/Count 2 ' in proof
     expect(studio.locator('#print-batch-dialog')).to_be_hidden()
     assert not store.sql(app, 'SELECT id FROM creative_print_jobs')
+
+
+def batch_post(context, base, csrf, action, **fields):
+    data = {'csrf': csrf, 'action': action, **fields}
+    return context.request.post(base + 'shop-print-batch.php', data=urlencode(data, doseq=True),
+                                headers={'Content-Type': 'application/x-www-form-urlencoded'}, max_redirects=0)
 
 
 def check_manual_print_jobs(studio, page, base, app, creator, admin, buyer, other):
@@ -205,6 +208,16 @@ def check_manual_print_jobs(studio, page, base, app, creator, admin, buyer, othe
     assert pre_sale['id'] not in other.request.get(queue).text()
     assert creator.request.get(staff_url).status == 403 and admin.request.get(staff_url).ok
     assert creator.request.post(queue, form={'source': 'job', 'id': pre_sale['id'], 'state': 'printing', 'expected': 'queued'}).status == 403
+    self_batch = uuid4().hex
+    csrf = owner_headers['X-CSRF-Token']
+    keys = ['job:' + pre_sale['id'], 'job:' + jobs['test']['id']]
+    assert batch_post(creator, base, csrf, 'start', id=self_batch, paper='letter', **{'jobs[]': keys}).status == 303
+    self_batch_pdf = base + 'shop-print-batch.php?id=' + self_batch + '&download=1'
+    assert b'/Count 26 ' in creator.request.get(self_batch_pdf).body()
+    assert admin.request.get(self_batch_pdf).status == 404
+    assert creator.request.get(self_url).status == 409
+    assert batch_post(creator, base, csrf, 'released', id=self_batch).status == 303
+    assert creator.request.get(self_url).ok
 
     owner_page = creator.new_page()
     owner_page.goto(queue)
@@ -242,6 +255,80 @@ def check_manual_print_jobs(studio, page, base, app, creator, admin, buyer, othe
     staff_page.close()
     print('Pre-sale, giveaway and test jobs, retries, print access, progress and mobile layouts: PASS', base, flush=True)
     return self_url, proof.body()
+
+
+def check_queue_batch(studio, base, app, creator, admin, other, order_id, approved, revised):
+    studio.locator('#my-cards-link').click()
+    studio.get_by_role('button', name='New card', exact=True).click()
+    studio.locator('#card-maker-size').select_option('4x6')
+    save_card(studio, 'Batch gift', 'A 4 by 6 promotion')
+    studio.get_by_role('button', name='Edit Batch gift', exact=True).click()
+    new_print_job(studio, 'promotion', 3, 'azhottie', button='Print card')
+    studio.locator('#my-cards-link').click()
+    manual = store.sql(app, "SELECT id FROM creative_print_jobs WHERE title='Batch gift'")[0]['id']
+    keys = ['order:' + order_id, 'job:' + manual]
+    csrf = admin.request.get(base + 'creative-studio-api.php?action=settings').json()['data']['csrf']
+    page = admin.new_page()
+    page.goto(base + 'shop-print-jobs.php')
+    for job_id in (order_id, manual):
+        page.locator('#job-' + job_id).get_by_role('checkbox').check()
+    page.get_by_label('Paper size').select_option('super-b')
+    page.get_by_role('button', name='Preview batch').click()
+    expect(page.get_by_role('heading', name='Preview print batch')).to_be_visible()
+    expect(page.get_by_text('2 jobs · 4 cards · 2 sheets · Super B', exact=True)).to_be_visible()
+    slots = page.locator('.azh-print-sheet-slot')
+    expect(slots.filter(has_text='Batch gift')).to_have_count(6)
+    page.get_by_label('Sheet number').fill('2')
+    page.get_by_role('button', name='Show sheet').click()
+    expect(page.get_by_role('heading', name='Sheet 2 of 2')).to_be_visible()
+    expect(slots.filter(has_text='Print card fixture')).to_have_count(2)
+    for width in (390, 320):
+        page.set_viewport_size({'width': width, 'height': 844})
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 2')
+    page.get_by_role('button', name='Start batch').click()
+    expect(page.get_by_role('heading', name=re.compile(r'^Print batch [a-f0-9]{8}$'))).to_be_visible()
+    batch_url = page.url
+    batch = batch_url.split('id=')[1]
+    params = {'paper': 'super-b', 'limit': '4', 'jobs[]': keys}
+    replay = batch_post(admin, base, csrf, 'start', id=batch, **params)
+    assert replay.status == 303 and urljoin(base, replay.headers['location']) == batch_url
+    conflict = batch_post(admin, base, csrf, 'start', id=uuid4().hex, **params)
+    assert conflict.status == 409
+    assert other.request.get(batch_url + '&download=1').status == 404
+    assert creator.request.get(batch_url).status == 404
+    assert admin.request.get(base + 'shop-print-order.php?id=' + order_id).status == 409
+    assert batch_post(admin, base, 'invalid', 'printed', id=batch).status == 403
+
+    store.sql(app, "UPDATE commerce_orders SET state='refunded' WHERE id=?", (order_id,))
+    assert admin.request.get(batch_url + '&download=1').status == 409
+    assert batch_post(admin, base, csrf, 'printed', id=batch).status == 409
+    assert store.sql(app, 'SELECT print_state FROM creative_print_jobs WHERE id=?', (manual,)) == [{'print_state': 'batched'}]
+    page.reload()
+    expect(page.get_by_role('alert')).to_contain_text('A job is no longer available.')
+    page.get_by_role('button', name='Release batch').click()
+    expect(page.get_by_text('Released', exact=True)).to_be_visible()
+    store.sql(app, "UPDATE commerce_orders SET state='paid' WHERE id=?", (order_id,))
+
+    completed = uuid4().hex
+    started = batch_post(admin, base, csrf, 'start', id=completed, **params)
+    assert started.status == 303, started.text()
+    page.goto(urljoin(base, started.headers['location']))
+    with page.expect_download(timeout=60000) as download:
+        page.get_by_role('link', name='Download batch PDF').click()
+    pdf = download.value.path().read_bytes()
+    assert b'/Count 4 ' in pdf and b'/MediaBox [0 0 1368 936]' in pdf
+    assert approved in pdf and revised not in pdf and pdf.count(b'/Card2 Do') == 2
+    assert store.sql(app, 'SELECT print_state FROM creative_print_orders WHERE order_id=?', (order_id,)) == [{'print_state': 'batched'}]
+    page.get_by_role('button', name='Mark batch printed').click()
+    expect(page.get_by_text('Printed', exact=True)).to_be_visible()
+    assert store.sql(app, 'SELECT print_state FROM creative_print_orders WHERE order_id=?', (order_id,)) == [{'print_state': 'printed'}]
+    assert store.sql(app, 'SELECT print_state FROM creative_print_jobs WHERE id=?', (manual,)) == [{'print_state': 'printed'}]
+    assert batch_post(admin, base, csrf, 'released', id=completed).status == 409
+    link = page.get_by_role('link', name='Reprint Job ' + manual[:8]).get_attribute('href')
+    reprint = admin.request.get(urljoin(base, link)).body()
+    assert b'/Count 2 ' in reprint and reprint.count(b'/Card2 Do') == 2 and approved not in reprint
+    print('Mixed-size print batches, frozen paid proofs, printer access, safe release, confirmation and per-job reprints: PASS', base, flush=True)
+    page.close()
 
 
 def check(browser, base, app, ids):
@@ -417,6 +504,7 @@ def check(browser, base, app, ids):
     model_jobs.get_by_role('link', name='All jobs', exact=True).click()
     expect(self_sale).to_contain_text('Printed')
 
+    check_queue_batch(studio, base, app, creator, admin, other, order_id, first_proof, revised_proof)
     creator_page.reload()
     studio.locator('#my-cards-link').click()
     creator_page.once('dialog', lambda dialog: dialog.accept())

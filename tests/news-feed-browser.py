@@ -114,7 +114,12 @@ def check_card_posts(base, app, contexts, pages):
     assert contexts[102].request.head(face).status == 200
     assert contexts[103].request.get(path).status == 404
     assert contexts[103].request.get(face, headers={'Range': 'bytes=0-31'}).status == 404
+    wishlist = contexts[101].request.post(base + 'wishlist-action.php', headers={'X-Requested-With': 'fetch'},
+        form={'csrf': csrf(model), 'action': 'add', 'list': 'model', 'productId': '2' * 32, 'requestToken': '3' * 32})
+    assert wishlist.ok, wishlist.text()
     fan.goto(base + 'user.php?id=101')
+    expect(fan.get_by_role('link', name='Wishlist', exact=True)).to_be_visible()
+    assert fan.evaluate('document.documentElement.scrollWidth <= innerWidth + 2')
     fan.get_by_role('link', name='Posts', exact=True).click()
     expect(fan).to_have_url(base + 'user.php?id=101#profile-posts')
     posts = fan.locator('#profile-posts')
@@ -172,11 +177,13 @@ def check_basic_feed_and_profiles(base, app, contexts, pages, browser):
     with sqlite3.connect(app / 'storage/interviews.sqlite') as db:
         post_id, revision = db.execute("SELECT id,revision FROM news_posts WHERE title='Published from the feed popup'").fetchone()
         db.execute("UPDATE user_social_profiles SET visibility='public' WHERE user_id=101")
-    with browser.new_context() as guest:
+    with browser.new_context(viewport={'width': 320, 'height': 844}) as guest:
         guest_page = guest.new_page()
         guest_page.goto(base + 'user.php?id=101')
         expect(guest_page.get_by_role('link', name='Sign in to view posts')).to_be_visible()
         assert guest_page.locator('#profile-posts [data-post-key]').count() == 0
+        expect(guest_page.get_by_role('link', name='Wishlist', exact=True)).to_be_visible()
+        assert guest_page.evaluate('document.documentElement.scrollWidth <= innerWidth + 2')
 
     admin.goto(base + 'user.php')
     admin.locator('#azh-member-menu-button').click()
