@@ -19,10 +19,10 @@ final class AzShopSMTP extends \PHPMailer\PHPMailer\SMTP
 function az_shop_mail_settings(): array
 {
     $stored=is_file(AZ_STORAGE.'/mail-settings.php')?require AZ_STORAGE.'/mail-settings.php':[];if(!is_array($stored))$stored=[];
-    $keys=['enabled'=>'AZH_SMTP_ENABLED','host'=>'AZH_SMTP_HOST','port'=>'AZH_SMTP_PORT','username'=>'AZH_SMTP_USERNAME','password'=>'AZH_SMTP_PASSWORD','fromEmail'=>'AZH_SMTP_FROM_EMAIL','fromName'=>'AZH_SMTP_FROM_NAME','base'=>'AZH_MAIL_SITE_URL'];
-    $out=array_replace(['revision'=>0,'enabled'=>false,'host'=>'','port'=>465,'username'=>'','password'=>'','fromEmail'=>'','fromName'=>'AZHottie','base'=>az_stripe_config()['base']],$stored);$overrides=[];
+    $keys=['enabled'=>'AZH_SMTP_ENABLED','giftsEnabled'=>'AZH_GIFT_EMAIL_ENABLED','host'=>'AZH_SMTP_HOST','port'=>'AZH_SMTP_PORT','username'=>'AZH_SMTP_USERNAME','password'=>'AZH_SMTP_PASSWORD','fromEmail'=>'AZH_SMTP_FROM_EMAIL','fromName'=>'AZH_SMTP_FROM_NAME','base'=>'AZH_MAIL_SITE_URL'];
+    $out=array_replace(['revision'=>0,'enabled'=>false,'giftsEnabled'=>false,'host'=>'','port'=>465,'username'=>'','password'=>'','fromEmail'=>'','fromName'=>'AZHottie','base'=>az_stripe_config()['base']],$stored);$overrides=[];
     foreach($keys as $key=>$env){$value=getenv($env);if($value!==false&&$value!==''){$out[$key]=$value;$overrides[]=$env;}}
-    $out['enabled']=filter_var($out['enabled'],FILTER_VALIDATE_BOOLEAN);$out['port']=(int)$out['port'];$out['overrides']=$overrides;
+    $out['enabled']=filter_var($out['enabled'],FILTER_VALIDATE_BOOLEAN);$out['giftsEnabled']=filter_var($out['giftsEnabled'],FILTER_VALIDATE_BOOLEAN);$out['port']=(int)$out['port'];$out['overrides']=$overrides;
     $out['ready']=$out['enabled']&&az_shop_mail_valid_config($out);return $out;
 }
 function az_shop_mail_valid_config(array $cfg): bool
@@ -47,13 +47,13 @@ function az_shop_mail_settings_save(array $user,array $body): void
         $stored=is_file(AZ_STORAGE.'/mail-settings.php')?require AZ_STORAGE.'/mail-settings.php':[];if(!is_array($stored))$stored=[];
         $password=az_text($body['password']??'',1000,'SMTP password');if($password==='')$password=(string)($stored['password']??'');
         if(az_bool($body['clearPassword']??false,'Clear password'))$password='';
-        $cfg=['revision'=>$revision+1,'enabled'=>az_bool($body['enabled']??false,'Order emails'),'host'=>az_text($body['host']??'',253,'SMTP host'),
+        $cfg=['revision'=>$revision+1,'enabled'=>az_bool($body['enabled']??false,'Order emails'),'giftsEnabled'=>az_bool($body['giftsEnabled']??false,'Gift emails'),'host'=>az_text($body['host']??'',253,'SMTP host'),
             'port'=>az_integer($body['port']??465,1,65535,'SMTP port'),'username'=>az_text($body['username']??'',254,'SMTP username'),'password'=>$password,
             'fromEmail'=>az_text($body['fromEmail']??'',254,'Sender email'),'fromName'=>az_text($body['fromName']??'AZHottie',120,'Sender name'),'base'=>rtrim(az_text($body['base']??'',300,'Public site URL'),'/')];
         // Incomplete settings may be saved while disabled; configured values
         // still reject header injection and unsafe URL/transport schemes.
         if(!in_array($cfg['port'],[465,587],true)||preg_match('/[\r\n\0]/',implode('',array_filter($cfg,'is_string'))))throw new AzHttpError(400,'Use SMTP TLS port 465 or STARTTLS port 587 and single-line settings.','invalid_mail_settings');
-        $effective=$cfg;foreach(['host'=>'AZH_SMTP_HOST','port'=>'AZH_SMTP_PORT','username'=>'AZH_SMTP_USERNAME','password'=>'AZH_SMTP_PASSWORD','fromEmail'=>'AZH_SMTP_FROM_EMAIL','fromName'=>'AZH_SMTP_FROM_NAME','base'=>'AZH_MAIL_SITE_URL','enabled'=>'AZH_SMTP_ENABLED'] as $key=>$env){$value=getenv($env);if($value!==false&&$value!=='')$effective[$key]=$value;}
+        $effective=$cfg;foreach(['host'=>'AZH_SMTP_HOST','port'=>'AZH_SMTP_PORT','username'=>'AZH_SMTP_USERNAME','password'=>'AZH_SMTP_PASSWORD','fromEmail'=>'AZH_SMTP_FROM_EMAIL','fromName'=>'AZH_SMTP_FROM_NAME','base'=>'AZH_MAIL_SITE_URL','enabled'=>'AZH_SMTP_ENABLED','giftsEnabled'=>'AZH_GIFT_EMAIL_ENABLED'] as $key=>$env){$value=getenv($env);if($value!==false&&$value!=='')$effective[$key]=$value;}
         if(filter_var($effective['enabled'],FILTER_VALIDATE_BOOLEAN)&&!az_shop_mail_valid_config($effective))throw new AzHttpError(400,'Enter a valid SMTP host, login, sender and public HTTPS site URL before enabling email.','invalid_mail_settings');
         az_prepare_storage();$tmp=tempnam(AZ_STORAGE,'.mail-settings-');if(!$tmp)throw new RuntimeException('Email settings storage unavailable.');
         try{chmod($tmp,0600);if(file_put_contents($tmp,'<?php return '.var_export($cfg,true).";\n",LOCK_EX)===false||!rename($tmp,AZ_STORAGE.'/mail-settings.php'))throw new RuntimeException('Email settings could not be saved.');chmod(AZ_STORAGE.'/mail-settings.php',0600);if(function_exists('opcache_invalidate'))opcache_invalidate(AZ_STORAGE.'/mail-settings.php',true);}
@@ -70,17 +70,23 @@ function az_shop_mail_status(): array
 function az_shop_mail_transport(array $row,array $buyer,array $cfg): array
 {
     if(PHP_SAPI==='cli'&&isset($GLOBALS['az_shop_mail_test_transport'])&&is_callable($GLOBALS['az_shop_mail_test_transport']))return ($GLOBALS['az_shop_mail_test_transport'])($row,$buyer,$cfg);
+    $url=rtrim($cfg['base'],'/').'/'.$row['href'];
+    $html='<!doctype html><html lang="en"><body><h1>'.az_h($row['subject']).'</h1><p>'.nl2br(az_h($row['detail'])).'</p><p><a href="'.az_h($url).'">View your order securely</a></p><p>Sign in to the account that placed the order. Payment details and shipping addresses are available only in your account.</p><p>'.az_h($cfg['fromName']).'</p></body></html>';
+    $plain=$row['subject']."\n\n".$row['detail']."\n\nView securely: ".$url."\nSign in to the account that placed the order.";
+    return az_shop_smtp_send($row['id'],$buyer['email'],$cfg,$row['subject'],$html,$plain);
+}
+/** Shared verified-TLS SMTP transport; each queue supplies its own trusted recipient and template. */
+function az_shop_smtp_send(string $id,string $email,array $cfg,string $subject,string $html,string $plain): array
+{
     $smtp=new AzShopSMTP();$mail=new \PHPMailer\PHPMailer\PHPMailer(true);
     try{
         $mail->isSMTP();$mail->setSMTPInstance($smtp);$mail->Host=$cfg['host'];$mail->Port=(int)$cfg['port'];$mail->SMTPAuth=true;$mail->Username=$cfg['username'];$mail->Password=$cfg['password'];
         $mail->SMTPSecure=(int)$cfg['port']===465?\PHPMailer\PHPMailer\PHPMailer::ENCRYPTION_SMTPS:\PHPMailer\PHPMailer\PHPMailer::ENCRYPTION_STARTTLS;
         $mail->SMTPAutoTLS=false;$mail->Timeout=15;$smtp->Timelimit=20;$mail->SMTPDebug=0;$mail->SMTPKeepAlive=false;
         $mail->SMTPOptions=['ssl'=>['verify_peer'=>true,'verify_peer_name'=>true,'allow_self_signed'=>false]];
-        $mail->CharSet='UTF-8';$mail->Encoding='quoted-printable';$mail->setFrom($cfg['fromEmail'],$cfg['fromName']);$mail->addAddress($buyer['email']);
-        $host=(string)parse_url($cfg['base'],PHP_URL_HOST);$mail->MessageID='<azstudio-'.$row['id'].'@'.$host.'>';$mail->Subject=$row['subject'];
-        $url=rtrim($cfg['base'],'/').'/'.$row['href'];$mail->isHTML(true);
-        $mail->Body='<!doctype html><html lang="en"><body><h1>'.az_h($row['subject']).'</h1><p>'.nl2br(az_h($row['detail'])).'</p><p><a href="'.az_h($url).'">View your order securely</a></p><p>Sign in to the account that placed the order. Payment details and shipping addresses are available only in your account.</p><p>'.az_h($cfg['fromName']).'</p></body></html>';
-        $mail->AltBody=$row['subject']."\n\n".$row['detail']."\n\nView securely: ".$url."\nSign in to the account that placed the order.";
+        $mail->CharSet='UTF-8';$mail->Encoding='quoted-printable';$mail->setFrom($cfg['fromEmail'],$cfg['fromName']);$mail->addAddress($email);
+        $host=(string)parse_url($cfg['base'],PHP_URL_HOST);$mail->MessageID='<azstudio-'.$id.'@'.$host.'>';$mail->Subject=$subject;
+        $mail->isHTML(true);$mail->Body=$html;$mail->AltBody=$plain;
         $mail->send();return ['status'=>'accepted','code'=>'accepted','id'=>mb_safe_trim((string)($smtp->getLastTransactionID()?:$mail->getLastMessageID()),150)];
     }catch(Throwable $e){
         if($smtp->accepted)return ['status'=>'accepted','code'=>'accepted','id'=>''];

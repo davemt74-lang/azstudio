@@ -22,9 +22,15 @@ try {
         'faces'=>$faces,'hotspots'=>$card['content']['hotspots'],'protectedVideos'=>!az_creative_card_is_unlocked($card),
         'clipEndpoint'=>az_url('creative-card-video.php?'.$parameter.'='.$id),
         'greeting'=>['recipient'=>$greeting['recipient'],'sender'=>$greeting['sender'],'message'=>$greeting['message'],'animation'=>$greeting['animation']]];
+    $links=$purchased&&$greeting['mode']==='test'?'<p class="studio-public-links">Test digital greeting · No live purchase.</p>':'';
+    // New gifting tools are optional; legacy and purchased viewers still load
+    // when the host has not yet initialized their separate tables.
+    if($purchased&&az_gift_ready(az_db())){
+        $links.='<nav class="studio-public-links" aria-label="Optional greeting response"><a class="button" href="'.az_h(az_url('digital-card-thanks.php?delivery='.$id)).'">Thank the sender</a></nav>';
+    }
     echo strtr(file_get_contents(__DIR__.'/assets/stillroom/card-viewer.html'),[
         '__PROFILE_DATA__'=>json_encode($view,JSON_THROW_ON_ERROR|JSON_HEX_TAG|JSON_UNESCAPED_SLASHES),
-        '<!--CARD_LINKS-->'=>$purchased&&$greeting['mode']==='test'?'<p class="studio-public-links">Test digital greeting · No live purchase.</p>':'',
+        '<!--CARD_LINKS-->'=>$links,
     ]);
 } catch (Throwable $error) {
     if (!$error instanceof AzHttpError) az_log_exception($error);

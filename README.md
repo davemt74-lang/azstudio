@@ -1,3 +1,13 @@
+## v1.81.0 — Digital gift delivery and reminders
+
+From a confirmed digital order or **My digital cards**, choose **Send or schedule card** to email one personalized greeting now or at a chosen local date/time. A private link remains the paid/reward greeting; the email never carries the personal message or payment details. The existing SMTP configuration and private five-minute mail cron handle the gift queue alongside order receipts. Administrators separately enable **requested digital gift emails** under Shop email; this permission is off by default. Test greetings can be emailed only to the purchaser's own account email.
+
+**Delivery history** shows scheduled/queued, accepted, blocked, retrying, failed, uncertain, expired, cancelled and suppressed jobs, with revisions, attempt history and explicitly confirmed resends. The worker rechecks the exact private link, current payment or Club entitlement, sender account, recipient preference and daily send limits. Known failures retry with bounded backoff; uncertain SMTP acceptance is never retried automatically. Jobs more than 24 hours past their chosen delivery time expire. Replacing or disabling a share link cancels unsent jobs, and a recipient can explicitly opt out of all future digital gift mail without affecting their order emails or existing card access. Mail-server acceptance is not an inbox or open-tracking claim.
+
+**Occasion reminders** support birthdays, anniversaries and other dates, annual or one-time repetition, time zones, 0–30 day lead times, and pause/edit/removal. These are in-account notifications, not automatic purchases or gift emails. Recipients may send a single voluntary thank-you per current private greeting link without creating an account or sharing their email. No hidden card-open tracking is added.
+
+The optional gifting tables initialize only when the gifting workspace opens; core schema stays 73. Missing tables pause gift sends while preserving the existing Shop, editor, paid cards and receipt worker. Tests cover SQLite/MySQL recovery, encrypted recipient/reply storage, idempotent creation and consent recovery, explicit retry and cancellation, real verified local TLS SMTP fixtures, and root/subfolder mobile browser journeys.
+
 ## v1.80.0 — Digital card store
 
 Creators can submit a publicly published card for digital gifting in **My Cards → Digital card store**. Administrators review the exact edition in **Shop → Digital card reviews** and approve it into the native Shop. Print and digital products are separate: digital cards display their cover in the catalog and their interactive 3D preview on the product page. The approved public artwork can also be advertised from profiles, matching published card posts, Creator Club and Live/video shopping.

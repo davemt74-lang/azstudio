@@ -1,0 +1,21 @@
+.azh-gift-record{border-top:1px solid #eedee7;padding:18px 0;overflow-wrap:anywhere;min-width:0}
+.azh-gift-record h3{margin:0 0 8px}
+.azh-gift-record details,.azh-store-panel>.azh-gift-form,.azh-gift-record>.azh-store-actions{margin-top:14px}
+.azh-gift-record summary{cursor:pointer;color:#9c2f63;font-weight:650;padding:6px 0}
+.azh-gift-status{display:inline-block;background:#f8e9f0;padding:6px 10px;border-radius:8px;color:#7f2d56;white-space:normal}
+.azh-gift-help{font-size:14px;color:#775165;margin:0}
+.azh-gift-timing{display:flex;flex-wrap:wrap;gap:12px;border:1px solid #e8d7e2;border-radius:10px;padding:12px;min-width:0}
+.azh-gift-timing legend{font-weight:650;padding:0 5px}.azh-gift-timing label{display:flex;gap:8px;align-items:center}.azh-gift-timing input{width:18px;min-height:18px;flex:none}
+.azh-gift-date-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.azh-gift-date-fields[hidden]{display:none!important}.azh-gift-date-fields small{grid-column:1/-1}
+.azh-gift-message{white-space:pre-wrap;overflow-wrap:anywhere}
+.azh-store-form input[type=datetime-local],.azh-store-form input[type=date]{max-width:100%;min-width:0}
+.azh-gift-public{margin:0;background:#faf7f9;color:#432c3c;font:16px/1.65 system-ui,sans-serif}
+.azh-gift-public *{box-sizing:border-box}
+.azh-gift-public-panel{width:min(calc(100% - 24px),580px);margin:8vh auto;padding:clamp(20px,5vw,36px);background:white;border:1px solid #e8d7e2;border-radius:16px;overflow-wrap:anywhere}
+.azh-gift-public h1{font-size:clamp(1.65rem,5vw,2.2rem);line-height:1.2}
+.azh-gift-brand{font-weight:800;letter-spacing:.12em;color:#9c2f63;font-size:13px}
+.azh-gift-public form{display:grid;gap:16px}.azh-gift-public label{display:grid;gap:6px}
+.azh-gift-public select,.azh-gift-public textarea{width:100%;min-width:0;padding:12px;border:1px solid #dfc9d6;border-radius:8px;font:inherit}
+.azh-gift-public button{border:0;background:#ae2d69;color:#fff;border-radius:10px;min-height:44px;padding:12px 16px;font:650 16px system-ui,sans-serif;cursor:pointer}
+.azh-gift-public a{color:#9c2f63}.azh-gift-alert,.azh-gift-success{padding:12px;border-radius:10px;background:#fff0f4}.azh-gift-success{background:#edf9ef;color:#315f3d}
+@media(max-width:600px){.azh-gift-date-fields{grid-template-columns:minmax(0,1fr)}.azh-gift-record .azh-store-actions{width:100%}}
