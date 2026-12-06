@@ -185,6 +185,7 @@ function az_local_prepare_settings(array $body): array
 /** Persist inside the caller's product transaction, so availability cannot drift. */
 function az_local_save_product_settings(PDO $db,string $productId,array $settings): void
 {
+    if(az_commerce_row($productId)['checkout_mode']==='digital_card')throw new AzHttpError(409,'Digital greetings do not use local fulfillment.','digital_checkout_required');
     $old=az_local_settings_row($productId);
     $revision=$settings['revision'];
     if($revision!==(int)$old['revision'])

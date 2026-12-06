@@ -1,3 +1,13 @@
+## v1.80.0 — Digital card store
+
+Creators can submit a publicly published card for digital gifting in **My Cards → Digital card store**. Administrators review the exact edition in **Shop → Digital card reviews** and approve it into the native Shop. Print and digital products are separate: digital cards display their cover in the catalog and their interactive 3D preview on the product page. The approved public artwork can also be advertised from profiles, matching published card posts, Creator Club and Live/video shopping.
+
+Each digital checkout personalizes one greeting (recipient, sender, message, tap/automatic opening). The existing Stripe checkout and signed payment events create the order and pinned customer delivery together; customer text is never sent to Stripe. There is no cart mixing, inventory, local pickup, print job or shipping. **My digital cards**, in the account menu and My orders, supports copyable unlisted recipient links, editing, replacing and disabling links. Normal listing changes and source-project deletion never replace an existing purchase's artwork. Refunds, disputes, account restrictions and explicit edition moderation stop delivery.
+
+Models may offer an approved public digital edition as a current Club-tier reward. Claims are limited to one personalized greeting per member/reward/mode and recheck subscription access and reward availability whenever the shared viewer or media opens. Test and live purchases/claims remain separate. Creator sales totals record actual merchandise amounts, refunds and disputes; they do not authorize automatic payouts.
+
+Digital commerce uses additional recoverable tables without changing core schema 73. First use of the new workspace initializes them. If those tables cannot be created, the existing shop, feed, editor, print orders and Club continue to operate. Missing edition media-reference tables can be reconstructed from the approved snapshots; unresolved digital data never falls back to physical checkout.
+
 ## v1.79.0 — Account-backed creative library
 
 **Creative Studio → My Cards:** Save an existing editable design as a template, reuse it as a new card, rename or delete templates independently. **Saved Photos** and **My Cards** have separate account collections. New projects follow the selected collection, and deleting a collection leaves projects unfiled.

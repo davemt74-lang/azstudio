@@ -47,6 +47,7 @@ function az_local_create_order(array $body): array
 {
     az_account_throttle('cash-order',6,3600);
     $product=az_commerce_row(az_text($body['productId']??'',32,'Product'));
+    if($product['checkout_mode']==='digital_card')throw new AzHttpError(409,'Personalized greetings require online payment.','digital_checkout_required');
     $printEdition=az_print_expected_edition($body['printEdition']??'');
     $product=az_sale_product_row($product);
     if(az_variant_settings($product['id'])['enabled'])throw new AzHttpError(409,'Choose this product option at Stripe Checkout.','variant_checkout_required');

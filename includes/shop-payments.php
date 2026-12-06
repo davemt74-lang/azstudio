@@ -62,7 +62,7 @@ function az_shop_buyer_orders(array $actor, string $attempt = '', int $page = 1)
     $where = 'a.buyer_id=?';
     if ($attempt !== '') { $where .= ' AND a.id=?'; $args[] = $attempt; }
     $sql = "SELECT a.id,a.product_id,a.quantity,a.amount_cents,a.shipping_fee_cents,a.state AS checkout_state,a.created_at,a.mode,a.redirect_url,
-        p.title,o.id AS order_id,o.state AS order_state,o.provider_total_cents,o.provider_tax_cents,o.refunded_cents,
+        p.checkout_mode,p.title,o.id AS order_id,o.state AS order_state,o.provider_total_cents,o.provider_tax_cents,o.refunded_cents,
         s.status AS shipping_status,s.carrier,s.tracking_number
         FROM commerce_checkout_attempts a JOIN commerce_products p ON p.id=a.product_id
         LEFT JOIN commerce_orders o ON o.external_reference=CONCAT('stripe:',a.id) AND o.buyer_id=a.buyer_id
@@ -75,7 +75,14 @@ function az_shop_buyer_orders(array $actor, string $attempt = '', int $page = 1)
     if(az_schema_version(az_db())>=63){$sql=str_replace('p.title,o.id AS order_id','COALESCE(va.title,p.title) AS title,o.id AS order_id',$sql);$sql=str_replace('LEFT JOIN commerce_orders o','LEFT JOIN shop_variant_attempts va ON va.attempt_id=a.id LEFT JOIN commerce_orders o',$sql);}
     if(az_schema_version(az_db())>=65){$sql=str_replace('o.provider_tax_cents,o.refunded_cents,','o.provider_tax_cents,o.refunded_cents,o.provider_refunded_cents,cu.code AS coupon_code,cu.discount_cents AS coupon_discount_cents,',$sql);$sql=str_replace('LEFT JOIN commerce_orders o',"LEFT JOIN shop_coupon_uses cu ON cu.source_kind='single' AND cu.source_id=a.id LEFT JOIN commerce_orders o",$sql);}
     $q = az_db()->prepare($sql); $q->execute($args); $rows = $q->fetchAll();
-    $sales=az_sale_snapshots(array_column($rows,'id'));foreach($rows as &$row)$row=array_merge($row,$sales[$row['id']]??[]);unset($row);
+    $sales=az_sale_snapshots(array_column($rows,'id'));
+    foreach($rows as &$row){
+        $row=array_merge($row,$sales[$row['id']]??[]);
+        if($row['checkout_mode']==='digital_card'&&($intent=az_digital_intent(az_db(),$row['id']))){
+            $row['digital']=true;
+            $row['title']=az_digital_edition(az_db(),$intent['edition_id'])['title'];
+        }
+    }unset($row);
     if ($attempt !== '' && !$rows) throw new AzHttpError(404, 'This checkout is unavailable.', 'not_found');
     $more = count($rows) > 20;
     return ['orders' => array_slice($rows, 0, 20), 'hasMore' => $more, 'page' => $page];

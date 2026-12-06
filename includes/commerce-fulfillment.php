@@ -180,6 +180,7 @@ function az_fulfillment_prepare(array $body): array
 }
 function az_fulfillment_save(PDO $db,string $id,array $settings,int $actor): void
 {
+    if(az_commerce_row($id)['checkout_mode']==='digital_card')throw new AzHttpError(409,'Digital greetings do not use physical fulfillment.','digital_checkout_required');
     $previous=az_fulfillment_row($id);
     $oldRev=(int)$previous['revision'];
     if($settings['stockRevision']!==$oldRev)

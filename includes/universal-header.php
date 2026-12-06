@@ -65,6 +65,7 @@ function az_render_universal_header(string $current, ?array $user = null, bool $
           <a href="<?= az_h(az_url('account-settings.php')) ?>"<?= $current === 'settings' ? ' aria-current="page"' : '' ?>>Account settings</a>
           <a href="<?= az_h(az_url('wishlist.php')) ?>"<?= $current === 'wishlist' ? ' aria-current="page"' : '' ?>>My wishlist</a>
           <a href="<?= az_h(az_url('shop-orders.php')) ?>">My orders</a>
+          <a href="<?= az_h(az_url('my-digital-cards.php')) ?>">My digital cards</a>
           <a href="<?= az_h(az_url('shop-notifications.php')) ?>">Order updates</a>
           <form method="post" action="<?= az_h(az_url('logout.php')) ?>"><input type="hidden" name="csrf" value="<?= az_h(az_csrf_token()) ?>"><button type="submit">Sign out</button></form>
         </div>

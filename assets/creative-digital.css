@@ -1,0 +1,9 @@
+.azh-digital-record{border-top:1px solid #eedee7;padding:18px 0;overflow-wrap:anywhere}
+.azh-digital-record h3{margin:0 0 8px}
+.azh-digital-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.azh-digital-stats>div{border:1px solid #e8d7e2;border-radius:10px;padding:14px;background:#fdf9fb}
+.azh-digital-review form,.azh-digital-review details,.azh-store-panel>.azh-store-form,.azh-store-panel>details,.azh-store-panel>form.azh-store-actions{margin-top:18px}
+.azh-digital-personalization{width:100%;min-width:0}
+.azh-digital-personalization label{min-width:0}
+.azh-store-panel [data-digital-share]{font-size:14px;direction:ltr}
+@media(max-width:600px){.azh-digital-stats,.azh-digital-personalization{grid-template-columns:minmax(0,1fr)}.azh-digital-record .azh-store-actions{width:100%}}

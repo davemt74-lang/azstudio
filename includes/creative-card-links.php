@@ -10,7 +10,10 @@ function az_render_creative_club_card(string $postId, array $viewer, bool $showS
         catch (AzHttpError $error) { if ($error->status === 404) return; throw $error; }
         if ((int)$attachment['owner_id'] !== (int)$post['creator_id']) return;
         az_render_post_card_frame('creator-card.php?origin=club&post=' . $postId, $attachment['name']);
-        if ($showShop && az_card_post_published($post)) az_render_card_shop_offer(az_card_shop_attachment_offer($attachment));
+        if ($showShop && az_card_post_published($post)) {
+            az_render_card_shop_offer(az_card_shop_attachment_offer($attachment));
+            az_render_digital_attachment_offer($attachment);
+        }
         return;
     }
     $card = az_creative_club_card($postId, $viewer);
@@ -26,6 +29,8 @@ function az_render_creative_club_card(string $postId, array $viewer, bool $showS
             if ($published['post_id'] === $postId && (int)$published['owner_id'] === (int)$post['creator_id']) {
                 az_render_card_shop_offer(az_card_shop_offer($published['card_id'], (int)$published['draft_revision'],
                     (int)$published['owner_id'], $published['content']['size'], $published['content']['faces']));
+                az_render_digital_shop_offer(az_digital_listing_for_card($published['card_id'],(int)$published['draft_revision'],
+                    (int)$published['owner_id'],$published['content']['faces'],$published['content']['size']));
             }
         } catch (AzHttpError $error) {
             if ($error->status !== 404) az_log_exception($error);
@@ -44,7 +49,10 @@ function az_render_news_post_card(string $postId, array $viewer, bool $preview =
     try { $attachment = az_post_card_view('news', $postId, $viewer, $preview); }
     catch (AzHttpError $error) { if ($error->status === 404) return; throw $error; }
     az_render_post_card_frame('creator-card.php?origin=news&post=' . $postId . ($preview ? '&preview=1' : ''), $attachment['name']);
-    if (!$preview) az_render_card_shop_offer(az_card_shop_attachment_offer($attachment));
+    if (!$preview) {
+        az_render_card_shop_offer(az_card_shop_attachment_offer($attachment));
+        az_render_digital_attachment_offer($attachment);
+    }
 }
 
 function az_render_post_card_frame(string $path, string $name): void
@@ -82,7 +90,25 @@ function az_render_creative_card_grid(array $cards): void
         <a href="<?= az_h(az_url($card['url'])) ?>">
             <img src="<?= az_h(az_url($card['cover'])) ?>" alt="" loading="lazy">
             <span><?= az_h($card['name']) ?></span>
+            <?php if($offer=az_digital_listing_for_card($card['id'])): ?><small>Digital greeting · $<?= number_format($offer['priceCents']/100,2) ?></small><?php endif; ?>
         </a>
     <?php endforeach; ?>
+    </div><?php
+}
+
+function az_render_digital_attachment_offer(array $attachment): void
+{
+    $faces=[];
+    foreach(['front','left','right','back'] as $side)$faces[$side]=$attachment[$side.'_asset']??null;
+    az_render_digital_shop_offer(az_digital_listing_for_card($attachment['card_id'],(int)$attachment['card_revision'],
+        (int)$attachment['owner_id'],$faces,$attachment['print_size']));
+}
+function az_render_digital_shop_offer(?array $product): void
+{
+    if(!$product||empty($product['digitalEdition']))return;
+    ?><div class="azh-card-shop-offer" data-digital-shop-offer role="group" aria-label="Digital card">
+      <div class="azh-card-shop-info"><span class="azh-card-shop-label">Digital greeting</span><strong><?= az_h($product['title']) ?></strong>
+      <span class="azh-card-shop-price">$<?= number_format($product['priceCents']/100,2) ?> USD</span><span class="azh-card-shop-availability">Personalized share link · No shipping</span></div>
+      <a class="azh-card-shop-action<?= $product['stripeReady']?' is-buyable':'' ?>" href="<?= az_h(az_url('shop-product.php?id='.$product['id'].'&digitalEdition='.$product['digitalEdition'])) ?>"><?= $product['stripeReady']?'Personalize digital card':'View in Shop' ?></a>
     </div><?php
 }

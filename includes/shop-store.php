@@ -123,7 +123,7 @@ function az_shop_store_page(array $layout, array $query, bool $admin = false): a
     $allowed = [];
     foreach (az_shop_categories() as $slug => $label) if ($admin || az_shop_category_enabled($slug, $layout)) $allowed[] = $slug;
     if ($category !== 'all' && !in_array($category, $allowed, true)) throw new AzHttpError(404, 'This collection is unavailable.', 'category_unavailable');
-    $args = []; $where = $admin ? '1=1' : "p.state='active' AND (p.checkout_mode='stripe' OR p.checkout_url<>'' OR EXISTS(SELECT 1 FROM commerce_local_product_settings l WHERE l.product_id=p.id AND l.enabled=1))";
+    $args = []; $where = $admin ? '1=1' : "p.state='active' AND " . az_shop_catalog_eligible_sql(az_db());
     if ($admin && $state !== 'all') { $where .= ' AND p.state=?'; $args[] = $state; }
     if (!$admin && !$layout['storeEnabled']) $where .= ' AND 1=0';
     if ($category !== 'all') { $where .= " AND COALESCE(c.category,'lifestyle')=?"; $args[] = $category; }
@@ -155,12 +155,18 @@ function az_shop_store_page(array $layout, array $query, bool $admin = false): a
         'category' => $category, 'search' => $search, 'sort' => $sort, 'state' => $state,'sale'=>$sale,'promotion'=>$promotion];
 }
 
+function az_shop_catalog_eligible_sql(PDO $db): string
+{
+    return "((p.checkout_mode<>'digital_card' AND (p.checkout_mode='stripe' OR p.checkout_url<>'' OR EXISTS(
+        SELECT 1 FROM commerce_local_product_settings l WHERE l.product_id=p.id AND l.enabled=1)))
+        OR (p.checkout_mode='digital_card' AND " . az_digital_catalog_sql($db) . "))";
+}
+
 function az_shop_store_counts(): array
 {
     $q = az_db()->query("SELECT COALESCE(c.category,'lifestyle') AS category,COUNT(*) AS count
         FROM commerce_products p LEFT JOIN commerce_product_catalog c ON c.product_id=p.id
-        WHERE p.state='active' AND (p.checkout_mode='stripe' OR p.checkout_url<>'' OR EXISTS(
-            SELECT 1 FROM commerce_local_product_settings l WHERE l.product_id=p.id AND l.enabled=1))
+        WHERE p.state='active' AND " . az_shop_catalog_eligible_sql(az_db()) . "
         GROUP BY COALESCE(c.category,'lifestyle')");
     return array_column($q->fetchAll(), 'count', 'category');
 }
@@ -183,7 +189,7 @@ function az_shop_checkout_path(array $body): string
 {
     $id = is_string($body['productId'] ?? null) && az_valid_id($body['productId']) ? $body['productId'] : '';
     $query = ['id' => $id, 'quantity' => max(1, min(10, (int)($body['quantity'] ?? 1)))];
-    foreach (['channel', 'videoId', 'promotionId', 'roomId','variantId','printEdition'] as $key) {
+    foreach (['channel', 'videoId', 'promotionId', 'roomId','variantId','printEdition','digitalEdition'] as $key) {
         $value = $body[$key] ?? '';
         if (is_string($value) && ($key === 'channel' ? in_array($value, ['shop', 'video', 'live'], true) : az_valid_id($value))) $query[$key] = $value;
     }
@@ -196,7 +202,7 @@ function az_shop_auth_return(mixed $value): string
     if (!is_string($value) || strlen($value) > 800 || preg_match('/[\x00-\x20\\\\]/', $value)) return '';
     if ($value === 'live.php') return 'live.php';
     $url = parse_url($value);
-    if (!is_array($url) || array_diff(array_keys($url), ['path', 'query']) || !in_array($url['path'] ?? '', ['user.php','wishlist.php','shop-product.php','shop-checkout.php', 'shop-orders.php', 'cart.php','shop-cart-order.php','shop-notifications.php'], true)) return '';
+    if (!is_array($url) || array_diff(array_keys($url), ['path', 'query']) || !in_array($url['path'] ?? '', ['user.php','wishlist.php','shop-product.php','shop-checkout.php', 'shop-orders.php', 'cart.php','shop-cart-order.php','shop-notifications.php','my-digital-cards.php','club-digital-card.php'], true)) return '';
     parse_str($url['query'] ?? '', $query);
     if ($url['path'] === 'user.php') {
         $id = filter_var($query['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
@@ -207,8 +213,11 @@ function az_shop_auth_return(mixed $value): string
         if (!is_string($query['id'] ?? null) || !az_valid_id($query['id'])) return '';
         return 'shop-product.php?id=' . $query['id']
             . (is_string($query['variantId'] ?? null) && az_valid_id($query['variantId']) ? '&variantId=' . $query['variantId'] : '')
-            . (is_string($query['printEdition'] ?? null) && az_valid_id($query['printEdition']) ? '&printEdition=' . $query['printEdition'] : '');
+            . (is_string($query['printEdition'] ?? null) && az_valid_id($query['printEdition']) ? '&printEdition=' . $query['printEdition'] : '')
+            . (is_string($query['digitalEdition'] ?? null) && az_valid_id($query['digitalEdition']) ? '&digitalEdition=' . $query['digitalEdition'] : '');
     }
+    if($url['path']==='my-digital-cards.php')return 'my-digital-cards.php';
+    if($url['path']==='club-digital-card.php')return is_string($query['id']??null)&&az_valid_id($query['id'])?'club-digital-card.php?id='.$query['id']:'';
     if($url['path']==='shop-notifications.php')return 'shop-notifications.php';
     if($url['path']==='shop-cart-order.php')return isset($query['id'])&&is_string($query['id'])&&az_valid_id($query['id'])?'shop-cart-order.php?id='.$query['id']:'';
     if ($url['path'] === 'cart.php') return 'cart.php';

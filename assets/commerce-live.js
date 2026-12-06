@@ -47,7 +47,7 @@ if(container){
       const res=await fetch(url,{credentials:'same-origin',cache:'no-store'}),body=await res.json();
       const item=body?.ok?body.data:null;
       if(!res.ok||!item){container.hidden=true;last='';activeKey='';return;}
-      const signature=item.roomId+item.id+(item.promotionId||'')+'|'+JSON.stringify(item.fulfillment)+'|'+String(item.localEnabled)+'|'+String(item.stripeReady)+'|'+String(item.checkoutUrl||'')+'|'+JSON.stringify(item.card||null);
+      const signature=item.roomId+item.id+(item.promotionId||'')+'|'+JSON.stringify(item.fulfillment)+'|'+String(item.localEnabled)+'|'+String(item.stripeReady)+'|'+String(item.checkoutUrl||'')+'|'+JSON.stringify(item.card||null)+'|'+String(item.digitalEdition||'')+'|'+item.priceCents+'|'+item.title+'|'+item.description;
       if(signature===last)return;
       last=signature;const nextKey=item.roomId+':'+item.id+':'+(item.promotionId||'');
       if(activeKey!==nextKey){activeKey=nextKey;considerView();}
@@ -61,14 +61,15 @@ if(container){
       }
       const liveCarrier=item.fulfillment?.shippingRate==='carrier';
       form.hidden=!item.stripeReady||!item.fulfillment?.inStock||(liveCarrier&&!item.fulfillment?.carrierCheckoutAvailable);
-      form.dataset.shippingMode=item.fulfillment?.shippingRate||'flat';
+      form.dataset.digitalEdition=item.digitalEdition||'';
+      form.dataset.shippingMode=item.digitalEdition?'flat':(item.fulfillment?.shippingRate||'flat');
       form.dataset.productTitle=item.title;form.dataset.priceCents=String(item.priceCents);
       form.dataset.hasVariants=item.hasVariants?'1':'0';
-      form.querySelector('button[type=submit]').textContent=liveCarrier?'Choose Shipping & Checkout':'Secure Stripe Checkout';
+      form.querySelector('button[type=submit]').textContent=item.digitalEdition?'Personalize digital card':(liveCarrier?'Choose Shipping & Checkout':'Secure Stripe Checkout');
       form.dataset.checkoutToken='';
       cashButton.dataset.localEnabled=item.localEnabled&&item.fulfillment?.inStock?'1':'0';
       cashButton.hidden=!(item.localEnabled&&item.fulfillment?.inStock);
-      shipping.textContent=!item.fulfillment?.inStock?'Out of stock':item.fulfillment?.shippingEnabled
+      shipping.textContent=item.digitalEdition?'Digital greeting · No printing or shipping':!item.fulfillment?.inStock?'Out of stock':item.fulfillment?.shippingEnabled
         ?'US shipping available · '+(item.fulfillment.shippingRate==='carrier'?'Live carrier rates before checkout':
           item.fulfillment.shippingRate==='free'?'Free':
           new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(item.fulfillment.shippingFeeCents/100))

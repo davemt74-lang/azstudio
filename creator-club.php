@@ -89,6 +89,17 @@ az_creator_club_navigation($owner?'manage':'',$viewer);
 </div>
 <?php if($owner): ?><details class="club-disclosure" id="club-new-tier"><summary>Propose a new tier <span aria-hidden="true">＋</span></summary><div class="club-disclosure-body"><form class="club-form" action="creator-club-action.php" method="post" data-club-form><?php az_creator_club_form_hidden('tier',$creatorId);az_creator_club_tier_fields(); ?><button class="club-primary" type="submit">Submit tier for review</button><p class="club-help">No charges are made. An administrator must approve the proposed tier. You can keep up to five pending or approved tiers available at once.</p></form></div></details><?php endif; ?>
 </section>
+<?php
+$digitalRewards=[];
+if(!$owner) {
+    try { $digitalRewards=az_digital_reward_offers($creatorId,(int)$viewer['id'],true); }
+    catch(Throwable $error) { az_log_exception($error); }
+}
+?>
+<?php if($owner||$digitalRewards): ?><section class="club-section" id="club-digital-rewards">
+<header><div><p class="club-eyebrow">CLUB BENEFITS</p><h2>Digital card rewards</h2></div></header>
+<?php if($owner): ?><p>Include approved digital greetings in your membership tiers.</p><a class="club-primary" href="digital-card-store.php#club-rewards">Manage digital rewards</a>
+<?php else: ?><div class="club-grid"><?php foreach($digitalRewards as $reward): ?><article class="club-card"><h3><?= az_h($reward['title']) ?></h3><p>Included with <?= az_h($reward['tier_title']) ?><?= $reward['mode']==='test'?' · Test access':'' ?></p><?php if($reward['mode']!==null): ?><a class="club-primary" href="club-digital-card.php?id=<?= az_h($reward['id']) ?>">Claim digital greeting</a><?php else: ?><a class="club-secondary" href="#club-tiers">Join eligible tier</a><?php endif; ?></article><?php endforeach; ?></div><?php endif; ?></section><?php endif; ?>
 <?php if($owner):
     $history=az_creator_club_history($viewer,$creatorId);
     $access=az_creator_club_access_history($viewer,$creatorId);

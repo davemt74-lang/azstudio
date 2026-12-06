@@ -10,6 +10,9 @@ const freshToken=()=>{
   return Array.from(bytes,x=>x.toString(16).padStart(2,'0')).join('');
 };
 async function azCheckoutStart(form,extra={}){
+  if (form.dataset.digitalEdition && !form.elements?.recipient) {
+    location.assign(azCheckoutPage(form,1).href); return;
+  }
   if (azCheckoutRequireLogin(form, extra.quantity)) return;
   if(form.dataset.submitting==='1')return;
   const button=form.querySelector('button[type=submit]');
@@ -21,6 +24,8 @@ async function azCheckoutStart(form,extra={}){
   const quantityInput = form.elements?.quantity;
   const variantInput = form.elements?.variantId;
   const couponInput = form.elements?.couponCode;
+  const greetingInputs = ['recipient','sender','message','animation'].map(name=>form.elements?.[name]).filter(Boolean);
+  for(const field of greetingInputs)field.disabled=true;
   if (quantityInput) quantityInput.disabled = true;
   if (variantInput) variantInput.disabled = true;
   if (couponInput) couponInput.disabled = true;
@@ -38,6 +43,10 @@ async function azCheckoutStart(form,extra={}){
     };
     if(Number(form.dataset.priceCents)>0)body.expectedUnitCents=Number(form.dataset.priceCents);
     if(form.dataset.printEdition)body.printEdition=form.dataset.printEdition;
+    if(form.dataset.digitalEdition){
+      body.digitalEdition=form.dataset.digitalEdition;body.quantity=1;
+      body.greeting=Object.fromEntries(greetingInputs.map(field=>[field.name,field.value]));
+    }
     if(form.dataset.shippingMode==='carrier'){
       if(!extra.shippingQuoteId||!extra.shippingRateId)
         throw new Error('Select a current live carrier rate before checkout.');
@@ -66,6 +75,7 @@ async function azCheckoutStart(form,extra={}){
     if(quantityInput)quantityInput.disabled=false;
     if(variantInput)variantInput.disabled=false;
     if(couponInput)couponInput.disabled=false;
+    for(const field of greetingInputs)field.disabled=false;
     throw error;
   }
 }
@@ -74,7 +84,7 @@ function azCheckoutPage(form, quantity) {
   const checkout = new URL('shop-checkout.php', document.baseURI);
   checkout.searchParams.set('id', form.dataset.productId);
   checkout.searchParams.set('quantity', String(quantity || form.elements?.quantity?.value || form.dataset.quantity || 1));
-  for (const key of ['channel','videoId','promotionId','roomId','variantId','printEdition']) if(form.dataset[key]) checkout.searchParams.set(key, form.dataset[key]);
+  for (const key of ['channel','videoId','promotionId','roomId','variantId','printEdition','digitalEdition']) if(form.dataset[key]) checkout.searchParams.set(key, form.dataset[key]);
   return checkout;
 }
 function azCheckoutRequireLogin(form, quantity) {
@@ -83,6 +93,11 @@ function azCheckoutRequireLogin(form, quantity) {
   return true;
 }
 for(const form of checkoutButtons){
+  for(const name of ['recipient','sender','message','animation']){
+    const field=form.elements?.[name];
+    field?.addEventListener('input',()=>{if(form.dataset.submitting!=='1')delete form.dataset.checkoutToken;});
+    field?.addEventListener('change',()=>{if(form.dataset.submitting!=='1')delete form.dataset.checkoutToken;});
+  }
   const options=form.elements?.variantId;
   if(options){
     const update=()=>{const choice=options.selectedOptions[0];form.dataset.variantId=choice?.value||'';form.dataset.priceCents=choice?.dataset.cents||form.dataset.priceCents;form.dataset.productTitle=choice?.dataset.title||form.dataset.productTitle;delete form.dataset.checkoutToken;const quantity=form.elements?.quantity;if(quantity)quantity.max=String(Math.min(10,Number(choice?.dataset.available||10)));};
@@ -94,6 +109,7 @@ for(const form of checkoutButtons){
   form.addEventListener('submit',event=>{
     event.preventDefault();
     if(form.dataset.submitting==='1')return;
+    if(form.dataset.digitalEdition&&!form.elements?.recipient){location.assign(azCheckoutPage(form,1).href);return;}
     if (azCheckoutRequireLogin(form)) return;
     if(form.dataset.hasVariants==='1'&&!form.elements?.variantId?.value){location.assign(azCheckoutPage(form).href);return;}
     if (form.elements?.quantity) form.dataset.quantity = form.elements.quantity.value;

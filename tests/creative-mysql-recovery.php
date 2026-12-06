@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../includes/bootstrap.php';
 require_once __DIR__ . '/../includes/shop-homepage-view.php';
 require_once __DIR__ . '/../includes/creative-print-batches.php';
+session_id('creative-mysql-recovery'); session_start();
 
 function require_recovery_check(bool $condition, string $message): void
 {
@@ -148,3 +149,35 @@ require_recovery_check(az_creative_library_ready($db)
     && az_creative_product_card_id($product)===$card,
     'Repair must preserve library memberships, gallery groups and existing catalog links.');
 echo "MySQL adds and repairs creative library tables without disturbing existing projects, releases, or print orders.\n";
+
+// Digital commerce remains optional even on a previously upgraded shared host.
+require_recovery_check(!az_digital_ready($db), 'Digital commerce must remain optional.');
+$sourceVersion=str_repeat('d',32);
+$snapshot=['size'=>'5x7','defaultView'=>'front','faces'=>array_fill_keys(['front','back','left','right'],$asset),'clips'=>[],'hotspots'=>[]];
+$db->prepare('UPDATE creative_card_publications SET snapshot=? WHERE card_id=?')->execute([json_encode($snapshot,JSON_THROW_ON_ERROR),$card]);
+$digital=az_digital_submit($actor,['card'=>$card,'version'=>$sourceVersion,'title'=>'Digital recovery card','priceCents'=>1400,'rights'=>true])['id'];
+$digitalProduct=az_digital_review($actor,['id'=>$digital,'revision'=>1,'decision'=>'approve'])['productId'];
+require_recovery_check(az_digital_ready($db)&&az_shop_product_available($digitalProduct)['digitalEdition']===$digital,'MySQL failed to list the approved edition.');
+putenv('AZH_STRIPE_SECRET_KEY=sk_test_digital_mysql_fixture_only');
+putenv('AZH_STRIPE_WEBHOOK_SECRET=whsec_digital_mysql_fixture_only');
+putenv('AZH_PUBLIC_BASE_URL=https://fixture.example.invalid/studio');
+$_SESSION=['user_id'=>100,'password_version'=>1];
+$GLOBALS['az_stripe_test_transport']=static fn(array $data,string $id):array=>['id'=>'cs_test_'.$id,'url'=>'https://checkout.stripe.com/c/pay/'.$id];
+$checkout=az_stripe_checkout_start(['productId'=>$digitalProduct,'digitalEdition'=>$digital,'quantity'=>1,'clientToken'=>az_id(),
+    'greeting'=>['recipient'=>'Fixture','sender'=>'Creator','message'=>'MySQL greeting','animation'=>'tap']]);
+$q=$db->prepare('SELECT * FROM commerce_checkout_attempts WHERE product_id=?');$q->execute([$digitalProduct]);$attempt=$q->fetch();$q->closeCursor();
+require_recovery_check($attempt['fulfillment_method']==='none'&&(int)$attempt['shipping_fee_cents']===0,'MySQL checkout acquired a physical fulfillment method.');
+$raw=json_encode(['id'=>'evt_digital_mysql_fixture','object'=>'event','livemode'=>false,'type'=>'checkout.session.completed','data'=>['object'=>[
+    'id'=>$attempt['session_id'],'mode'=>'payment','livemode'=>false,'client_reference_id'=>$attempt['id'],'metadata'=>['azh_attempt_id'=>$attempt['id']],
+    'amount_subtotal'=>1400,'amount_total'=>1400,'total_details'=>['amount_tax'=>0,'amount_shipping'=>0,'amount_discount'=>0],
+    'currency'=>'usd','payment_status'=>'paid','payment_intent'=>'pi_digital_mysql_fixture']]],JSON_THROW_ON_ERROR);
+$stamp=time();az_stripe_webhook_receive($raw,'t='.$stamp.',v1='.hash_hmac('sha256',$stamp.'.'.$raw,'whsec_digital_mysql_fixture_only'));
+$delivery=az_digital_intent($db,$attempt['id']);
+require_recovery_check(az_digital_delivery_public($delivery['share_token'])['card']['version_id']===$digital,'MySQL verified payment did not grant the pinned edition.');
+$db->exec('DROP TABLE creative_digital_assets');
+require_recovery_check(!az_digital_ready($db),'Missing optional digital asset refs must fail closed.');
+require_recovery_check((az_creative_product_cards([$product])[$product]['name']??null)==='Recovered publication','Missing digital refs broke existing card lookup.');
+az_digital_db();
+require_recovery_check(az_digital_ready($db)&&(int)$db->query('SELECT COUNT(*) FROM creative_digital_assets')->fetchColumn()===1
+    &&az_digital_delivery_public($delivery['share_token'])['greeting']['message']==='MySQL greeting','Optional MySQL repair failed to restore paid asset refs.');
+echo "MySQL creates, verifies payment for, and recovers immutable digital card editions without affecting legacy commerce.\n";

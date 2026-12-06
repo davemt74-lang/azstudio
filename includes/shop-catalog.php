@@ -133,7 +133,7 @@ function az_shop_public_products(?array $productIds=null): array
             $card = $creativeCards[$id];
             $product['creativeCard'] = $card;
             $cover = ['id' => $card['id'], 'src' => $card['cover'], 'alt' => $card['name']];
-            if (!empty($card['print'])) $product['images'] = array_slice([$cover, ...$product['images']], 0, 6);
+            if (!empty($card['print']) || !empty($card['digital'])) $product['images'] = array_slice([$cover, ...$product['images']], 0, 6);
             elseif (!$product['images']) $product['images'] = [$cover];
         }
         $product['recommendation']=$recommendations[$id]??null;

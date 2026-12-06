@@ -116,8 +116,10 @@ function az_stripe_assert_ready(): array
 }
 function az_stripe_product_ready(array $product): bool
 {
-    return $product['state']==='active' && ($product['checkout_mode']??'external')==='stripe'
-        &&az_stripe_config()['ready'] && (int)$product['price_cents']>0 && strtoupper((string)$product['currency'])==='USD';
+    $mode=$product['checkout_mode']??'external';
+    if($product['state']!=='active'||!az_stripe_config()['ready']||(int)$product['price_cents']<=0||strtoupper((string)$product['currency'])!=='USD')return false;
+    if($mode==='digital_card')return az_digital_product_edition(az_db(),(string)($product['id']??$product['product_id']??''))!==null;
+    return $mode==='stripe';
 }
 function az_stripe_promotion_row(string $promotionId,string $productId,?string $videoId=null): array
 {
@@ -197,6 +199,12 @@ function az_stripe_session_payload(array $attempt,array $product,array $config):
     if (!empty($attempt['buyer_id'])) {
         $data['success_url'] = $config['base'] . '/shop-orders.php?checkout=' . $attempt['id'];
         $resume = ['productId' => $attempt['product_id'], 'quantity' => $attempt['quantity'], 'channel' => $attempt['channel'], 'promotionId' => $attempt['promotion_id'] ?? ''];
+        if(($product['checkout_mode']??'')==='digital_card'){
+            $intent=az_digital_intent(az_db(),$attempt['id']);
+            if(!$intent)throw new AzHttpError(409,'Digital greeting checkout needs reconciliation.','digital_payment_mismatch');
+            $resume['digitalEdition']=$intent['edition_id'];
+            $data['success_url']=$config['base'].'/shop-orders.php?checkout='.$attempt['id'];
+        }
         if($option=az_variant_attempt($attempt['id']))$resume['variantId']=$option['variant_id'];
         if ($attempt['channel'] === 'video') $resume['videoId'] = $attempt['source_ref'];
         if ($attempt['channel'] === 'live') $resume['roomId'] = $attempt['source_ref'];
@@ -227,24 +235,45 @@ function az_stripe_checkout_start(array $body): array
     $id=az_text($body['productId']??'',32,'Product');
     $printEdition=az_print_expected_edition($body['printEdition']??'');
     $product=az_commerce_row($id);
-    if (az_schema_version(az_db()) >= 60) az_shop_product_available($id);
-    if(!az_stripe_product_ready($product))throw new AzHttpError(409,'This product is not available for Stripe Checkout.','product_unavailable');
-    $variantId=az_text($body['variantId']??'',32,'Product option');
-    [$product,$variant]=az_variant_product($product,$variantId);
-    $qty=az_integer($body['quantity']??1,1,10,'Quantity');
-    if((int)$product['price_cents']*$qty>100000000)
-        throw new AzHttpError(400,'Order exceeds the checkout limit.','invalid_quantity');
+    $digital=$product['checkout_mode']==='digital_card';
     $token=az_text($body['clientToken']??'',32,'Checkout token');
-    $couponCode=az_coupon_code($body['couponCode']??'');
     if(!az_valid_id($token))throw new AzHttpError(400,'Invalid checkout token.','invalid_token');
-    [$promotionId,$channel,$sourceRef,$attributed]=az_stripe_attribution($id,$body);
-    $stock=az_fulfillment_row($id);
-    $ship=(int)$stock['shipping_enabled']===1?'shipping':'none';
-    $needsQuote=$ship==='shipping'&&$stock['shipping_rate']==='carrier';
-    $shippingFee=$needsQuote?0:($ship==='shipping'?az_fulfillment_shipping_fee($id,(int)$product['price_cents']*$qty):0);
     $identity=session_id();
     if($identity==='')throw new AzHttpError(403,'A browser session is required.','session_required');
     $attemptKey=hash('sha256',$identity.'|'.$buyer['id'].'|'.$token);
+    $digitalRetry=false;
+    if($digital&&az_digital_ready(az_db())){
+        $prior=az_db()->prepare('SELECT id FROM commerce_checkout_attempts WHERE attempt_key=? AND product_id=? AND buyer_id=?');
+        $prior->execute([$attemptKey,$id,(int)$buyer['id']]);
+        $digitalRetry=(bool)$prior->fetchColumn();
+    }
+    if(!$digitalRetry){
+        if (az_schema_version(az_db()) >= 60) az_shop_product_available($id);
+        if(!az_stripe_product_ready($product))throw new AzHttpError(409,'This product is not available for Stripe Checkout.','product_unavailable');
+    }
+    $digitalEdition=az_digital_expected_edition($body['digitalEdition']??'');
+    $greeting=null;
+    $variantId=az_text($body['variantId']??'',32,'Product option');
+    $qty=az_integer($body['quantity']??1,1,10,'Quantity');
+    if($digital){
+        $edition=az_digital_product_edition(az_db(),$id);
+        if(!$digitalRetry&&(!$edition||$edition['id']!==$digitalEdition))az_digital_changed();
+        if($qty!==1||$variantId!==''||$printEdition!==''||!empty($body['shippingQuoteId'])||!empty($body['shippingRateId']))
+            throw new AzHttpError(400,'Each digital greeting has one recipient and no physical fulfillment.','digital_quantity');
+        $greeting=az_digital_personalization($body['greeting']??null);
+        $product=az_sale_product_row($product);$variant=null;
+    }else{
+        if($digitalEdition!==''||array_key_exists('greeting',$body))az_digital_changed();
+        [$product,$variant]=az_variant_product($product,$variantId);
+    }
+    if((int)$product['price_cents']*$qty>100000000)
+        throw new AzHttpError(400,'Order exceeds the checkout limit.','invalid_quantity');
+    $couponCode=az_coupon_code($body['couponCode']??'');
+    [$promotionId,$channel,$sourceRef,$attributed]=az_stripe_attribution($id,$body);
+    $stock=az_fulfillment_row($id);
+    $ship=!$digital&&(int)$stock['shipping_enabled']===1?'shipping':'none';
+    $needsQuote=$ship==='shipping'&&$stock['shipping_rate']==='carrier';
+    $shippingFee=$needsQuote?0:($ship==='shipping'?az_fulfillment_shipping_fee($id,(int)$product['price_cents']*$qty):0);
     $lock=az_community_lock();
     try {
         $db=az_db();$db->beginTransaction();
@@ -253,6 +282,7 @@ function az_stripe_checkout_start(array $body): array
             $q->execute([$attemptKey]);$old=$q->fetch();
             if($old){
                 az_print_check_checkout_retry($db,$old['id'],$printEdition);
+                az_digital_check_retry($db,$old['id'],$digitalEdition,$greeting,$digital);
                 if((az_coupon_use('single',$old['id'])['code']??'')!==$couponCode)throw new AzHttpError(409,'This checkout token belongs to a different coupon.','token_reused');
                 if((az_variant_attempt($old['id'])['variant_id']??'')!==$variantId)throw new AzHttpError(409,'This checkout token was used for another product option.','attempt_mismatch');
                 if((int)$old['buyer_id']!==(int)$buyer['id']||$old['product_id']!==$id||(int)$old['quantity']!==$qty
@@ -268,6 +298,7 @@ function az_stripe_checkout_start(array $body): array
                     throw new AzHttpError(409,'Checkout token belongs to a carrier shipping order.','token_reused');
                 $attempt=$old;
             }else{
+                if ($digital) az_digital_lock_checkout($db,$product,$digitalEdition);
                 if ($printEdition !== '') {
                     if (az_schema_version($db) < 70) az_print_edition_changed();
                     az_print_purchase_edition($db,$id,(int)$product['revision'],$printEdition);
@@ -283,7 +314,8 @@ function az_stripe_checkout_start(array $body): array
                 $q->execute([$attemptId,$attemptKey,$id,$promotionId,$channel,$sourceRef,$qty,
                     (int)$product['price_cents'],(int)$product['price_cents']*$qty,
                     $commission,'USD',$mode,$shippingFee,$ship,$now,$now,(int)$buyer['id']]);
-                az_print_pin_checkout($db,$attemptId,$id,(int)$product['revision'],$printEdition);
+                if($digital)az_digital_pin_checkout($db,['id'=>$attemptId,'buyer_id'=>$buyer['id'],'mode'=>$mode],$digitalEdition,$greeting);
+                else az_print_pin_checkout($db,$attemptId,$id,(int)$product['revision'],$printEdition);
                 az_sale_snapshot($attemptId,$product);
                 if($needsQuote){
                     $selected=az_customer_ship_select($db,$attemptId,$product,$stock,$qty,$body,$mode);
@@ -294,7 +326,7 @@ function az_stripe_checkout_start(array $body): array
                 if($variant){
                     az_variant_reserve($variant['id'],$qty,$attemptId);
                     $db->prepare('INSERT INTO shop_variant_attempts(attempt_id,variant_id,title,sku) VALUES(?,?,?,?)')->execute([$attemptId,$variant['id'],$product['title'],$variant['sku']]);
-                }else az_inventory_reserve($db,$id,$qty,hash('sha256','stripe|'.$attemptId),'stripe',null,$attemptId);
+                }elseif(!$digital) az_inventory_reserve($db,$id,$qty,hash('sha256','stripe|'.$attemptId),'stripe',null,$attemptId);
                 $q=$db->prepare('SELECT * FROM commerce_checkout_attempts WHERE id=?');$q->execute([$attemptId]);
                 $attempt=$q->fetch();
                 if(az_schema_version($db)>=65){
@@ -466,7 +498,7 @@ function az_stripe_apply_payment(PDO $db,array $session): void
     if($old){if($old['provider_payment_id']!==$pi)throw new AzHttpError(409,'Payment intent did not match existing order.','order_mismatch');return;}
     if(!in_array($attempt['state'],['creating','open'],true))throw new AzHttpError(409,'Payment arrived for a closed checkout. Review the provider record.','checkout_closed');
     $price=(int)$attempt['amount_cents']-(int)$session['total_details']['amount_discount'];$commission=intdiv($price*(int)$attempt['commission_bps'],10000);
-    $q=$db->prepare('SELECT owner_id,title FROM commerce_products WHERE id=?');$q->execute([$attempt['product_id']]);$product=$q->fetch();
+    $q=$db->prepare('SELECT owner_id,title,checkout_mode FROM commerce_products WHERE id=?');$q->execute([$attempt['product_id']]);$product=$q->fetch();
     if(!$product)throw new AzHttpError(409,'Original checkout product no longer exists.','product_missing');
     $option=az_variant_attempt($attempt['id']);if($option)$product['title']=$option['title'];
     $orderId=az_id();
@@ -477,15 +509,19 @@ function az_stripe_apply_payment(PDO $db,array $session): void
         $price,'USD',(int)$attempt['commission_bps'],$commission,$pi,(int)$product['owner_id'],az_now(),az_now(),az_now(),$pi,
         (int)$session['amount_total'],(int)$session['total_details']['amount_tax']]);
     // This entire payment, stock, shipping, and notification change commits or rolls back together.
-    az_print_pin_paid_order($db,$orderId,$attempt['id']);
-    if($option)az_variant_resolve($attempt['id'],'consumed');else az_inventory_resolve($db,hash('sha256','stripe|'.$attempt['id']),'consumed');
     if (!empty($attempt['buyer_id'])) $db->prepare('UPDATE commerce_orders SET buyer_id=? WHERE id=?')->execute([(int)$attempt['buyer_id'], $orderId]);
-    az_fulfillment_create_shipment($db,$orderId,$attempt,$session,(string)$product['title']);
-    az_customer_ship_inspect_address($db,$orderId,$attempt,$session,(string)$product['title'],(int)$product['owner_id']);
+    $digital=$product['checkout_mode']==='digital_card';
+    if($digital)az_digital_complete_order($db,$orderId,$attempt);
+    else{
+        az_print_pin_paid_order($db,$orderId,$attempt['id']);
+        if($option)az_variant_resolve($attempt['id'],'consumed');else az_inventory_resolve($db,hash('sha256','stripe|'.$attempt['id']),'consumed');
+        az_fulfillment_create_shipment($db,$orderId,$attempt,$session,(string)$product['title']);
+        az_customer_ship_inspect_address($db,$orderId,$attempt,$session,(string)$product['title'],(int)$product['owner_id']);
+    }
     $db->prepare("UPDATE commerce_checkout_attempts SET state='paid',updated_at=? WHERE id=?")->execute([az_now(),$attempt['id']]);
     az_coupon_resolve('single',$attempt['id'],'redeemed');
     az_commerce_queue_admins('stripe-paid:'.$attempt['id'],(int)$product['owner_id'],'stripe_paid',
-        'Verified Stripe sale',$product['title'].' · A signed provider event confirmed a paid checkout. Review fulfillment. ',true);
+        'Verified Stripe sale',$product['title'].' · A signed provider event confirmed a paid checkout. '.($digital?'Digital delivery recorded.':'Review fulfillment.'),true);
     az_shop_notify_order($orderId,'paid','confirmed','Payment confirmed',($attempt['mode']==='test'?'Stripe test mode · ':'').'Your payment of $'.number_format((int)$session['amount_total']/100,2).' USD is confirmed. Your receipt is available in My orders.');
     if($attempt['promotion_id']){
         $q=$db->prepare('SELECT model_id FROM commerce_promotions WHERE id=?');$q->execute([$attempt['promotion_id']]);

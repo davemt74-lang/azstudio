@@ -46,6 +46,7 @@ function az_render_watch_page(array $state): void
  <article class="azh-commerce-card" data-video-product data-product-id="<?= az_h($p['id']) ?>" data-promotion-id="<?= az_h($p['promotionId']) ?>"><p class="azh-commerce-eyebrow">CREATOR-APPROVED PRODUCT</p>
   <h3><?= az_h($p['title']) ?></h3><p><?= az_h($p['description']) ?></p>
   <strong>$<?= az_h(number_format($p['priceCents']/100,2)) ?> USD</strong>
+  <?php if(!empty($p['digitalEdition'])): ?><p>Digital greeting · No printing or shipping</p><p><a href="<?= az_h(az_url('creator-card.php?digitalProduct='.$p['id'].'&digitalEdition='.$p['digitalEdition'])) ?>">Preview in 3D</a></p><?php endif; ?>
   <?php if(!$p['fulfillment']['inStock']): ?><p>Out of stock · Checkout paused</p><?php endif; ?>
   <?php if($p['fulfillment']['shippingEnabled']): ?>
    <p>US shipping · <?php if($p['fulfillment']['shippingRate']==='carrier'): ?><?= $p['fulfillment']['carrierCheckoutAvailable']?'Live carrier rates at checkout':'Carrier checkout unavailable' ?><?php elseif($p['fulfillment']['shippingRate']==='free'): ?>Free<?php else: ?>$<?= az_h(number_format($p['fulfillment']['shippingFeeCents']/100,2)) ?><?php endif; ?> · <?= (int)$p['fulfillment']['handlingDays'] ?>-day handling</p>
@@ -55,8 +56,8 @@ function az_render_watch_page(array $state): void
      data-product-id="<?= az_h($p['id']) ?>" data-promotion-id="<?= az_h($p['promotionId']) ?>"
      data-product-title="<?= az_h($p['title']) ?>" data-price-cents="<?= (int)$p['priceCents'] ?>"
      data-shipping-mode="<?= az_h($p['fulfillment']['shippingRate']) ?>"
-     data-video-id="<?= az_h($p['videoId']) ?>" data-channel="video">
-     <button class="azh-commerce-cta" type="submit"><?= $p['fulfillment']['shippingRate']==='carrier'?'Choose Shipping & Checkout':'Secure Stripe Checkout' ?></button>
+     data-video-id="<?= az_h($p['videoId']) ?>" data-channel="video"<?= !empty($p['digitalEdition'])?' data-digital-edition="'.az_h($p['digitalEdition']).'"':'' ?>>
+     <button class="azh-commerce-cta" type="submit"><?= !empty($p['digitalEdition'])?'Personalize digital card':($p['fulfillment']['shippingRate']==='carrier'?'Choose Shipping & Checkout':'Secure Stripe Checkout') ?></button>
      <small role="status" aria-live="polite"></small>
    </form>
   <?php elseif($p['checkoutMode']==='external' && $p['checkoutUrl']!==''): ?>
@@ -86,5 +87,5 @@ function az_render_watch_page(array $state): void
 <section class="watch-community"><div><p class="watch-eyebrow">MORE THAN A SCREEN</p><h2>There’s a place<br>for you <em>here.</em></h2><p>Events, classes, and time with your favorite professionals.<br>One account. Your kind of AZHottie.</p></div><a class="watch-button" href="<?= az_h($user ? $routes['calendar'] : $routes['signup']) ?>"><?= $user ? 'Open my calendar' : 'Join the community' ?></a></section>
 <?php endif; ?>
 </main><footer class="watch-footer"><a class="watch-wordmark" href="<?= az_h($routes['home']) ?>">AZHOTTIE<span>.</span></a><p>ARIZONA · LIFESTYLE · ENTERTAINMENT</p><span>© <?= date('Y') ?> AZHottie</span></footer>
-<?php if ($video && !$sample && $error===''): ?><script type="module" src="assets/watch-engagement.js?v=1.22.0"></script><?php endif; ?><?php if(!empty($state['commerceProducts']) && !$sample): ?><script type="module" src="assets/commerce-checkout.js?v=1.69.0"></script><script type="module" src="assets/commerce-shipping-checkout.js?v=1.35.0"></script><script type="module" src="assets/commerce-local.js?v=1.69.0"></script><script type="module" src="assets/commerce-video-engagement.js?v=1.50.0"></script><?php endif; ?><?php if ($user && !$sample): ?><script type="module" src="assets/feed-engagement.js?v=1.62.0"></script><?php endif; ?></body></html><?php
+<?php if ($video && !$sample && $error===''): ?><script type="module" src="assets/watch-engagement.js?v=1.22.0"></script><?php endif; ?><?php if(!empty($state['commerceProducts']) && !$sample): ?><script type="module" src="assets/commerce-checkout.js?v=1.80.0"></script><script type="module" src="assets/commerce-shipping-checkout.js?v=1.35.0"></script><script type="module" src="assets/commerce-local.js?v=1.69.0"></script><script type="module" src="assets/commerce-video-engagement.js?v=1.50.0"></script><?php endif; ?><?php if ($user && !$sample): ?><script type="module" src="assets/feed-engagement.js?v=1.62.0"></script><?php endif; ?></body></html><?php
 }

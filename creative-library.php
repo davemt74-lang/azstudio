@@ -16,7 +16,7 @@ az_shop_page_start($view === 'digital' ? 'Digital cards' : 'Public card gallery'
       <h1><?= $view === 'digital' ? 'Digital cards' : 'Public card gallery' ?></h1>
       <p><?= $view === 'digital' ? 'Create and manage personalized animated greetings using your public cards.' : 'Make a gallery of your published cards with its own theme and shareable collections.' ?></p>
     </div>
-    <div class="library-actions"><a class="library-button secondary" href="<?= az_h(az_url('creative-studio.php?tool=cards')) ?>">My Cards</a>
+    <div class="library-actions"><a class="library-button secondary" href="digital-card-store.php">Digital card store</a><a class="library-button secondary" href="<?= az_h(az_url('creative-studio.php?tool=cards')) ?>">My Cards</a>
       <a class="library-button secondary" href="?view=<?= $view === 'digital' ? 'gallery' : 'digital' ?>"><?= $view === 'digital' ? 'Public gallery' : 'Digital cards' ?></a></div>
   </div>
   <p role="status" id="library-status">Opening your library…</p>
