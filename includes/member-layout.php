@@ -6,7 +6,7 @@ declare(strict_types=1);
  */
 function az_is_admin_workspace_page(string $page, array $user): bool
 {
-    return in_array($page, ['shop-admin','shop-categories','shop-payments','shop-mail-admin','shop-cart-admin','shop-coupons','shop-promotions','shop-card-reviews','shop-print-jobs','feed-moderation','news-admin','admin-studio','live-director','live-productions','productions','director','library','interview','editor','profiles','casting','questionnaires','videos','user-submissions','publishing','shop-homepage-editor','accounts','admin','creator-club-admin'], true)
+    return in_array($page, ['shop-admin','shop-categories','shop-payments','shop-mail-admin','shop-cart-admin','shop-coupons','shop-promotions','shop-card-reviews','shop-digital-reviews','shop-print-jobs','feed-moderation','news-admin','admin-studio','live-director','live-productions','productions','director','library','interview','editor','profiles','casting','questionnaires','videos','user-submissions','publishing','shop-homepage-editor','accounts','admin','creator-club-admin'], true)
         || ($page === 'commerce' && az_has_role($user, 'admin'))
         || (az_has_role($user, 'admin') && in_array($page, ['creator-analytics','agent-chat','account','user','settings'], true));
 }
@@ -31,6 +31,7 @@ function az_render_member_nav_links(string $page, array $user): void
         ['my-work.php', 'My assignments', 'my-work', '▤'],
         ['my-media.php', 'My media gallery', 'my-media', '▣'],
         ['creative-studio.php', 'Photo Editor & Card Builder', 'creative-studio', '✎'],
+        ['digital-card-store.php','Digital card store','digital-card-store','◇'],
         ['my-videos.php', 'My Videos', 'my-videos', '▷'],
         ['creator-club.php', 'My Creator Club', 'creator-club', '♡'],
         ['commerce.php', 'Creator Commerce', 'commerce', '◈'],
@@ -63,6 +64,7 @@ function az_render_member_nav_links(string $page, array $user): void
         'commerce' => ['Commerce', '◇', [
             ['shop-admin.php', 'Products & inventory', 'shop-admin', '▣'],
             ['shop-card-reviews.php', 'Card reviews', 'shop-card-reviews', '◇'],
+            ['shop-digital-reviews.php','Digital card reviews','shop-digital-reviews','◇'],
             ['shop-print-jobs.php', 'Print jobs', 'shop-print-jobs', '▤'],
             ['shop-categories.php', 'Shop categories', 'shop-categories', '◇'],
             ['shop-payments.php', 'Stripe payments', 'shop-payments', '◈'],

@@ -271,7 +271,7 @@ function az_creative_product_cards(array $productIds): array
         $query->execute($productIds);
         $cards = [];
         foreach ($query->fetchAll() as $row) $cards[$row['product_id']] = az_creative_card_summary($row);
-        return az_print_product_cards($productIds) + $cards;
+        return az_digital_product_cards($productIds) + az_print_product_cards($productIds) + $cards;
     } catch (PDOException $exception) {
         az_log_exception($exception);
         return [];

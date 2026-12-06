@@ -88,6 +88,7 @@ jobs:
           php tests/creative-studio.php
           php tests/card-post-commerce.php
           php tests/creative-library.php
+          php tests/digital-card-shop.php
           php tests/shop-notifications.php
           php tests/shop-coupons.php
           php tests/shop-promotions.php
@@ -171,6 +172,8 @@ jobs:
         run: python tests/header-cart-browser.py
       - name: Print card listings and order PDFs
         run: python tests/print-shop-browser.py
+      - name: Digital card sales and delivery
+        run: python tests/digital-card-shop-browser.py
       - name: Card posts and member feed
         run: python tests/news-feed-browser.py
       - run: |

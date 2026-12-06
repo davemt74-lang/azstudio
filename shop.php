@@ -25,5 +25,5 @@ catch(AzHttpError $error){http_response_code($error->status);$shopError=$error->
 <script type="module" src="assets/shop-store.js?v=1.69.0"></script>
 <?php if (!$preview): ?><script type="module" src="assets/shop-wishlists.js?v=1.70.0"></script><?php endif; ?>
 <script type="module" src="assets/shop-v156.js?v=1.69.0"></script><script src="assets/shop-v157.js?v=1.58.0" defer></script>
-<?php if(!$preview): ?><script type="module" src="assets/commerce-checkout.js?v=1.69.0"></script><script type="module" src="assets/commerce-shipping-checkout.js?v=1.35.0"></script><script type="module" src="assets/commerce-local.js?v=1.69.0"></script><?php endif; ?>
+<?php if(!$preview): ?><script type="module" src="assets/commerce-checkout.js?v=1.80.0"></script><script type="module" src="assets/commerce-shipping-checkout.js?v=1.35.0"></script><script type="module" src="assets/commerce-local.js?v=1.69.0"></script><?php endif; ?>
 </body></html>

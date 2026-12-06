@@ -37,7 +37,7 @@ function az_sale_save(array $actor,array $body): array
     $category=$scope==='category'?az_text($body['category']??'',24,'Category'):null;if($category!==null&&!array_key_exists($category,az_shop_categories()))throw new AzHttpError(400,'Choose a current category.','invalid_category');
     $ids=$body['productIds']??[];if(!is_array($ids)||count($ids)>100)throw new AzHttpError(400,'Select up to 100 products.','product_limit');foreach($ids as $pid)if(!is_string($pid)||!az_valid_id($pid))throw new AzHttpError(400,'Choose valid products.','invalid_product');$ids=array_values(array_unique($ids));
     if($scope==='products'&&!$ids)throw new AzHttpError(400,'Choose at least one product.','product_required');
-    if($scope!=='products')$ids=[];foreach($ids as $pid){if(!is_string($pid)||!az_valid_id($pid))throw new AzHttpError(400,'Choose valid products.','invalid_product');$p=az_commerce_row($pid);if($p['checkout_mode']!=='stripe')throw new AzHttpError(409,'Promotions require products using Stripe checkout.','invalid_product');}
+    if($scope!=='products')$ids=[];foreach($ids as $pid){if(!is_string($pid)||!az_valid_id($pid))throw new AzHttpError(400,'Choose valid products.','invalid_product');$p=az_commerce_row($pid);if(!in_array($p['checkout_mode'],['stripe','digital_card'],true))throw new AzHttpError(409,'Promotions require products using Stripe checkout.','invalid_product');}
     $start=($body['startsEpoch']??null)===null?null:az_integer($body['startsEpoch'],1,4102444800,'Start');$end=($body['endsEpoch']??null)===null?null:az_integer($body['endsEpoch'],1,4102444800,'End');if($start!==null&&$end!==null&&$end<=$start)throw new AzHttpError(400,'End must be after start.','invalid_schedule');
     $priority=az_integer($body['priority']??0,0,100,'Display priority');$coupon=az_bool($body['allowCoupon']??false,'Allow coupons')?1:0;$banner=az_bool($body['showBanner']??true,'Shop banner')?1:0;$feed=az_bool($body['showFeed']??false,'Feed post')?1:0;
     if($state==='published'){$q=az_db()->prepare("SELECT COUNT(*) FROM shop_sale_campaigns WHERE state='published' AND id<>?");$q->execute([$id]);if((int)$q->fetchColumn()>=50)throw new AzHttpError(409,'Pause or archive a promotion before publishing another. Up to 50 may be published or scheduled.','promotion_limit');}
@@ -62,7 +62,7 @@ function az_sale_context(string $id): array
 }
 function az_sale_price(string $id,int $base,string $checkout='stripe',?array $context=null): array
 {
-    $result=['unitCents'=>$base,'regularCents'=>$base,'sale'=>null];if($checkout!=='stripe'||az_schema_version(az_db())<66)return $result;$context=$context??az_sale_context($id);
+    $result=['unitCents'=>$base,'regularCents'=>$base,'sale'=>null];if(!in_array($checkout,['stripe','digital_card'],true)||az_schema_version(az_db())<66)return $result;$context=$context??az_sale_context($id);
     foreach($context['campaigns'] as $row){
         if(($row['scope']==='category'&&$row['category']!==$context['category'])||($row['scope']==='products'&&!isset($row['products'][$id])))continue;
         $net=$base-($row['kind']==='percent'?intdiv($base*(int)$row['value_amount'],10000):(int)$row['value_amount']);
@@ -96,7 +96,7 @@ function az_sale_sql_net(array $s,string $base): string
 }
 function az_sale_sql_price(string $base): string
 {
-    $terms=[$base];foreach(az_sale_active() as $s){$net=az_sale_sql_net($s,$base);$terms[]="CASE WHEN p.checkout_mode='stripe' AND (".az_sale_sql_target($s).') AND '.$net.'>=50 AND '.$net.'<('.$base.') THEN '.$net.' ELSE ('.$base.') END';}
+    $terms=[$base];foreach(az_sale_active() as $s){$net=az_sale_sql_net($s,$base);$terms[]="CASE WHEN p.checkout_mode IN ('stripe','digital_card') AND (".az_sale_sql_target($s).') AND '.$net.'>=50 AND '.$net.'<('.$base.') THEN '.$net.' ELSE ('.$base.') END';}
     if(count($terms)===1)return $base;return (az_db()->getAttribute(PDO::ATTR_DRIVER_NAME)==='mysql'?'LEAST':'MIN').'('.implode(',',$terms).')';
 }
 function az_sale_sort_price_sql(): string
@@ -106,7 +106,7 @@ function az_sale_sort_price_sql(): string
 function az_sale_eligible_sql(array $s): string
 {
     $base=az_sale_sql_net($s,'p.price_cents');$variant=az_sale_sql_net($s,'COALESCE(v.price_cents,p.price_cents)');
-    return "p.checkout_mode='stripe' AND (".az_sale_sql_target($s).") AND ((NOT EXISTS(SELECT 1 FROM shop_variant_settings vs WHERE vs.product_id=p.id AND vs.enabled=1) AND $base>=50 AND $base<p.price_cents) OR (EXISTS(SELECT 1 FROM shop_variant_settings vs WHERE vs.product_id=p.id AND vs.enabled=1) AND EXISTS(SELECT 1 FROM shop_product_variants v WHERE v.product_id=p.id AND v.active=1 AND $variant>=50 AND $variant<COALESCE(v.price_cents,p.price_cents))))";
+    return "p.checkout_mode IN ('stripe','digital_card') AND (".az_sale_sql_target($s).") AND ((NOT EXISTS(SELECT 1 FROM shop_variant_settings vs WHERE vs.product_id=p.id AND vs.enabled=1) AND $base>=50 AND $base<p.price_cents) OR (EXISTS(SELECT 1 FROM shop_variant_settings vs WHERE vs.product_id=p.id AND vs.enabled=1) AND EXISTS(SELECT 1 FROM shop_product_variants v WHERE v.product_id=p.id AND v.active=1 AND $variant>=50 AND $variant<COALESCE(v.price_cents,p.price_cents))))";
 }
 function az_sale_public_campaigns(): array
 {
@@ -132,7 +132,7 @@ function az_sale_banners(): void
 }
 function az_sale_search_products(string $search,int $page): array
 {
-    $where="checkout_mode='stripe' AND state IN ('active','draft')";$args=[];
+    $where="checkout_mode IN ('stripe','digital_card') AND state IN ('active','draft')";$args=[];
     if($search!==''){$where.=" AND LOWER(title) LIKE ? ESCAPE '!'";$args[]='%'.str_replace(['!','%','_'],['!!','!%','!_'],mb_strtolower($search)).'%';}
     $q=az_db()->prepare('SELECT id,title,state FROM commerce_products WHERE '.$where.' ORDER BY title,id LIMIT 25 OFFSET '.(($page-1)*24));$q->execute($args);$rows=$q->fetchAll();return ['items'=>array_slice($rows,0,24),'hasMore'=>count($rows)>24,'page'=>$page];
 }

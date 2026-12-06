@@ -162,9 +162,14 @@ function az_creative_collect_media(int $owner): void
             AND NOT EXISTS(SELECT 1 FROM creative_print_jobs j WHERE j.inside_asset=a.id)' : '';
     $postRefs = az_creative_tables_ready($db, ['creative_post_cards'])
         ? ' AND NOT EXISTS(SELECT 1 FROM creative_post_cards c WHERE a.id IN (c.front_asset,c.left_asset,c.right_asset,c.back_asset))' : '';
+    $digitalRefs = az_creative_tables_ready($db, ['creative_digital_assets'])
+        ? ' AND NOT EXISTS(SELECT 1 FROM creative_digital_assets r WHERE r.asset_id=a.id)' : '';
+    // A partially unavailable optional schema must not collect paid artwork.
+    if (!az_digital_ready($db) && (az_creative_tables_ready($db,['creative_digital_editions'])
+        || (az_schema_version($db)>=73 && $db->query("SELECT 1 FROM commerce_products WHERE checkout_mode='digital_card' LIMIT 1")->fetchColumn()))) return;
     $query = $db->prepare('SELECT a.id FROM creative_assets a WHERE owner_id=? AND updated_at<?
         AND NOT EXISTS(SELECT 1 FROM creative_asset_refs r WHERE r.asset_id=a.id)
-        AND NOT EXISTS(SELECT 1 FROM creative_projects p WHERE p.preview_asset=a.id)' . $printRefs . $jobRefs . $postRefs . ' LIMIT 50');
+        AND NOT EXISTS(SELECT 1 FROM creative_projects p WHERE p.preview_asset=a.id)' . $printRefs . $jobRefs . $postRefs . $digitalRefs . ' LIMIT 50');
     $query->execute([$owner, $age]);
     $remove = $db->prepare('DELETE FROM creative_assets WHERE id=? AND owner_id=?');
     foreach ($query->fetchAll(PDO::FETCH_COLUMN) as $id) {

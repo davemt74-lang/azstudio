@@ -16,10 +16,14 @@ try {
             $p = null;
         }
     }
+    if ($p && array_key_exists('digitalEdition',$_GET) && ($_GET['digitalEdition']!==($p['digitalEdition']??null))) {
+        $editionChanged=true;$p=null;
+    }
     if($p) $products=az_shop_store_page($home,['category'=>$p['category']])['products'];
 }catch(AzHttpError $error){$p=null;}
 if(!$p){http_response_code($editionChanged ? 409 : 404);}
-$printView = !empty($p['creativeCard']['print']);
+$digitalEdition=$p['digitalEdition']??'';
+$printView = !empty($p['creativeCard']['print']) || $digitalEdition!=='';
 $printEdition = az_print_product_edition_id($p ?? []);
 $selectedVariant = '';
 $requestedVariant = $_GET['variantId'] ?? '';
@@ -60,6 +64,7 @@ if (!empty($p['hasVariants']) && is_string($requestedVariant) && az_valid_id($re
     <h1><?= az_h($p['title']) ?></h1>
     <?php if (!empty($p['creativeCard'])): ?><p><a class="azh-store-button" href="<?= az_h(az_url($p['creativeCard']['url'])) ?>"><?= $printView ? 'Open full card preview' : 'Preview card in flat or 3D view' ?></a></p><?php endif; ?>
     <?php if($p['tagline']): ?><p class="azh-shop-detail-tagline"><?= az_h($p['tagline']) ?></p><?php endif; ?>
+    <?php if($digitalEdition!==''): ?><p class="azh-store-note">Digital greeting · Personalize a message and share your own private, animated card link after verified payment. No printing or shipping.</p><?php endif; ?>
     <p class="azh-shop-detail-description"><?= nl2br(az_h($p['description'])) ?></p>
     <?php if($p['recommendation']): ?><p class="azh-shop-creator">Featured by <?= az_h($p['recommendation']['credit']) ?> · <a href="<?= az_h($p['recommendation']['url']) ?>">Watch the creator video ↗</a></p><?php endif; ?>
     <?php if($p['bundleContents']): ?><section class="azh-shop-bundle"><h2>In this curated bundle</h2><ul><?php foreach($p['bundleContents'] as $part): ?><li><a href="<?= az_h($part['url']) ?>"><?= az_h($part['title']) ?></a></li><?php endforeach; ?></ul><small>This is one separately priced/stocked SKU. Component inventory is not reserved at checkout.</small></section><?php endif; ?>
@@ -82,7 +87,7 @@ if (!empty($p['hasVariants']) && is_string($requestedVariant) && az_valid_id($re
 </div>
 <?php if(!empty($p['hasVariants']))az_variant_add_form($p,$selectedVariant);else az_cart_add_form($p); ?>
 <?php if($p['fulfillment']['inStock'] && ($p['stripeReady'] || $p['checkoutUrl'])): ?>
-<a class="azh-commerce-cta"<?= !empty($p['hasVariants']) ? ' data-variant-checkout-link' : '' ?> href="<?= az_h(az_shop_checkout_path(['productId' => $p['id'], 'variantId' => $selectedVariant, 'printEdition' => $printEdition])) ?>"><?= $user ? 'Checkout' : 'Sign in to checkout' ?></a>
+<a class="azh-commerce-cta"<?= !empty($p['hasVariants']) ? ' data-variant-checkout-link' : '' ?> href="<?= az_h(az_shop_checkout_path(['productId' => $p['id'], 'variantId' => $selectedVariant, 'printEdition' => $printEdition, 'digitalEdition'=>$digitalEdition])) ?>"><?= $digitalEdition!=='' ? 'Personalize digital card' : ($user ? 'Checkout' : 'Sign in to checkout') ?></a>
 <?php elseif($p['fulfillment']['inStock']): ?><p>Online payments are temporarily unavailable.</p><?php endif; ?>
 <?php if($p['localEnabled'] && $p['fulfillment']['inStock']): ?><button type="button" class="azh-commerce-cta azh-local-checkout-button"
 data-local-order data-local-enabled="1" data-product-id="<?= az_h($p['id']) ?>"
@@ -100,5 +105,5 @@ data-channel="shop" data-csrf="<?= az_h(az_csrf_token()) ?>">Pay with cash · Pi
 </main><script type="module" src="assets/shop-v156.js?v=1.73.0"></script>
 <script type="module" src="assets/shop-product-options.js?v=1.70.0"></script>
 <script type="module" src="assets/shop-wishlists.js?v=1.70.0"></script>
-<script type="module" src="assets/commerce-checkout.js?v=1.78.0"></script><script type="module" src="assets/commerce-shipping-checkout.js?v=1.35.0"></script>
+<script type="module" src="assets/commerce-checkout.js?v=1.80.0"></script><script type="module" src="assets/commerce-shipping-checkout.js?v=1.35.0"></script>
 <script type="module" src="assets/commerce-local.js?v=1.78.0"></script></body></html>

@@ -8,21 +8,23 @@ header('X-Robots-Tag: noindex, nofollow');
 header("Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; frame-src https://www.youtube-nocookie.com https://player.vimeo.com; media-src 'self' https:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'");
 try {
     if (!az_is_installed()) throw new AzHttpError(404,'Digital card unavailable.','creative_missing');
-    $id=az_creative_project_id($_GET['id']??null);
-    $result=az_creative_digital_public($id,az_current_user());
+    $purchased=isset($_GET['delivery']);
+    $id=az_creative_project_id($purchased?$_GET['delivery']:($_GET['id']??null));
+    $parameter=$purchased?'delivery':'greeting';
+    $result=$purchased?az_digital_delivery_public($id):az_creative_digital_public($id,az_current_user());
     $card=$result['card'];
     $greeting=$result['greeting'];
     $faces=[];
     foreach(['front','left','right','back'] as $side) {
-        $faces[$side]=az_url('creative-media.php?greeting='.$id.'&face='.$side.'&v='.$card['version_id']);
+        $faces[$side]=az_url('creative-media.php?'.$parameter.'='.$id.'&face='.$side.'&v='.$card['version_id']);
     }
     $view=['name'=>$card['name'],'size'=>$card['content']['size'],'defaultView'=>'front',
         'faces'=>$faces,'hotspots'=>$card['content']['hotspots'],'protectedVideos'=>!az_creative_card_is_unlocked($card),
-        'clipEndpoint'=>az_url('creative-card-video.php?greeting='.$id),
+        'clipEndpoint'=>az_url('creative-card-video.php?'.$parameter.'='.$id),
         'greeting'=>['recipient'=>$greeting['recipient'],'sender'=>$greeting['sender'],'message'=>$greeting['message'],'animation'=>$greeting['animation']]];
     echo strtr(file_get_contents(__DIR__.'/assets/stillroom/card-viewer.html'),[
         '__PROFILE_DATA__'=>json_encode($view,JSON_THROW_ON_ERROR|JSON_HEX_TAG|JSON_UNESCAPED_SLASHES),
-        '<!--CARD_LINKS-->'=>'',
+        '<!--CARD_LINKS-->'=>$purchased&&$greeting['mode']==='test'?'<p class="studio-public-links">Test digital greeting · No live purchase.</p>':'',
     ]);
 } catch (Throwable $error) {
     if (!$error instanceof AzHttpError) az_log_exception($error);

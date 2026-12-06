@@ -8,7 +8,13 @@ header('X-Robots-Tag: noindex, nofollow');
 try {
     $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
     if (!in_array($method, ['GET', 'HEAD'], true)) throw new AzHttpError(405, 'Use GET or HEAD to open creative media.', 'invalid_method');
-    if (isset($_GET['post'])) {
+    if (isset($_GET['digitalEdition'])) {
+        if (isset($_GET['clip'])) az_digital_missing();
+        $edition=az_digital_preview($_GET,az_current_user());
+        $card=az_digital_content($edition,$edition['id']);
+        $side=az_enum($_GET['face']??'',['front','left','right','back'],'Card face');
+        $owner=(int)$card['owner_id'];$assetId=$card['content']['faces'][$side];
+    } elseif (isset($_GET['post'])) {
         $origin = az_enum($_GET['origin'] ?? '', ['news', 'club'], 'Post source');
         $id = az_creative_project_id($_GET['post']);
         $card = az_post_card_view($origin, $id, az_current_user(), ($_GET['preview'] ?? '') === '1');
@@ -16,11 +22,13 @@ try {
         $side = az_enum($_GET['face'] ?? '', ['front', 'left', 'right', 'back'], 'Card face');
         $owner = (int)$card['owner_id'];
         $assetId = $card[$side . '_asset'];
-    } elseif (array_key_exists('card', $_GET) || array_key_exists('greeting', $_GET)) {
+    } elseif (array_key_exists('card', $_GET) || array_key_exists('greeting', $_GET) || array_key_exists('delivery', $_GET)) {
         if (!az_is_installed()) throw new AzHttpError(404, 'Card unavailable.', 'creative_missing');
-        $digital = array_key_exists('greeting', $_GET);
-        $card = $digital ? az_creative_digital_public(az_creative_project_id($_GET['greeting']), az_current_user())['card']
-            : az_creative_card(az_creative_project_id($_GET['card']), az_current_user());
+        $delivery = array_key_exists('delivery', $_GET);
+        $digital = $delivery || array_key_exists('greeting', $_GET);
+        $card = $delivery ? az_digital_delivery_public(az_creative_project_id($_GET['delivery']))['card']
+            : ($digital ? az_creative_digital_public(az_creative_project_id($_GET['greeting']), az_current_user())['card']
+            : az_creative_card(az_creative_project_id($_GET['card']), az_current_user()));
         $owner = (int)$card['owner_id'];
         if (isset($_GET['clip'])) {
             $clip = $card['content']['clips'][az_creative_project_id($_GET['clip'])] ?? null;

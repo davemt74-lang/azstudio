@@ -115,6 +115,7 @@ function az_commerce_row(string $id): array
 function az_commerce_active(array $row): bool
 {
     if($row['state']!=='active')return false;
+    if(($row['checkout_mode']??'')==='digital_card')return az_stripe_product_ready($row);
     $online=(($row['checkout_mode']??'external')==='external')
         ? ($row['checkout_url']??'')!=='' : az_stripe_product_ready($row);
     if($online)return true;
@@ -241,6 +242,7 @@ function az_commerce_product_save(array $user,array $body): array
             $idOut=$idNew;
         }else{
             $old=az_commerce_row($id);
+            if($old['checkout_mode']==='digital_card')throw new AzHttpError(409,'Manage this product in Digital card reviews.','digital_product_managed');
             if ($mode !== 'stripe' && az_print_product_edition($id)) {
                 throw new AzHttpError(409, 'Use AZHottie checkout for print card products.', 'print_checkout_required');
             }
@@ -377,6 +379,7 @@ function az_commerce_order_record(array $user,array $body): array
 {
     az_commerce_admin($user);
     $product=az_commerce_row(az_text($body['productId']??'',32,'Product'));
+    if($product['checkout_mode']==='digital_card')throw new AzHttpError(409,'Digital greetings require verified online payment.','digital_checkout_required');
     $ref=az_text($body['externalReference']??'',120,'External order reference');
     if(strlen($ref)<6)throw new AzHttpError(400,'Enter the order reference from your checkout provider.','reference_required');
     $quantity=az_integer($body['quantity']??1,1,100,'Quantity');
@@ -483,13 +486,17 @@ function az_commerce_public_products(?array $productIds=null, bool $catalogOnly=
     }
     $rows=[];
     foreach($q->fetchAll(PDO::FETCH_ASSOC) as $r){
-        $local=az_local_options($r['id']);
-        if(!az_commerce_active($r) && !($catalogOnly && $r['state']==='active' && $r['checkout_mode']==='stripe' && (int)$r['price_cents']>0))continue;
+        $digital=$r['checkout_mode']==='digital_card';
+        $edition=$digital?az_digital_product_edition(az_db(),$r['id']):null;
+        if($digital&&!$edition)continue;
+        $local=$digital?['available'=>false]:az_local_options($r['id']);
+        if(!az_commerce_active($r) && !($catalogOnly && $r['state']==='active' && in_array($r['checkout_mode'],['stripe','digital_card'],true) && (int)$r['price_cents']>0))continue;
         $rows[]=['id'=>$r['id'],'title'=>$r['title'],'description'=>$r['description'],
             'priceCents'=>(int)$r['price_cents'],'currency'=>$r['currency'],
             'checkoutMode'=>$r['checkout_mode'],'stripeReady'=>az_stripe_product_ready($r),
             'localEnabled'=>$local['available'],'fulfillment'=>az_fulfillment_public($r),
             'checkoutUrl'=>$r['checkout_mode']==='external'?$r['checkout_url']:''];
+        if($edition)$rows[array_key_last($rows)]['digitalEdition']=$edition['id'];
         if(count($rows)>=48)break;
     }
     return array_map('az_variant_public_product',$rows);
@@ -502,6 +509,8 @@ function az_commerce_live_feature(): ?array
         WHERE f.room_id=?");
     $q->execute([$room['id']]);$r=$q->fetch();
     if(!$r||!az_commerce_active($r))return null;
+    $edition=$r['checkout_mode']==='digital_card'?az_digital_product_edition(az_db(),$r['id']):null;
+    if($r['checkout_mode']==='digital_card'&&(!$edition||!az_digital_retail_enabled($r['id'])))return null;
     $promotion=$r['promotion_id'];
     if($promotion){
         try{az_stripe_promotion_row($promotion,$r['id']);}
@@ -509,9 +518,10 @@ function az_commerce_live_feature(): ?array
     }
     $feature = az_variant_public_product(['roomId'=>$room['id'],'id'=>$r['id'],'title'=>$r['title'],'description'=>$r['description'],
         'priceCents'=>(int)$r['price_cents'],'currency'=>$r['currency'],'checkoutMode'=>$r['checkout_mode'],
-        'stripeReady'=>az_stripe_product_ready($r),'localEnabled'=>az_local_options($r['id'])['available'],
+        'stripeReady'=>az_stripe_product_ready($r),'localEnabled'=>!$edition&&az_local_options($r['id'])['available'],
         'fulfillment'=>az_fulfillment_public($r),
         'promotionId'=>$promotion,'checkoutUrl'=>$r['checkout_mode']==='external'?$r['checkout_url']:'']);
+    if ($edition) $feature['digitalEdition']=$edition['id'];
     if (function_exists('az_creative_product_cards')) $feature['card'] = az_creative_product_cards([$r['id']])[$r['id']] ?? null;
     return $feature;
 }
@@ -528,12 +538,15 @@ function az_commerce_video_products(string $videoId): array
     $q->execute([$videoId]);$rows=[];
     foreach($q->fetchAll(PDO::FETCH_ASSOC) as $r){
         if(!az_commerce_active($r))continue;
+        $edition=$r['checkout_mode']==='digital_card'?az_digital_product_edition(az_db(),$r['product_id']):null;
+        if($r['checkout_mode']==='digital_card'&&(!$edition||!az_digital_retail_enabled($r['product_id'])))continue;
         $rows[]=['id'=>$r['product_id'],'title'=>$r['title'],'description'=>$r['description'],
             'promotionId'=>$r['promotion_id'],'videoId'=>$videoId,'priceCents'=>(int)$r['price_cents'],
             'currency'=>$r['currency'],'checkoutMode'=>$r['checkout_mode'],
-            'stripeReady'=>az_stripe_product_ready($r),'localEnabled'=>az_local_options($r['product_id'])['available'],
+            'stripeReady'=>az_stripe_product_ready($r),'localEnabled'=>!$edition&&az_local_options($r['product_id'])['available'],
             'fulfillment'=>az_fulfillment_public(['id'=>$r['product_id']]),
             'checkoutUrl'=>$r['checkout_mode']==='external'?$r['checkout_url']:''];
+        if($edition)$rows[array_key_last($rows)]['digitalEdition']=$edition['id'];
     }
     return array_map('az_variant_public_product',$rows);
 }

@@ -106,6 +106,7 @@ function az_cart_merge_after_login(): void
 function az_cart_line_product(array $line): array
 {
     $product = az_shop_product_available($line['product_id']);
+    if ($product['checkoutMode'] === 'digital_card') throw new AzHttpError(409,'Personalize digital cards and purchase them one at a time from their product pages.','digital_checkout_required');
     if ($product['checkoutMode'] !== 'stripe') throw new AzHttpError(409,'This product uses a separate seller checkout.','cart_product_unavailable');
     if (function_exists('az_variant_cart_product')) $product = az_variant_cart_product($product, $line['variant_key']);
     elseif ($line['variant_key'] !== '') throw new AzHttpError(404,'This product option is unavailable.','variant_unavailable');
