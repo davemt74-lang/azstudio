@@ -202,7 +202,7 @@ function az_shop_auth_return(mixed $value): string
     if (!is_string($value) || strlen($value) > 800 || preg_match('/[\x00-\x20\\\\]/', $value)) return '';
     if ($value === 'live.php') return 'live.php';
     $url = parse_url($value);
-    if (!is_array($url) || array_diff(array_keys($url), ['path', 'query']) || !in_array($url['path'] ?? '', ['user.php','wishlist.php','shop-product.php','shop-checkout.php', 'shop-orders.php', 'cart.php','shop-cart-order.php','shop-notifications.php','my-digital-cards.php','club-digital-card.php'], true)) return '';
+    if (!is_array($url) || array_diff(array_keys($url), ['path', 'query']) || !in_array($url['path'] ?? '', ['user.php','wishlist.php','shop-product.php','shop-checkout.php', 'shop-orders.php', 'cart.php','shop-cart-order.php','shop-notifications.php','my-digital-cards.php','club-digital-card.php','digital-gifts.php'], true)) return '';
     parse_str($url['query'] ?? '', $query);
     if ($url['path'] === 'user.php') {
         $id = filter_var($query['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
@@ -217,6 +217,12 @@ function az_shop_auth_return(mixed $value): string
             . (is_string($query['digitalEdition'] ?? null) && az_valid_id($query['digitalEdition']) ? '&digitalEdition=' . $query['digitalEdition'] : '');
     }
     if($url['path']==='my-digital-cards.php')return 'my-digital-cards.php';
+    if($url['path']==='digital-gifts.php'){
+        $safe=[];
+        if(is_string($query['view']??null)&&in_array($query['view'],['deliveries','occasions','thanks'],true))$safe['view']=$query['view'];
+        if(is_string($query['card']??null)&&az_valid_id($query['card']))$safe['card']=$query['card'];
+        return 'digital-gifts.php'.($safe?'?'.http_build_query($safe):'');
+    }
     if($url['path']==='club-digital-card.php')return is_string($query['id']??null)&&az_valid_id($query['id'])?'club-digital-card.php?id='.$query['id']:'';
     if($url['path']==='shop-notifications.php')return 'shop-notifications.php';
     if($url['path']==='shop-cart-order.php')return isset($query['id'])&&is_string($query['id'])&&az_valid_id($query['id'])?'shop-cart-order.php?id='.$query['id']:'';

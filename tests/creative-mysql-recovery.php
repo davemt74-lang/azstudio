@@ -181,3 +181,38 @@ az_digital_db();
 require_recovery_check(az_digital_ready($db)&&(int)$db->query('SELECT COUNT(*) FROM creative_digital_assets')->fetchColumn()===1
     &&az_digital_delivery_public($delivery['share_token'])['greeting']['message']==='MySQL greeting','Optional MySQL repair failed to restore paid asset refs.');
 echo "MySQL creates, verifies payment for, and recovers immutable digital card editions without affecting legacy commerce.\n";
+
+// Gift queue is a separate optional layer; existing digital purchases survive
+// an interrupted first use and subsequent health-table repair.
+require_recovery_check(!az_gift_ready($db),'Gifting must not be a core schema requirement.');
+az_gift_db();
+$future=(new DateTimeImmutable('@'.(time()+7200)))->setTimezone(new DateTimeZone('America/Phoenix'))->format('Y-m-d\TH:i');
+$purchase=az_gift_card_row($db,100,$delivery['id']);
+$giftRequest=['action'=>'queue','cardId'=>$purchase['id'],'cardRevision'=>$purchase['revision'],'requestToken'=>az_id(),
+    'email'=>$actor['email'],'when'=>'schedule','zone'=>'America/Phoenix','localTime'=>$future,'confirm'=>true];
+$giftJob=az_gift_manage($actor,$giftRequest);
+require_recovery_check(az_gift_manage($actor,$giftRequest)===$giftJob&&az_gift_job($db,100,$giftJob)['status']==='queued','MySQL gift request identity failed.');
+foreach(['AZH_SMTP_ENABLED'=>'true','AZH_GIFT_EMAIL_ENABLED'=>'true','AZH_SMTP_HOST'=>'smtp.example.invalid','AZH_SMTP_PORT'=>'465',
+    'AZH_SMTP_USERNAME'=>'fixture','AZH_SMTP_PASSWORD'=>'fixture-only','AZH_SMTP_FROM_EMAIL'=>'gift@example.invalid',
+    'AZH_MAIL_SITE_URL'=>'https://fixture.example.invalid/studio'] as $key=>$value)putenv($key.'='.$value);
+$giftCalls=0;
+$GLOBALS['az_gift_test_transport']=static function($job,$target,$cfg,$message)use(&$giftCalls,$actor):array {
+    $giftCalls++;require_recovery_check($target['email']===$actor['email']&&$job['mode']==='test','MySQL gift recipient or mode changed.');
+    return ['status'=>'accepted','code'=>'accepted'];
+};
+az_gift_worker_run(1);
+require_recovery_check($giftCalls===0,'A future MySQL scheduled gift was sent early.');
+az_gift_worker_run(1,(int)az_gift_job($db,100,$giftJob)['due_epoch']+1);
+require_recovery_check($giftCalls===1&&az_gift_job($db,100,$giftJob)['status']==='accepted','MySQL worker did not commit one accepted gift.');
+az_gift_thanks_send($delivery['share_token'],['reaction'=>'thanks','message'=>'MySQL reply']);
+require_recovery_check(az_gift_thanks_rows($db,100,$delivery['id'])['items'][0]['reply']['message']==='MySQL reply','MySQL private reply was not retained.');
+$tomorrow=(new DateTimeImmutable('now',new DateTimeZone('America/Phoenix')))->modify('+1 day')->format('Y-m-d');
+$occasion=az_gift_occasion_manage($actor,['action'=>'occasionCreate','requestToken'=>az_id(),'label'=>'Fixture birthday','kind'=>'birthday',
+    'date'=>$tomorrow,'zone'=>'America/Phoenix','leadDays'=>7,'annual'=>true]);
+require_recovery_check(az_gift_worker_run(1)['reminders']===1&&az_gift_occasion($db,100,$occasion)['last_notified_date']===$tomorrow,'MySQL occasion reminder failed.');
+$db->exec('DROP TABLE creative_gift_health');
+require_recovery_check(!az_gift_ready($db)&&!az_gift_worker_run(1)['ready']&&az_digital_delivery_public($delivery['share_token'])['greeting']['id']===$delivery['id'],'Missing gifting health table interrupted an existing greeting.');
+az_gift_db();
+require_recovery_check(az_gift_ready($db)&&az_gift_job($db,100,$giftJob)['status']==='accepted'&&az_gift_worker_run(1)['accepted']===0&&$giftCalls===1,
+    'MySQL repair lost delivery identity or resent a gift.');
+echo "MySQL gift scheduling, private response, one-time receipt, recurring reminder and optional recovery passed.\n";

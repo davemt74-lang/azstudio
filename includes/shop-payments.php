@@ -80,6 +80,7 @@ function az_shop_buyer_orders(array $actor, string $attempt = '', int $page = 1)
         $row=array_merge($row,$sales[$row['id']]??[]);
         if($row['checkout_mode']==='digital_card'&&($intent=az_digital_intent(az_db(),$row['id']))){
             $row['digital']=true;
+            if($intent['order_id']!==null)$row['digital_card_id']=$intent['id'];
             $row['title']=az_digital_edition(az_db(),$intent['edition_id'])['title'];
         }
     }unset($row);

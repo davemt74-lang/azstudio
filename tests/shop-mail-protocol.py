@@ -15,7 +15,7 @@ ROOT=Path(__file__).resolve().parents[1]
 def openssl(*args):
     subprocess.run(['openssl',*args],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 
-def check(mode,root,ca):
+def check(mode,root,ca,gift=False):
     capture=[];commands=[];ready=threading.Event();endpoint={};failure=[]
     def server():
         try:
@@ -62,16 +62,21 @@ $source=str_replace("$".'mail->Port=(int)$'."cfg['port'];","$".'mail->Port=(int)
 // Load only the transport into the test namespace to keep the real class and
 // its certificate checks, with no production test-port setting.
 $source=preg_replace('/<\\?php\\s*declare\\(strict_types=1\\);/','',$source,1);
-$source=str_replace('function az_shop_', 'function protocol_shop_', $source);
+$source=str_replace('az_shop_', 'protocol_shop_', $source);
 $source=str_replace('final class AzShopSMTP', 'final class ProtocolSMTP', $source);
 $source=str_replace('new AzShopSMTP()', 'new ProtocolSMTP()', $source);
 eval($source);
 $cfg['testPort']=(int)$argv[2];
-echo json_encode(protocol_shop_mail_transport($row,['email'=>'buyer@example.invalid'],$cfg));
+if(($argv[4]??'')==='gift'){
+    $job=['id'=>str_repeat('b',32),'mode'=>'live'];
+    $target=['email'=>'recipient@example.invalid','href'=>'digital-card.php?delivery='.str_repeat('c',32),'optout'=>'digital-gift-optout.php?token='.str_repeat('d',32)];
+    $message=az_gift_message($job,$target,$cfg);
+    echo json_encode(protocol_shop_smtp_send($job['id'],$target['email'],$cfg,$message['subject'],$message['html'],$message['plain']));
+}else echo json_encode(protocol_shop_mail_transport($row,['email'=>'buyer@example.invalid'],$cfg));
 ''')
     args=['php','-d','default_socket_timeout=4']
     if mode!='untrusted':args+=['-d','openssl.cafile='+str(ca)]
-    result=subprocess.run(args+[str(php),str(ROOT),str(endpoint['port']),mode],capture_output=True,text=True,timeout=30)
+    result=subprocess.run(args+[str(php),str(ROOT),str(endpoint['port']),mode,'gift' if gift else 'order'],capture_output=True,text=True,timeout=30)
     thread.join(5);assert not thread.is_alive(),'SMTP fixture did not stop'
     if failure:raise failure[0]
     assert result.returncode==0,(result.stdout,result.stderr)
@@ -80,10 +85,15 @@ echo json_encode(protocol_shop_mail_transport($row,['email'=>'buyer@example.inva
     assert 'fixture-password' not in result.stdout+result.stderr
     if mode in ['accepted','starttls']:
         message=quopri.decodestring(b''.join(capture)).decode()
-        assert '<azstudio-'+('a'*32)+'@store.example.invalid>' in message
-        assert 'buyer@example.invalid' in message and '&lt;script&gt;' in message
+        assert '<azstudio-'+(('b' if gift else 'a')*32)+'@store.example.invalid>' in message
+        if gift:
+            assert 'recipient@example.invalid' in message and 'buyer@example.invalid' not in message
+            assert 'https://store.example.invalid/studio/digital-card.php?delivery='+('c'*32) in message
+            assert 'https://store.example.invalid/studio/digital-gift-optout.php?token='+('d'*32) in message
+            assert 'View your order securely' not in message
+        else:assert 'buyer@example.invalid' in message and '&lt;script&gt;' in message
     if mode=='untrusted':assert not capture,'Untrusted TLS must not transmit mail data'
-    print('SMTP protocol '+mode+': PASS',flush=True)
+    print('SMTP protocol '+('gift ' if gift else 'order ')+mode+': PASS',flush=True)
 
 def run():
     with tempfile.TemporaryDirectory(prefix='azh-smtp-protocol-') as directory:
@@ -92,6 +102,7 @@ def run():
         openssl('req','-newkey','rsa:2048','-nodes','-keyout',str(root/'server.key'),'-out',str(root/'server.csr'),'-subj','/CN=localhost')
         (root/'extensions').write_text('subjectAltName=DNS:localhost\nextendedKeyUsage=serverAuth\n')
         openssl('x509','-req','-in',str(root/'server.csr'),'-CA',str(ca),'-CAkey',str(root/'ca.key'),'-CAcreateserial','-out',str(root/'server.crt'),'-days','1','-extfile',str(root/'extensions'))
-        for mode in ['accepted','starttls','uncertain','rejected','untrusted']:check(mode,root,ca)
+        for gift in (False,True):
+            for mode in ['accepted','starttls','uncertain','rejected','untrusted']:check(mode,root,ca,gift)
 
 if __name__=='__main__':run()

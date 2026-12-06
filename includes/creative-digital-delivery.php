@@ -236,6 +236,9 @@ function az_digital_customer_update(array $actor,array $body): void
         } else {
             $db->prepare('UPDATE creative_digital_deliveries SET share_token=?,revision=revision+1,updated_at=? WHERE id=?')
                 ->execute([$action==='rotate'?az_id():null,az_now(),$id]);
+            // An optional gift queue may be missing on a shared host; never
+            // prevent revocation of the existing card link in that case.
+            try { az_gift_cancel_link_jobs($db,$id); } catch(Throwable $error) { az_log_exception($error); }
         }
     });
 }

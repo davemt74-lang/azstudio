@@ -25,6 +25,8 @@ try {
     // The dedicated five-minute worker is preferred; keep a small fallback
     // for hosts already running this private hourly task.
     $result['orderMail']=az_shop_mail_run(5);
+    $result['giftMail']=az_gift_worker_safe(5);
+    try{az_commerce_dispatch(100);}catch(Throwable $giftDispatch){error_log('AZHottie gift notifications deferred.');}
     // Best-effort health-data retention; never roll back assignment reminders.
     try {$result['liveDiagnosticsPruned']=az_live_agent_prune();}
     catch (Throwable $healthError){error_log('Live Agent retention failed: '.$healthError->getMessage());}
