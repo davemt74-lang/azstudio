@@ -102,8 +102,11 @@ function az_cart_checkout_start(array $body): array
         foreach($prepared['items'] as $item){
             $line=$item['line'];$p=$item['public'];$stock=$item['stock'];$attempt=az_id();$ship=(int)$stock['shipping_enabled']===1;
             $fee=$ship&&$stock['shipping_rate']!=='carrier'?az_fulfillment_shipping_fee($p['id'],$item['amount']):0;
-            az_db()->prepare("INSERT INTO commerce_checkout_attempts(id,attempt_key,product_id,channel,quantity,unit_cents,amount_cents,commission_bps,currency,mode,shipping_fee_cents,fulfillment_method,buyer_id,created_at,updated_at) VALUES(?,?,?,'shop',?,?,?,0,'USD',?,?,?,?,?,?)")
-                ->execute([$attempt,hash('sha256','cart|'.$id.'|'.$line['id']),$p['id'],$line['quantity'],$p['priceCents'],$item['amount'],$cfg['mode'],$fee,$ship?'shipping':'none',$buyer['id'],$now,$now]);
+            $campaignTerms=az_card_campaign_checkout_terms(az_db(),$item['product'],(int)$p['priceCents'],(int)$line['quantity'],$buyer,$cfg['mode'],'shop',null,$line['variant_key']);
+            if($fresh=$campaignTerms['freshPrice']??null){$p['sale']=$fresh['sale'];$p['regularPriceCents']=$fresh['regularCents'];az_sale_assert_coupon($prepared['coupon']['code'],[$p]);}
+            az_db()->prepare("INSERT INTO commerce_checkout_attempts(id,attempt_key,product_id,channel,quantity,unit_cents,amount_cents,commission_bps,currency,mode,shipping_fee_cents,fulfillment_method,buyer_id,created_at,updated_at) VALUES(?,?,?,'shop',?,?,?,?,'USD',?,?,?,?,?,?)")
+                ->execute([$attempt,hash('sha256','cart|'.$id.'|'.$line['id']),$p['id'],$line['quantity'],$p['priceCents'],$item['amount'],$campaignTerms['commissionBps']??0,$cfg['mode'],$fee,$ship?'shipping':'none',$buyer['id'],$now,$now]);
+            az_card_campaign_pin_attempt(az_db(),$attempt,$campaignTerms);
             az_print_pin_checkout(az_db(),$attempt,$p['id'],(int)$item['product']['revision']);
             az_sale_snapshot($attempt,$p);
             if($ship&&$stock['shipping_rate']==='carrier'){
@@ -218,8 +221,9 @@ function az_cart_apply_payment(PDO $db,array $session): void
         $line=$verified[$item['id']];$orderId=az_id();$merch=(int)$item['amount_cents']-$line['amount_discount'];$itemTax=$line['amount_tax']+$allocated[$item['id']];$gross=$merch+$itemTax+(int)$item['shipping_fee_cents'];
         $product=az_commerce_row($item['product_id']);
         $db->prepare("INSERT INTO commerce_orders(id,external_reference,product_id,promotion_id,quantity,amount_cents,currency,commission_bps,commission_cents,state,evidence_reference,recorded_by,created_at,paid_at,updated_at,provider,refunded_cents,provider_payment_id,provider_total_cents,provider_tax_cents,buyer_id)
-            VALUES(?,?,?,NULL,?,?,'USD',0,0,'paid',?,?,?,?,?,'stripe',0,?,?,?,?)")
-            ->execute([$orderId,'stripe:'.$item['id'],$item['product_id'],$item['quantity'],$merch,$pi,$product['owner_id'],az_now(),az_now(),az_now(),$pi,$gross,$itemTax,$parent['buyer_id']]);
+            VALUES(?,?,?,NULL,?,?,'USD',?,?,'paid',?,?,?,?,?,'stripe',0,?,?,?,?)")
+            ->execute([$orderId,'stripe:'.$item['id'],$item['product_id'],$item['quantity'],$merch,(int)$item['commission_bps'],intdiv($merch*(int)$item['commission_bps'],10000),$pi,$product['owner_id'],az_now(),az_now(),az_now(),$pi,$gross,$itemTax,$parent['buyer_id']]);
+        az_card_campaign_pin_paid($db,$orderId,$item);
         az_print_pin_paid_order($db,$orderId,$item['id']);
         $db->prepare('UPDATE shop_cart_checkout_items SET order_id=?,stripe_line_id=?,tax_cents=?,discount_cents=?,total_cents=? WHERE attempt_id=?')->execute([$orderId,$line['id'],$itemTax,$line['amount_discount'],$gross,$item['id']]);
         if($item['variant_id']&&function_exists('az_variant_resolve'))az_variant_resolve($item['id'],'consumed');else az_inventory_resolve($db,hash('sha256','stripe|'.$item['id']),'consumed');

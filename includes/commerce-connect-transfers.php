@@ -115,6 +115,10 @@ function az_connect_transfer_send(array $user,array $body):array{
    if((int)$b['revision']!==$revision||$b['state']!=='approved')
     throw new AzHttpError(409,'Payout batch approval or revision changed.','batch_not_approved');
    az_payout_verify_batch($db,$b);
+   if($cfg['mode']!=='live'&&az_card_campaign_has($db,'commerce_orders','card_commission_owner_id')){
+    $q=$db->prepare('SELECT 1 FROM commerce_payout_allocations l JOIN commerce_orders o ON o.id=l.order_id WHERE l.batch_id=? AND o.card_commission_owner_id IS NOT NULL LIMIT 1');
+    $q->execute([$batchId]);if($q->fetchColumn())throw new AzHttpError(409,'Live card commissions require a live Connect account and transfer.','provider_mode_mismatch');
+   }
    if($expected!==(int)$b['amount_cents']||$expected>$limits['connectMaxCents'])
     throw new AzHttpError(403,'Transfer amount mismatched approved batch or private maximum.','connect_amount_rejected');
    $now=az_now();$group='azh-batch-'.$batchId;

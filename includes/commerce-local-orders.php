@@ -48,6 +48,7 @@ function az_local_create_order(array $body): array
     az_account_throttle('cash-order',6,3600);
     $product=az_commerce_row(az_text($body['productId']??'',32,'Product'));
     if($product['checkout_mode']==='digital_card')throw new AzHttpError(409,'Personalized greetings require online payment.','digital_checkout_required');
+    az_card_campaign_assert_non_stripe(az_db(),$product['id']);
     $printEdition=az_print_expected_edition($body['printEdition']??'');
     $product=az_sale_product_row($product);
     if(az_variant_settings($product['id'])['enabled'])throw new AzHttpError(409,'Choose this product option at Stripe Checkout.','variant_checkout_required');
@@ -91,6 +92,7 @@ function az_local_create_order(array $body): array
                 throw new AzHttpError(409,'This cash request token was used for different order details.','token_reused');
             return ['receiptToken'=>$receipt,'order'=>az_local_customer_view($existing),'duplicate'=>true];
         }
+        az_card_campaign_assert_non_stripe($db,$product['id']);
         $id=az_id();$now=az_now();$commission=$attributed?(int)$product['commission_bps']:0;
         $q=$db->prepare("INSERT INTO commerce_orders(id,external_reference,product_id,promotion_id,quantity,
             amount_cents,currency,commission_bps,commission_cents,state,recorded_by,provider,created_at,updated_at)

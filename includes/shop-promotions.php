@@ -31,7 +31,7 @@ function az_sale_row(string $id): array
 }
 function az_sale_save(array $actor,array $body): array
 {
-    $id=az_text($body['id']??'',32,'Promotion');$old=$id!==''?az_sale_row($id):null;$revision=az_integer($body['revision']??0,0,PHP_INT_MAX,'Promotion revision');if($revision!==(int)($old['revision']??0))throw new AzHttpError(409,'This promotion changed. Reload before saving.','revision_conflict');
+    $id=az_text($body['id']??'',32,'Promotion');$old=$id!==''?az_sale_row($id):null;if($old&&az_card_campaign_is_managed_sale($old))throw new AzHttpError(409,'Manage this sale from Card campaigns.','campaign_managed');$revision=az_integer($body['revision']??0,0,PHP_INT_MAX,'Promotion revision');if($revision!==(int)($old['revision']??0))throw new AzHttpError(409,'This promotion changed. Reload before saving.','revision_conflict');
     $title=az_text($body['title']??'',120,'Promotion title');if($title==='')throw new AzHttpError(400,'Enter a promotion title.','invalid_promotion');$description=az_text($body['description']??'',1000,'Description');
     $kind=az_enum($body['kind']??'percent',['percent','fixed'],'Discount type');$value=az_integer($body['valueAmount']??0,1,$kind==='percent'?9999:95000000,'Discount value');$scope=az_enum($body['scope']??'category',['store','category','products'],'Applies to');$state=az_enum($body['state']??'draft',['draft','published','paused','archived'],'State');
     $category=$scope==='category'?az_text($body['category']??'',24,'Category'):null;if($category!==null&&!array_key_exists($category,az_shop_categories()))throw new AzHttpError(400,'Choose a current category.','invalid_category');
@@ -50,11 +50,12 @@ function az_sale_save(array $actor,array $body): array
 }
 function az_sale_active(?int $now=null): array
 {
-    if(az_schema_version(az_db())<66)return [];$now=$now??az_sale_now();$key=spl_object_id(az_db()).'|'.$now.'|'.($GLOBALS['az_sale_generation']??0);
+    if(az_schema_version(az_db())<66)return [];$now=$now??az_sale_now();$key=spl_object_id(az_db()).'|'.$now.'|'.($GLOBALS['az_sale_generation']??0).'|'.(int)($_SESSION['user_id']??0).'|'.az_stripe_config()['mode'];
     if(($GLOBALS['az_sale_cache_key']??'')===$key)return $GLOBALS['az_sale_cache'];
     $q=az_db()->prepare("SELECT * FROM shop_sale_campaigns WHERE state='published' AND (starts_epoch IS NULL OR starts_epoch<=?) AND (ends_epoch IS NULL OR ends_epoch>?) ORDER BY priority DESC,id LIMIT 50");$q->execute([$now,$now]);$rows=$q->fetchAll();$targets=[];
     if($rows){$ids=array_column($rows,'id');$q=az_db()->prepare('SELECT campaign_id,product_id FROM shop_sale_products WHERE campaign_id IN ('.implode(',',array_fill(0,count($ids),'?')).')');$q->execute($ids);foreach($q->fetchAll() as $r)$targets[$r['campaign_id']][$r['product_id']]=true;}
-    foreach($rows as &$row)$row['products']=$targets[$row['id']]??[];unset($row);$GLOBALS['az_sale_cache_key']=$key;$GLOBALS['az_sale_cache']=$rows;return $rows;
+    $filtered=[];foreach($rows as $row){$row['products']=$targets[$row['id']]??[];try{if($sale=az_card_campaign_filter_sale(az_db(),$row,$now))$filtered[]=$sale;}catch(Throwable $e){az_log_exception($e);}}
+    $GLOBALS['az_sale_cache_key']=$key;$GLOBALS['az_sale_cache']=$filtered;return $filtered;
 }
 function az_sale_context(string $id): array
 {
@@ -88,7 +89,9 @@ function az_sale_snapshot(string $attempt,array $product): void
 }
 function az_sale_sql_target(array $s): string
 {
-    $db=az_db();return match($s['scope']){'category'=>"COALESCE(c.category,'lifestyle')=".$db->quote($s['category']),'products'=>'EXISTS(SELECT 1 FROM shop_sale_products st WHERE st.product_id=p.id AND st.campaign_id='.$db->quote($s['id']).')',default=>'1=1'};
+    $db=az_db();
+    if(az_card_campaign_is_managed_sale($s))return $s['products']?'p.id IN ('.implode(',',array_map(static fn($id)=>$db->quote($id),array_keys($s['products']))).')':'1=0';
+    return match($s['scope']){'category'=>"COALESCE(c.category,'lifestyle')=".$db->quote($s['category']),'products'=>'EXISTS(SELECT 1 FROM shop_sale_products st WHERE st.product_id=p.id AND st.campaign_id='.$db->quote($s['id']).')',default=>'1=1'};
 }
 function az_sale_sql_net(array $s,string $base): string
 {
@@ -111,7 +114,7 @@ function az_sale_eligible_sql(array $s): string
 function az_sale_public_campaigns(): array
 {
     if(az_schema_version(az_db())<66)return [];$layout=az_shop_homepage_state()['published_json'];if(!$layout['storeEnabled'])return [];$allowed=[];foreach(az_shop_categories() as $slug=>$label)if(az_shop_category_enabled($slug,$layout))$allowed[]=$slug;if(!$allowed)return [];
-    $out=[];foreach(az_sale_active() as $s){$q=az_db()->prepare("SELECT COUNT(*) FROM commerce_products p LEFT JOIN commerce_product_catalog c ON c.product_id=p.id WHERE p.state='active' AND COALESCE(c.category,'lifestyle') IN (".implode(',',array_fill(0,count($allowed),'?')).') AND '.az_sale_eligible_sql($s));$q->execute($allowed);$s['product_count']=(int)$q->fetchColumn();if($s['product_count'])$out[]=$s;}return $out;
+    $out=[];foreach(az_sale_active() as $s){if(az_card_campaign_is_managed_sale($s))continue;$q=az_db()->prepare("SELECT COUNT(*) FROM commerce_products p LEFT JOIN commerce_product_catalog c ON c.product_id=p.id WHERE p.state='active' AND COALESCE(c.category,'lifestyle') IN (".implode(',',array_fill(0,count($allowed),'?')).') AND '.az_sale_eligible_sql($s));$q->execute($allowed);$s['product_count']=(int)$q->fetchColumn();if($s['product_count'])$out[]=$s;}return $out;
 }
 function az_sale_public_row(string $id): array
 {
@@ -119,7 +122,7 @@ function az_sale_public_row(string $id): array
 }
 function az_sale_admin_page(int $page): array
 {
-    $rows=az_db()->query('SELECT * FROM shop_sale_campaigns ORDER BY updated_at DESC,id DESC LIMIT 21 OFFSET '.(($page-1)*20))->fetchAll();return ['items'=>array_slice($rows,0,20),'hasMore'=>count($rows)>20];
+    $where=az_card_campaign_has(az_db(),'shop_sale_campaigns','card_campaign_id')?' WHERE card_campaign_id IS NULL':'';$rows=az_db()->query('SELECT * FROM shop_sale_campaigns'.$where.' ORDER BY updated_at DESC,id DESC LIMIT 21 OFFSET '.(($page-1)*20))->fetchAll();return ['items'=>array_slice($rows,0,20),'hasMore'=>count($rows)>20];
 }
 function az_sale_badge(array $product): void
 {

@@ -306,7 +306,12 @@ function az_stripe_checkout_start(array $body): array
                 az_sale_assert_coupon($couponCode,[$product]);
                 if(isset($body['expectedUnitCents'])&&az_integer($body['expectedUnitCents'],1,100000000,'Expected item price')!==(int)$product['price_cents'])throw new AzHttpError(409,'This product price changed. Review it before paying.','price_changed');
                 $now=az_now();$attemptId=az_id();$mode=$c['mode'];
-                $commission=$attributed?(int)$product['commission_bps']:0;
+                $campaignTerms=az_card_campaign_checkout_terms($db,$product,(int)$product['price_cents'],$qty,$buyer,$mode,$channel,$promotionId,$variantId);
+                if($fresh=$campaignTerms['freshPrice']??null){
+                    $product['sale']=$fresh['sale'];$product['regular_unit_cents']=$fresh['regularCents'];
+                    az_sale_assert_coupon($couponCode,[$product]);
+                }
+                $commission=$campaignTerms['commissionBps']??($attributed?(int)$product['commission_bps']:0);
                 $q=$db->prepare('INSERT INTO commerce_checkout_attempts(
                     id,attempt_key,product_id,promotion_id,channel,source_ref,quantity,unit_cents,amount_cents,
                     commission_bps,currency,mode,shipping_fee_cents,fulfillment_method,created_at,updated_at,buyer_id
@@ -314,6 +319,7 @@ function az_stripe_checkout_start(array $body): array
                 $q->execute([$attemptId,$attemptKey,$id,$promotionId,$channel,$sourceRef,$qty,
                     (int)$product['price_cents'],(int)$product['price_cents']*$qty,
                     $commission,'USD',$mode,$shippingFee,$ship,$now,$now,(int)$buyer['id']]);
+                az_card_campaign_pin_attempt($db,$attemptId,$campaignTerms);
                 if($digital)az_digital_pin_checkout($db,['id'=>$attemptId,'buyer_id'=>$buyer['id'],'mode'=>$mode],$digitalEdition,$greeting);
                 else az_print_pin_checkout($db,$attemptId,$id,(int)$product['revision'],$printEdition);
                 az_sale_snapshot($attemptId,$product);
@@ -510,6 +516,7 @@ function az_stripe_apply_payment(PDO $db,array $session): void
         (int)$session['amount_total'],(int)$session['total_details']['amount_tax']]);
     // This entire payment, stock, shipping, and notification change commits or rolls back together.
     if (!empty($attempt['buyer_id'])) $db->prepare('UPDATE commerce_orders SET buyer_id=? WHERE id=?')->execute([(int)$attempt['buyer_id'], $orderId]);
+    az_card_campaign_pin_paid($db,$orderId,$attempt);
     $digital=$product['checkout_mode']==='digital_card';
     if($digital)az_digital_complete_order($db,$orderId,$attempt);
     else{
