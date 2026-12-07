@@ -9,7 +9,7 @@ try{
     $creator=az_account_user($owner);
     if(!$creator||!az_creative_can_author($creator)||!az_social_visible(az_social_row($owner),$viewer,$creator))az_card_campaign_missing();
     $page=az_integer($_GET['page']??1,1,10000,'Page');
-    $products=array_values(az_card_campaign_store_products(az_db(),$owner,$page*24+1));
+    $products=array_values(az_card_campaign_store_products(az_db(),$owner,$page*24+1,$viewer));
     $campaigns=az_card_campaign_public_rows($owner,$viewer,true);
 }catch(Throwable $e){$error=az_card_campaign_error($e);}
 az_shop_page_start(!$error&&$creator?az_social_name($creator).' · Card storefront':'Card storefront',$viewer,'shop');

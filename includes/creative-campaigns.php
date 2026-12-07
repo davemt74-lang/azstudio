@@ -647,12 +647,45 @@ function az_card_campaign_public_row(string $id,?array $viewer): array
     if(!$matching)az_card_campaign_missing();
     return $c+['available'=>az_card_campaign_audience($db,$c,$viewer,az_stripe_config()['mode'],az_sale_now())];
 }
-function az_card_campaign_store_products(PDO $db,int $owner,?int $limit=null): array
+/** A new discovery surface must not turn a private Club attachment into a
+ * public profile offer. A separately published release or an expressly
+ * approved campaign is independent of the private post's audience. */
+function az_card_campaign_store_discoverable(PDO $db,array $p,?array $viewer): bool
+{
+    // Reviewed digital editions already require a current public source.
+    if($p['format']==='digital')return true;
+    $revision=(int)$p['edition']['card_revision'];
+    $q=$db->prepare('SELECT post_id FROM creative_card_publications WHERE card_id=? AND draft_revision=?');
+    $q->execute([$p['card_id'],$revision]);$release=$q->fetch();
+    if($release&&$release['post_id']===null)return true;
+    if(!empty($p['card_campaign_id'])&&az_card_campaign_ready($db)){
+        $c=az_card_campaign_row($db,$p['card_campaign_id']);
+        $q=$db->prepare('SELECT * FROM creative_card_campaign_items WHERE campaign_id=? AND product_id=?');
+        $q->execute([$c['id'],$p['id']]);$item=$q->fetch();
+        if($item&&az_card_campaign_matching($db,$item,$c)&&az_card_campaign_audience($db,$c,$viewer,az_stripe_config()['mode'],az_sale_now()))return true;
+    }
+    // If attachment metadata is unavailable, do not guess that a print is public.
+    if(!az_post_cards_ready($db))return false;
+    $q=$db->prepare('SELECT club_id FROM creative_post_cards WHERE card_id=? AND card_revision=? AND owner_id=? AND club_id IS NOT NULL');
+    $q->execute([$p['card_id'],$revision,$p['card_owner']]);$posts=$q->fetchAll(PDO::FETCH_COLUMN);
+    if(!empty($release['post_id']))$posts[]=$release['post_id'];
+    if(!$posts)return true;
+    if(!$viewer)return false;
+    foreach(array_unique($posts) as $id){
+        try{
+            $post=az_creator_club_post_row($id,$viewer,$db);
+            if((int)$post['creator_id']===$p['card_owner'])return true;
+        }catch(AzHttpError $e){if($e->status!==404)throw $e;}
+    }
+    return false;
+}
+function az_card_campaign_store_products(PDO $db,int $owner,?int $limit=null,?array $viewer=null): array
 {
     $out=[];$layout=az_shop_homepage_public();
     if(!$layout['storeEnabled'])return [];
     foreach(az_card_campaign_owner_products($db,$owner) as $id=>$p){
         try{
+            if(!az_card_campaign_store_discoverable($db,$p,$viewer))continue;
             $shop=az_shop_product_available($id);
             if(($shop['creativeCard']['id']??'')===$p['edition_id']){$out[$id]=$shop;if($limit!==null&&count($out)>=$limit)break;}
         }catch(AzHttpError $e){if($e->status!==404)throw $e;}

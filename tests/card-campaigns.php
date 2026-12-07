@@ -122,6 +122,20 @@ campaign_denied(fn()=>az_sale_save($admin,['id'=>az_card_campaign_sale_id($cid,t
 campaign_actor(3);$p=az_shop_product_available($print);
 az_card_campaign_remember_source($p,['cardFrom'=>'feed','cardCampaign'=>$cid],$buyer);
 campaign_ok(count(az_card_campaign_store_products($db,2))===4,'Creator storefront lists real approved print and digital editions.');
+$privatePrint=az_card_campaign_product($db,$promo);
+$post=az_creator_club_save_post($model,['title'=>'Private print preview','body'=>'Club-only card','audience'=>'tier','tierId'=>$tier,
+    'rightsConfirmed'=>true,'card_id'=>$privatePrint['card_id'],'card_revision'=>1],true);
+campaign_ok(!isset(az_card_campaign_store_products($db,2,null,$buyer)[$promo]),'Pending Club attachments are not advertised to members.');
+az_creator_club_review($admin,'post',$post['id'],$post['revision'],'approve');
+campaign_ok(!isset(az_card_campaign_store_products($db,2,null,$fan)[$promo])&&!isset(az_card_campaign_store_products($db,2,null,null)[$promo]),
+    'Private print attachments never add discovery for guests or nonmembers.');
+campaign_ok(isset(az_card_campaign_store_products($db,2,null,$buyer)[$promo]),'Eligible member sees the actual current print offer.');
+$db->prepare('UPDATE creator_club_entitlements SET revoked_at=? WHERE fan_id=3 AND creator_id=2 AND revoked_at IS NULL')->execute([az_now()]);
+campaign_ok(!isset(az_card_campaign_store_products($db,2,null,$buyer)[$promo]),'Revoked member access removes the storefront offer.');
+$db->exec('UPDATE creator_club_entitlements SET revoked_at=NULL WHERE fan_id=3 AND creator_id=2');
+az_creative_publish($model,['id'=>$privatePrint['card_id'],'revision'=>1]);
+campaign_ok(isset(az_card_campaign_store_products($db,2,null,$fan)[$promo]),'An explicitly public card release permits independent storefront discovery.');
+
 $calls=0;$payload=null;
 $GLOBALS['az_stripe_test_transport']=static function(array $data,string $attempt)use(&$calls,&$payload):array{
     $calls++;$payload=$data;$mode=az_stripe_config()['mode'];return ['id'=>'cs_'.$mode.'_'.$attempt,'url'=>'https://checkout.stripe.com/c/pay/'.$attempt];

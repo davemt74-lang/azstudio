@@ -31,7 +31,7 @@ if (az_has_role($target, 'model')) {
 $cards = az_has_role($target, 'model') ? az_creative_public_cards((int)$target['id']) : ['cards' => []];
 $cardShop=[];$cardCampaigns=[];
 if(az_has_role($target,'model'))try{
-    $cardShop=az_card_campaign_store_products(az_db(),(int)$target['id'],6);
+    $cardShop=az_card_campaign_store_products(az_db(),(int)$target['id'],6,$viewer);
     $cardCampaigns=az_card_campaign_public_rows((int)$target['id'],$viewer,true,3);
 }catch(Throwable $e){az_log_exception($e);}
 
