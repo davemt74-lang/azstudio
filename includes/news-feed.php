@@ -233,6 +233,7 @@ function az_news_excerpt(string $value, int $length = 260): string
 function az_news_source_module(array $row): array
 {
     if($row['origin']==='promotion')return ['promotions','Shop promotions'];
+    if($row['origin']==='card_campaign')return ['promotions','Card campaigns'];
     if ($row['origin'] === 'news') return $row['kind'] === 'product' ? ['products', 'Products'] : ['news', 'Studio posts'];
     if ($row['origin'] === 'club') return ['creator-club', 'Creator Club'];
     if ($row['origin'] === 'creator') return ['model-videos', 'Model videos'];
@@ -268,7 +269,7 @@ function az_member_news_feed(array $viewer, array $query, ?int $authorId = null)
         $after = $raw === false ? null : json_decode($raw, true);
         if (!is_array($after) || ($after['scope'] ?? null) !== $scope
             || !is_string($after['date'] ?? null) || !preg_match('/\A[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z\z/D', $after['date'])
-            || !in_array($after['origin'] ?? null, ['news', 'production', 'creator', 'club','promotion'], true)
+            || !in_array($after['origin'] ?? null, ['news', 'production', 'creator', 'club','promotion','card_campaign'], true)
             || !is_string($after['id'] ?? null) || !az_valid_id($after['id'])) {
             throw new AzHttpError(400, 'This feed page no longer matches your filters. Return to the latest posts.', 'invalid_feed_cursor');
         }
@@ -321,13 +322,27 @@ function az_member_news_feed(array $viewer, array $query, ?int $authorId = null)
     } else {
         $parts = [$parts['news'], $parts['club']];
     }
+    $launches=array_filter(az_card_campaign_public_rows($authorId,$viewer,false,250),static fn($c)=>(bool)$c['show_feed']);
+    if($launches){
+        $dates=[];$ids=[];
+        foreach($launches as $c){
+            $id=az_db()->quote($c['id']);$ids[]=$id;
+            $epoch=$c['access_mode']==='early'&&time()>=(int)$c['public_epoch']?(int)$c['public_epoch']:(int)$c['starts_epoch'];
+            $dates[]='WHEN '.$id.' THEN '.az_db()->quote(gmdate('Y-m-d\TH:i:s\Z',$epoch));
+        }
+        $parts[]="SELECT c.id,c.title,c.description,'' AS summary,u.name AS credit,
+            CASE c.id ".implode(' ',$dates)." END AS published_at,c.updated_at,0 AS duration_ms,'' AS mime_type,NULL AS cover_storage_name,
+            '' AS cover_alt,c.revision AS source_revision,'card_campaign' AS origin,'' AS source_edit_json,NULL AS project_id,
+            c.owner_id,'post' AS kind,NULL AS product_id,'' AS audience
+            FROM creative_card_campaigns c JOIN users u ON u.id=c.owner_id WHERE c.id IN (".implode(',',$ids).")";
+    }
     $from = ' FROM (' . implode(' UNION ALL ', $parts) . ') AS posts WHERE published_at<=?';
     $args = [...$productArgs, ...$clubArgs, $now];
     if ($authorId !== null) {
         $from .= ' AND owner_id=?';
         $args[] = $authorId;
     }
-    if($source==='promotions'){$from.=" AND origin='promotion'";}
+    if($source==='promotions'){$from.=" AND origin IN ('promotion','card_campaign')";}
     elseif ($source === 'products') {
         $from .= " AND origin='news' AND kind='product'";
     } elseif ($source === 'news') {
@@ -369,6 +384,7 @@ function az_member_news_feed(array $viewer, array $query, ?int $authorId = null)
         if ($club) $url = az_url('creator-club.php?creator=' . $row['owner_id'] . '#club-posts');
         if ($product) $url = az_url('shop-product.php?id=' . $product['id']);
         if($row['origin']==='promotion')$url=az_url('shop.php?sale='.$row['id'].'#shop-browse');
+        if($row['origin']==='card_campaign')$url=az_url('card-campaign.php?id='.$row['id'].'&from=feed');
         $cover = $row['cover_storage_name'] ? az_url($endpoint . '?' . $identity . '&type=' . ($club ? 'photo' : 'cover') . '&v=' . $row['source_revision']) : null;
         if ($product) $cover = $product['images'][0]['src'] ?? null;
         $posts[] = [
@@ -378,7 +394,7 @@ function az_member_news_feed(array $viewer, array $query, ?int $authorId = null)
             'credit' => $row['credit'] ?: 'AZHottie Studio', 'publishedAt' => $row['published_at'],
             'module' => $module, 'moduleLabel' => $label, 'durationMs' => (int)$row['duration_ms'],
             'url' => $url, 'mediaUrl' => $row['kind'] === 'video' ? az_url($endpoint . '?' . $identity . '&type=' . ($row['origin'] === 'production' ? 'finished' : 'video')) : null,
-            'profileUrl' => $club ? az_url('user.php?id=' . (int)$row['owner_id'] . '#profile-posts') : null,
+            'profileUrl' => ($club||$row['origin']==='card_campaign') ? az_url('user.php?id=' . (int)$row['owner_id'] . '#profile-posts') : null,
             'coverUrl' => $cover, 'coverAlt' => $row['cover_alt'], 'kind' => $row['kind'],
             'audienceLabel' => $club ? ($row['audience'] === 'followers' ? 'Free followers' : 'Tier members') : 'AZHottie members',
             'product' => $product,

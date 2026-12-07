@@ -216,3 +216,29 @@ az_gift_db();
 require_recovery_check(az_gift_ready($db)&&az_gift_job($db,100,$giftJob)['status']==='accepted'&&az_gift_worker_run(1)['accepted']===0&&$giftCalls===1,
     'MySQL repair lost delivery identity or resent a gift.');
 echo "MySQL gift scheduling, private response, one-time receipt, recurring reminder and optional recovery passed.\n";
+
+// Existing paid cards and normal commerce survive an incomplete campaign schema.
+require_recovery_check(!az_card_campaign_ready($db),'Card campaigns must remain optional.');
+az_card_campaign_db();
+$profile=az_social_row(100);
+az_social_save(['revision'=>(int)($profile['revision']??0),'visibility'=>'public','handle'=>'campaign-recovery'],100);
+$zone=new DateTimeZone('America/Phoenix');
+$wall=static fn(int $t)=>(new DateTimeImmutable('@'.$t))->setTimezone($zone)->format('Y-m-d\TH:i');
+$c=az_card_campaign_save($actor,['id'=>az_id(),'revision'=>0,'title'=>'Recovery launch','description'=>'Reviewed digital launch',
+    'kind'=>'collection','access'=>'launch','zone'=>'America/Phoenix','start'=>$wall(time()-300),'end'=>$wall(time()+604800),
+    'discountBps'=>1000,'submit'=>true,'showFeed'=>true,'productIds'=>[$digitalProduct],
+    'editions'=>[$digitalProduct=>$digital],'productRevisions'=>[$digitalProduct=>(int)az_commerce_row($digitalProduct)['revision']]]);
+$c=az_card_campaign_review($actor,['id'=>$c['id'],'revision'=>$c['revision'],'decision'=>'approve','confirmApproval'=>true]);
+require_recovery_check(az_schema_version($db)===73&&az_shop_product_available($digitalProduct)['priceCents']===1260,
+    'MySQL campaign review did not preserve native edition and price.');
+$report=az_card_campaign_sales_report($actor,100,'all');
+require_recovery_check(in_array($delivery['order_id'],array_column($report['orders'],'id'),true),'Report omitted the existing verified digital order.');
+$db->exec('DROP TABLE creative_card_campaign_audit');
+require_recovery_check(!az_card_campaign_ready($db)&&!az_shop_product_available($digitalProduct)['stripeReady']
+    &&az_digital_delivery_public($delivery['share_token'])['card']['version_id']===$digital,
+    'Optional campaign table loss did not isolate new purchase eligibility from the prior greeting.');
+az_card_campaign_db();
+require_recovery_check(az_card_campaign_ready($db)&&az_card_campaign_row($db,$c['id'])['state']==='approved'
+    &&az_shop_product_available($digitalProduct)['priceCents']===1260&&az_schema_version($db)===73,
+    'MySQL replay did not restore the review and current offer.');
+echo "MySQL native campaign pricing, previous paid-card reporting and optional recovery passed.\n";

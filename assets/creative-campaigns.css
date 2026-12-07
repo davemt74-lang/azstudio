@@ -24,3 +24,8 @@
 .az-card-report-table th,.az-card-report-table td{padding:.65rem;border-bottom:1px solid #e8dfe4;vertical-align:top}
 .az-card-campaign-product a,.az-card-campaign-tile a{max-width:100%;white-space:normal}
 @media(max-width:600px){.az-card-campaign-heading{display:block}.az-card-campaign-heading>.azh-store-button{margin-top:.5rem}.az-card-campaign-picker{padding:.65rem}.az-card-campaign-grid,.az-card-campaign-products{grid-template-columns:1fr}.az-card-campaign-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}.az-card-campaign-metrics>div{padding:.75rem}.az-card-campaign-metrics strong{font-size:1.1rem}}
+/* Shared store fieldsets otherwise give checkbox inputs the full form width. */
+.az-card-campaign-picker article{min-width:0;overflow-wrap:anywhere}
+.azh-store-workspace .az-card-campaign-picker label.azh-store-checkbox{display:flex;align-items:flex-start;min-width:0;white-space:normal;overflow-wrap:anywhere;gap:.6rem}
+.azh-store-workspace .az-card-campaign-picker label.azh-store-checkbox input[type=checkbox]{flex:0 0 auto;width:1.1rem;min-width:0;height:1.1rem;min-height:0;padding:0;margin:.25rem 0}
+.azh-store-workspace .az-card-campaign-picker label.azh-store-checkbox strong{min-width:0}

@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/universal-header.php';
+require_once __DIR__.'/creative-campaign-view.php';
 
 /** The caller supplies only public video fields; this view never reads studio data. */
 function az_watch_duration(int $milliseconds): string
@@ -28,7 +29,7 @@ function az_render_watch_page(array $state): void
     $description = $video ? $video['description'] : 'Meet the people and personalities behind AZHottie. Watch interviews, creative stories, and a little Arizona attitude.';
     $pageUrl = static fn(int $page): string => $routes['watch'] . '?' . http_build_query(['search' => $search, 'page' => $page]);
     ?><!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#faf7f3"><meta name="description" content="<?= az_h($description) ?>"><?php if ($sample || $error !== ''): ?><meta name="robots" content="noindex,nofollow"><?php endif; ?><title><?= az_h($title) ?></title><link rel="icon" href="<?= az_h($routes['assets']) ?>favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="<?= az_h($routes['assets']) ?>watch.css"><link rel="stylesheet" href="assets/universal-header.css?v=1.18.1"><link rel="stylesheet" href="assets/feed-engagement.css?v=1.62.0"><link rel="stylesheet" href="assets/commerce.css?v=1.35.0"><link rel="stylesheet" href="assets/commerce-local.css?v=1.32.0"><link rel="stylesheet" href="assets/commerce-shipping-checkout.css?v=1.35.0"></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#faf7f3"><meta name="description" content="<?= az_h($description) ?>"><?php if ($sample || $error !== ''): ?><meta name="robots" content="noindex,nofollow"><?php endif; ?><title><?= az_h($title) ?></title><link rel="icon" href="<?= az_h($routes['assets']) ?>favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="<?= az_h($routes['assets']) ?>watch.css"><link rel="stylesheet" href="assets/universal-header.css?v=1.18.1"><link rel="stylesheet" href="assets/feed-engagement.css?v=1.62.0"><link rel="stylesheet" href="assets/commerce.css?v=1.35.0"><link rel="stylesheet" href="assets/commerce-local.css?v=1.32.0"><link rel="stylesheet" href="assets/commerce-shipping-checkout.css?v=1.35.0"><link rel="stylesheet" href="assets/creative-campaigns.css?v=1.82.0"></head>
 <body class="watch-page" data-local-csrf="<?= az_h(!$sample?az_csrf_token():'') ?>">
 <?php if ($sample): ?><div class="watch-sample"><strong>SAMPLE DATA PREVIEW</strong><span>Fictional titles and synthetic footage · No production account or database access</span><a href="v12-account.php">Preview accounts</a></div><?php endif; ?>
 <?php az_render_universal_header('watch', $user); ?>
@@ -45,7 +46,7 @@ function az_render_watch_page(array $state): void
  <?php foreach($state['commerceProducts'] as $p): ?>
  <article class="azh-commerce-card" data-video-product data-product-id="<?= az_h($p['id']) ?>" data-promotion-id="<?= az_h($p['promotionId']) ?>"><p class="azh-commerce-eyebrow">CREATOR-APPROVED PRODUCT</p>
   <h3><?= az_h($p['title']) ?></h3><p><?= az_h($p['description']) ?></p>
-  <strong>$<?= az_h(number_format($p['priceCents']/100,2)) ?> USD</strong>
+  <strong>$<?= az_h(number_format($p['priceCents']/100,2)) ?> USD</strong><?php az_render_card_campaign_notice($p,true); ?>
   <?php if(!empty($p['digitalEdition'])): ?><p>Digital greeting · No printing or shipping</p><p><a href="<?= az_h(az_url('creator-card.php?digitalProduct='.$p['id'].'&digitalEdition='.$p['digitalEdition'])) ?>">Preview in 3D</a></p><?php endif; ?>
   <?php if(!$p['fulfillment']['inStock']): ?><p>Out of stock · Checkout paused</p><?php endif; ?>
   <?php if($p['fulfillment']['shippingEnabled']): ?>

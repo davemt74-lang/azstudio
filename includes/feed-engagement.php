@@ -75,7 +75,7 @@ function az_feed_engagement_actor(array $actor): array
 
 function az_feed_engagement_identity(array $body): array
 {
-    $origin = az_enum($body['origin'] ?? '', ['news', 'production', 'creator', 'club','promotion'], 'Post source');
+    $origin = az_enum($body['origin'] ?? '', ['news', 'production', 'creator', 'club','promotion','card_campaign'], 'Post source');
     $id = az_text($body['postId'] ?? '', 32, 'Post');
     if (!az_valid_id($id)) throw new AzHttpError(404, 'This post is unavailable.', 'not_found');
     return [$origin, $id];
@@ -85,6 +85,14 @@ function az_feed_engagement_identity(array $body): array
 function az_feed_engagement_source(array $viewer, string $origin, string $id): array
 {
     [$origin, $id] = az_feed_engagement_identity(['origin' => $origin, 'postId' => $id]);
+    if($origin==='card_campaign'){
+        $c=az_card_campaign_public_row($id,$viewer);
+        if(!$c['available']||!(int)$c['show_feed'])az_card_campaign_missing();
+        return ['origin'=>$origin,'id'=>$id,'ownerId'=>(int)$c['owner_id'],'title'=>$c['title'],'body'=>$c['description'],
+            'credit'=>az_social_name(az_account_user((int)$c['owner_id'])),'revision'=>(int)$c['revision'],
+            'publishedAt'=>gmdate('Y-m-d\TH:i:s\Z',(int)$c['starts_epoch']),'moduleLabel'=>'Card campaigns',
+            'originalUrl'=>az_url('card-campaign.php?id='.$id.'&from=feed'),'product'=>null,'coverUrl'=>null,'mediaUrl'=>null];
+    }
     if($origin==='promotion'){
         $s=az_sale_public_row($id);if(!$s['show_feed'])throw new AzHttpError(404,'This post is unavailable.','not_found');
         return ['origin'=>'promotion','id'=>$id,'ownerId'=>(int)$s['created_by'],'title'=>$s['title'],'body'=>$s['description'],'credit'=>'AZHottie Shop','publishedAt'=>$s['published_at'],
