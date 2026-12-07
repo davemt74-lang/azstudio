@@ -5,6 +5,7 @@ require_once __DIR__.'/includes/universal-header.php';
 require_once __DIR__.'/includes/shop-wishlist-view.php';
 require_once __DIR__.'/includes/creative-card-links.php';
 require_once __DIR__.'/includes/news-feed-view.php';
+require_once __DIR__.'/includes/creative-campaign-view.php';
 if (!az_is_installed()) az_redirect('install.php');
 $viewer=az_current_user();
 $handle=isset($_GET['handle'])&&is_string($_GET['handle'])?strtolower($_GET['handle']):null;
@@ -28,6 +29,12 @@ if (az_has_role($target, 'model')) {
     }
 }
 $cards = az_has_role($target, 'model') ? az_creative_public_cards((int)$target['id']) : ['cards' => []];
+$cardShop=[];$cardCampaigns=[];
+if(az_has_role($target,'model'))try{
+    $cardShop=az_card_campaign_store_products(az_db(),(int)$target['id'],6,$viewer);
+    $cardCampaigns=az_card_campaign_public_rows((int)$target['id'],$viewer,true,3);
+}catch(Throwable $e){az_log_exception($e);}
+
 $posts = [];
 $postsError = '';
 $olderPosts = null;
@@ -61,7 +68,7 @@ $share=empty($profile['handle'])?'user.php?id='.(int)$target['id']:'user/'.rawur
 header('Cache-Control: private, no-store');
 header('X-Content-Type-Options: nosniff');
 if ($profile['visibility']!=='public') header('X-Robots-Tag: noindex, nofollow');
-?><!doctype html><html lang="en"><head><meta charset="utf-8"><base href="<?= az_h(az_url('')) ?>"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#ffffff"><title><?= az_h($display) ?> · AZHottie</title><link rel="icon" href="assets/favicon.svg"><link rel="stylesheet" href="assets/style.css"><link rel="stylesheet" href="assets/universal-header.css?v=1.77.0"><link rel="stylesheet" href="assets/social.css?v=1.77.0"><link rel="stylesheet" href="assets/news-feed.css?v=1.77.0"><?php if ($viewer): ?><link rel="stylesheet" href="assets/post-card.css?v=1.78.0"><link rel="stylesheet" href="assets/feed-engagement.css?v=1.62.0"><?php endif; ?><?php if ($wishlist): ?><link rel="stylesheet" href="assets/shop-wishlists.css?v=1.70.0"><?php endif; ?><?php if ($cards['cards']): ?><link rel="stylesheet" href="assets/stillroom/cards.css?v=1.71.0"><?php endif; ?></head><body class="azh-social-profile-body" data-page="user">
+?><!doctype html><html lang="en"><head><meta charset="utf-8"><base href="<?= az_h(az_url('')) ?>"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#ffffff"><title><?= az_h($display) ?> · AZHottie</title><link rel="icon" href="assets/favicon.svg"><link rel="stylesheet" href="assets/style.css"><link rel="stylesheet" href="assets/universal-header.css?v=1.77.0"><link rel="stylesheet" href="assets/social.css?v=1.77.0"><link rel="stylesheet" href="assets/news-feed.css?v=1.77.0"><?php if ($viewer): ?><link rel="stylesheet" href="assets/post-card.css?v=1.78.0"><link rel="stylesheet" href="assets/feed-engagement.css?v=1.62.0"><?php endif; ?><?php if ($wishlist): ?><link rel="stylesheet" href="assets/shop-wishlists.css?v=1.70.0"><?php endif; ?><?php if ($cards['cards']): ?><link rel="stylesheet" href="assets/stillroom/cards.css?v=1.71.0"><?php endif; ?><link rel="stylesheet" href="assets/creative-campaigns.css?v=1.82.0"></head><body class="azh-social-profile-body" data-page="user">
 <?php az_render_universal_header('user',$viewer); ?>
 <main class="social-profile-page" id="social-profile" <?= $owner?'data-owner="true" data-csrf="'.az_h(az_csrf_token()).'"':'' ?>>
   <section class="social-profile-card" aria-label="AZHottie member profile">
@@ -75,7 +82,7 @@ if ($profile['visibility']!=='public') header('X-Robots-Tag: noindex, nofollow')
   </section>
   <?php if($owner):?><p class="social-upload-feedback" id="social-upload-feedback" role="status" aria-live="polite"></p><?php endif; ?>
   <div class="social-profile-grid"><div class="social-main-column">
-    <nav class="social-tabs" aria-label="Profile sections"><a href="<?= az_h($share) ?>#profile-posts">Posts</a><a href="<?= az_h($share) ?>#social-posts">Videos <span><?= count($videos) ?></span></a><?php if ($wishlist): ?><a href="<?= az_h($share) ?>#model-wishlist">Wishlist</a><?php endif; ?><?php if ($cards['cards']): ?><a href="<?= az_h($share) ?>#profile-cards">Cards</a><?php endif; ?><a href="<?= az_h($share) ?>#social-about">About</a></nav>
+    <nav class="social-tabs" aria-label="Profile sections"><a href="<?= az_h($share) ?>#profile-posts">Posts</a><a href="<?= az_h($share) ?>#social-posts">Videos <span><?= count($videos) ?></span></a><?php if ($wishlist): ?><a href="<?= az_h($share) ?>#model-wishlist">Wishlist</a><?php endif; ?><?php if ($cards['cards']): ?><a href="<?= az_h($share) ?>#profile-cards">Cards</a><?php endif; ?><?php if($cardShop||$cardCampaigns): ?><a href="<?= az_h($share) ?>#profile-card-shop">Card shop</a><?php endif; ?><a href="<?= az_h($share) ?>#social-about">About</a></nav>
     <section class="social-posts-section" id="profile-posts" aria-labelledby="profile-posts-title" data-post-stream="profile-<?= (int)$target['id'] ?>">
       <div class="social-section-heading"><h2 id="profile-posts-title">Posts</h2></div>
       <?php if (!$viewer): ?>
@@ -92,6 +99,11 @@ if ($profile['visibility']!=='public') header('X-Robots-Tag: noindex, nofollow')
     <section id="social-posts" class="social-posts-section"><div class="social-section-heading"><div><p class="social-eyebrow">FROM THE STUDIO</p><h2>Published videos</h2></div><a href="watch.php">Explore Watch</a></div>
       <?php if($videos):?><div class="social-video-grid"><?php foreach($videos as $v):?><a class="social-video-tile" href="watch.php?id=<?= az_h($v['id']) ?>"><?php if(!empty($v['cover_storage_name'])):?><img loading="lazy" src="public-media.php?id=<?= az_h($v['id']) ?>&amp;type=cover" alt=""><?php else:?><div class="social-video-fallback"><span>▶</span></div><?php endif; ?><div><strong><?= az_h((string)($v['fan_title']?:'AZHottie video')) ?></strong><span><?= az_h(substr((string)($v['fan_description']??''),0,110)) ?></span></div></a><?php endforeach; ?></div><?php else:?><div class="social-empty-feed"><span aria-hidden="true">▣</span><h3>No public videos yet</h3><p><?= $owner?'Published AZHottie videos associated with your model profile will appear here. Your private uploads will not appear automatically.':'Check back for new AZHottie productions.' ?></p><?php if($owner && (in_array('model',$target['roles'],true)||in_array('professional',$target['roles'],true))):?><a href="my-media.php">Open my private gallery</a><?php endif; ?></div><?php endif; ?>
     </section>
+    <?php if($cardShop||$cardCampaigns): ?><section class="social-posts-section" id="profile-card-shop">
+      <div class="social-section-heading"><h2>Card shop</h2><a href="card-storefront.php?user=<?= (int)$target['id'] ?>">View storefront</a></div>
+      <?php az_render_card_campaign_teasers($cardCampaigns,'profile'); ?>
+      <div class="az-card-campaign-products"><?php foreach(array_slice(array_values($cardShop),0,6) as $p)az_render_card_campaign_product($p,'profile',!empty($p['cardCampaign']['available'])?$p['cardCampaign']['id']:null); ?></div>
+    </section><?php endif; ?>
     <?php if ($wishlist) az_render_model_wishlist_profile($wishlist, (int)$target['id'], $owner); ?>
     <?php if ($cards['cards']): ?>
       <section class="social-posts-section" id="profile-cards">

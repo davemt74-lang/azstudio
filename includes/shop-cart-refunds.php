@@ -20,7 +20,8 @@ function az_cart_refund_refresh(PDO $db,array $cart): void
         $q=$db->prepare("SELECT COALESCE(SUM(a.merchandise_cents),0) FROM shop_cart_refund_allocations a JOIN shop_cart_refunds r ON r.id=a.refund_id WHERE a.order_id=? AND r.status='succeeded'");$q->execute([$order['id']]);$merch=(int)$q->fetchColumn();
         if($merch>(int)$order['amount_cents'])throw new AzHttpError(409,'Allocated refund exceeds this item.','refund_mismatch');
         $state=in_array($order['state'],['disputed','reversed'],true)?$order['state']:($review?'refund_review':($merch===(int)$order['amount_cents']?'refunded':($merch?'partially_refunded':'paid')));
-        $db->prepare('UPDATE commerce_orders SET refunded_cents=?,state=?,commission_cents=0,updated_at=? WHERE id=?')->execute([$merch,$state,az_now(),$order['id']]);
+        $commission=in_array($state,['paid','partially_refunded'],true)?intdiv(max(0,(int)$order['amount_cents']-$merch)*(int)$order['commission_bps'],10000):0;
+        $db->prepare('UPDATE commerce_orders SET refunded_cents=?,state=?,commission_cents=?,updated_at=? WHERE id=?')->execute([$merch,$state,$commission,az_now(),$order['id']]);
     }
     $state=$review?'refund_review':((int)$cart['refunded_cents']===(int)$cart['total_cents']?'refunded':((int)$cart['refunded_cents']?'partially_refunded':'paid'));
     $db->prepare('UPDATE shop_cart_checkouts SET state=?,updated_at=? WHERE id=?')->execute([$state,az_now(),$cart['id']]);

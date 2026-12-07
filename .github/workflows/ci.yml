@@ -28,7 +28,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
-          extensions: sqlite3, pdo_sqlite, mbstring
+          extensions: sqlite3, pdo_sqlite, mbstring, gd
           coverage: none
       - name: Lint PHP application and test files
         run: |
@@ -90,6 +90,7 @@ jobs:
           php tests/creative-library.php
           php tests/digital-card-shop.php
           php tests/digital-gifts.php
+          php tests/card-campaigns.php
           php tests/shop-notifications.php
           php tests/shop-coupons.php
           php tests/shop-promotions.php
@@ -177,6 +178,8 @@ jobs:
         run: python tests/digital-card-shop-browser.py
       - name: Digital gifts schedule and recipient response
         run: python tests/digital-gifts-browser.py
+      - name: Card campaigns, storefronts and Club offers
+        run: python tests/card-campaigns-browser.py
       - name: Card posts and member feed
         run: python tests/news-feed-browser.py
       - run: |

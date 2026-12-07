@@ -6,9 +6,9 @@ declare(strict_types=1);
  */
 function az_is_admin_workspace_page(string $page, array $user): bool
 {
-    return in_array($page, ['shop-admin','shop-categories','shop-payments','shop-mail-admin','shop-cart-admin','shop-coupons','shop-promotions','shop-card-reviews','shop-digital-reviews','shop-print-jobs','feed-moderation','news-admin','admin-studio','live-director','live-productions','productions','director','library','interview','editor','profiles','casting','questionnaires','videos','user-submissions','publishing','shop-homepage-editor','accounts','admin','creator-club-admin'], true)
+    return in_array($page, ['shop-admin','shop-categories','shop-payments','shop-mail-admin','shop-cart-admin','shop-coupons','shop-promotions','shop-card-reviews','shop-digital-reviews','card-campaign-review','shop-print-jobs','feed-moderation','news-admin','admin-studio','live-director','live-productions','productions','director','library','interview','editor','profiles','casting','questionnaires','videos','user-submissions','publishing','shop-homepage-editor','accounts','admin','creator-club-admin'], true)
         || ($page === 'commerce' && az_has_role($user, 'admin'))
-        || (az_has_role($user, 'admin') && in_array($page, ['creator-analytics','agent-chat','account','user','settings'], true));
+        || (az_has_role($user, 'admin') && in_array($page, ['creator-analytics','agent-chat','account','user','settings','card-sales'], true));
 }
 
 function az_render_member_nav_links(string $page, array $user): void
@@ -32,6 +32,8 @@ function az_render_member_nav_links(string $page, array $user): void
         ['my-media.php', 'My media gallery', 'my-media', '▣'],
         ['creative-studio.php', 'Photo Editor & Card Builder', 'creative-studio', '✎'],
         ['digital-card-store.php','Digital card store','digital-card-store','◇'],
+        ['card-campaigns.php','Card campaigns','card-campaigns','◇'],
+        ['card-sales.php','Card sales & earnings','card-sales','▥'],
         ['my-videos.php', 'My Videos', 'my-videos', '▷'],
         ['creator-club.php', 'My Creator Club', 'creator-club', '♡'],
         ['commerce.php', 'Creator Commerce', 'commerce', '◈'],
@@ -65,6 +67,8 @@ function az_render_member_nav_links(string $page, array $user): void
             ['shop-admin.php', 'Products & inventory', 'shop-admin', '▣'],
             ['shop-card-reviews.php', 'Card reviews', 'shop-card-reviews', '◇'],
             ['shop-digital-reviews.php','Digital card reviews','shop-digital-reviews','◇'],
+            ['card-campaigns.php?review=1','Card campaign reviews','card-campaign-review','◇'],
+            ['card-sales.php?admin=1','Card sales & earnings','card-sales','▥'],
             ['shop-print-jobs.php', 'Print jobs', 'shop-print-jobs', '▤'],
             ['shop-categories.php', 'Shop categories', 'shop-categories', '◇'],
             ['shop-payments.php', 'Stripe payments', 'shop-payments', '◈'],
@@ -86,7 +90,7 @@ function az_render_member_nav_links(string $page, array $user): void
         ]],
     ];
     $label = [
-        'feed'=>'News feed','shop-admin'=>'Products & inventory','shop-categories'=>'Shop categories','shop-payments'=>'Stripe payments','shop-mail-admin'=>'Shop email','shop-cart-admin'=>'Cart payments','shop-coupons'=>'Coupons','shop-promotions'=>'Promotions','shop-orders'=>'My orders','feed-moderation'=>'Community moderation','news-admin'=>'News & posts','dashboard'=>'Overview','live'=>'Live AZHottie','admin-studio'=>'Admin overview','live-director'=>'Live Director','live-productions'=>'Saved live productions','agent-chat'=>'Agent chat','account'=>'My profile','user'=>'My profile','settings'=>'Account settings','calendar'=>'Private calendar',
+        'feed'=>'News feed','card-campaigns'=>'Card campaigns','card-campaign-review'=>'Card campaign reviews','card-sales'=>'Card sales & earnings','shop-admin'=>'Products & inventory','shop-categories'=>'Shop categories','shop-payments'=>'Stripe payments','shop-mail-admin'=>'Shop email','shop-cart-admin'=>'Cart payments','shop-coupons'=>'Coupons','shop-promotions'=>'Promotions','shop-orders'=>'My orders','feed-moderation'=>'Community moderation','news-admin'=>'News & posts','dashboard'=>'Overview','live'=>'Live AZHottie','admin-studio'=>'Admin overview','live-director'=>'Live Director','live-productions'=>'Saved live productions','agent-chat'=>'Agent chat','account'=>'My profile','user'=>'My profile','settings'=>'Account settings','calendar'=>'Private calendar',
         'classes'=>'Classes','appointments'=>'Spa & appointments','my-work'=>'My assignments','my-videos'=>'My Videos',
         'my-camera'=>'Phone camera','productions'=>'Productions','director'=>'Production Director','library'=>'Interviews','my-media'=>'My media gallery','my-editor'=>'Video editor',
         'interview'=>'Recording room','editor'=>'Video editor','profiles'=>'Models',
@@ -96,7 +100,7 @@ function az_render_member_nav_links(string $page, array $user): void
     // Details and nested routes retain the corresponding navigation highlight.
     $highlight = ['director'=>'productions','interview'=>'library','editor'=>'library','account'=>'user'][$page] ?? $page;
     if ($page === 'creator-club' && (!az_has_role($user, 'model') || (isset($_GET['creator']) && (int)$_GET['creator'] !== (int)$user['id']))) $highlight = 'creator-clubs';
-    $teamLinks = array_values(array_filter($teamLinks, static fn(array $entry): bool => $entry[2] !== 'creator-club' || az_has_role($user, 'model')));
+    $teamLinks = array_values(array_filter($teamLinks, static fn(array $entry): bool => $entry[2]==='creator-club' ? az_has_role($user,'model') : (!in_array($entry[2],['card-campaigns','card-sales'],true)||$admin||az_has_role($user,'model'))));
     if ($admin && $page === 'commerce' && ($_GET['tab'] ?? '') === 'agent') $highlight = 'commerce-agent';
     $render = static function(array $entries) use ($highlight): void {
         foreach ($entries as [$url, $text, $route, $glyph]) {

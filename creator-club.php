@@ -5,6 +5,7 @@ require_once __DIR__.'/includes/universal-header.php';
 require_once __DIR__.'/includes/member-layout.php';
 require_once __DIR__.'/includes/creator-club-view.php';
 require_once __DIR__.'/includes/news-feed-view.php';
+require_once __DIR__.'/includes/creative-campaign-view.php';
 $viewer=az_require_auth();
 $id=filter_var($_GET['creator']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
 $creatorId=$id?:((az_has_role($viewer,'model'))?(int)$viewer['id']:0);
@@ -90,6 +91,11 @@ az_creator_club_navigation($owner?'manage':'',$viewer);
 <?php if($owner): ?><details class="club-disclosure" id="club-new-tier"><summary>Propose a new tier <span aria-hidden="true">＋</span></summary><div class="club-disclosure-body"><form class="club-form" action="creator-club-action.php" method="post" data-club-form><?php az_creator_club_form_hidden('tier',$creatorId);az_creator_club_tier_fields(); ?><button class="club-primary" type="submit">Submit tier for review</button><p class="club-help">No charges are made. An administrator must approve the proposed tier. You can keep up to five pending or approved tiers available at once.</p></form></div></details><?php endif; ?>
 </section>
 <?php
+$clubCampaigns=array_values(array_filter(az_card_campaign_public_rows($creatorId,$viewer,true,24),static fn($c)=>$c['tier_id']!==null));
+if($owner||$clubCampaigns){
+    ?><link rel="stylesheet" href="assets/creative-campaigns.css?v=1.82.0"><section class="club-section" id="club-card-campaigns"><header><div><p class="club-eyebrow">COLLECTIBLES</p><h2>Club launches &amp; collectibles</h2></div><?php if($owner): ?><a class="club-primary" href="card-campaigns.php">Manage campaigns</a><?php endif; ?></header>
+    <?php az_render_card_campaign_teasers($clubCampaigns,'club'); ?></section><?php
+}
 $digitalRewards=[];
 if(!$owner) {
     try { $digitalRewards=az_digital_reward_offers($creatorId,(int)$viewer['id'],true); }

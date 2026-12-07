@@ -204,7 +204,7 @@ def check_card_posts(base, app, contexts, pages):
     assert contexts[103].request.get(path).status == 404
     assert contexts[103].request.get(face, headers={'Range': 'bytes=0-31'}).status == 404
     for route in ('feed.php?search=A+card+for+the+Studio+circle', 'user.php?id=101',
-                  'creator-club.php?creator=101','creator-club-workspace.php',
+                  'card-storefront.php?user=101','creator-club.php?creator=101','creator-club-workspace.php',
                   'feed-post.php?origin=club&id='+post_id):
         response = contexts[103].request.get(base+route)
         assert model_offer['product'] not in response.text() and 'Model printed card' not in response.text()
@@ -212,12 +212,18 @@ def check_card_posts(base, app, contexts, pages):
         fan.goto(base+route)
         expect_card_offer(fan, model_offer, '$23.00 USD')
         assert fan.evaluate('document.documentElement.scrollWidth<=innerWidth+2'),route
+    fan.goto(base+'card-storefront.php?user=101')
+    expect(fan.locator('[data-card-shop-product="'+model_offer['product']+'"]')).to_contain_text('$23.00')
+    assert fan.evaluate('document.documentElement.scrollWidth<=innerWidth+2')
     with sqlite3.connect(app / 'storage/interviews.sqlite') as db:
         current_grants = db.execute('SELECT id FROM creator_club_entitlements WHERE fan_id=102 AND creator_id=101 AND revoked_at IS NULL').fetchall()
         db.executemany("UPDATE creator_club_entitlements SET revoked_at='2026-01-01T00:00:00Z' WHERE id=?",current_grants)
     fan.goto(base+'feed.php?search=A+card+for+the+Studio+circle')
     expect(fan.locator('[data-card-shop-offer]')).to_have_count(0)
     assert contexts[102].request.get(path).status==404 and contexts[102].request.head(face).status==404
+    for route in ('user.php?id=101','card-storefront.php?user=101'):
+        response=contexts[102].request.get(base+route)
+        assert model_offer['product'] not in response.text() and 'Model printed card' not in response.text()
     with sqlite3.connect(app / 'storage/interviews.sqlite') as db:
         db.executemany('UPDATE creator_club_entitlements SET revoked_at=NULL WHERE id=?',current_grants)
     wishlist = contexts[101].request.post(base + 'wishlist-action.php', headers={'X-Requested-With': 'fetch'},

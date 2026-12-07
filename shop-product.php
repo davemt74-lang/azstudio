@@ -3,6 +3,7 @@ declare(strict_types=1);
 require_once __DIR__.'/includes/bootstrap.php';require_once __DIR__.'/includes/universal-header.php';
 require_once __DIR__.'/includes/shop-store-view.php';require_once __DIR__.'/includes/shop-variant-view.php';
 require_once __DIR__.'/includes/shop-wishlist-view.php';
+require_once __DIR__.'/includes/creative-campaign-view.php';
 header('Cache-Control: no-store');header('X-Content-Type-Options: nosniff');
 $id=is_string($_GET['id']??null)?$_GET['id']:'';$user=az_is_installed()?az_current_user():null;
 $home=az_shop_homepage_public();$p=null;$products=[];$editionChanged=false;
@@ -19,7 +20,7 @@ try {
     if ($p && array_key_exists('digitalEdition',$_GET) && ($_GET['digitalEdition']!==($p['digitalEdition']??null))) {
         $editionChanged=true;$p=null;
     }
-    if($p) $products=az_shop_store_page($home,['category'=>$p['category']])['products'];
+    if($p){az_card_campaign_remember_source($p,$_GET,$user);$products=az_shop_store_page($home,['category'=>$p['category']])['products'];}
 }catch(AzHttpError $error){$p=null;}
 if(!$p){http_response_code($editionChanged ? 409 : 404);}
 $digitalEdition=$p['digitalEdition']??'';
@@ -35,7 +36,7 @@ if (!empty($p['hasVariants']) && is_string($requestedVariant) && az_valid_id($re
 <title><?= $p?az_h($p['title']).' · ':'' ?>Shop · AZHottie</title><link rel="icon" href="assets/favicon.svg"><link rel="stylesheet" href="assets/style.css">
 <link rel="stylesheet" href="assets/universal-header.css?v=1.18.1"><link rel="stylesheet" href="assets/commerce.css?v=1.36.0">
 <link rel="stylesheet" href="assets/commerce-local.css?v=1.32.0"><link rel="stylesheet" href="assets/commerce-shipping-checkout.css?v=1.35.0"><link rel="stylesheet" href="assets/shop-store.css?v=1.69.0"><link rel="stylesheet" href="assets/shop-v156.css?v=1.73.0"><link rel="stylesheet" href="assets/shop-v157.css?v=1.73.0">
-<link rel="stylesheet" href="assets/shop-product-options.css?v=1.70.0"><link rel="stylesheet" href="assets/shop-wishlists.css?v=1.70.0"></head>
+<link rel="stylesheet" href="assets/shop-product-options.css?v=1.70.0"><link rel="stylesheet" href="assets/shop-wishlists.css?v=1.70.0"><link rel="stylesheet" href="assets/creative-campaigns.css?v=1.82.0"></head>
 <body data-page="shop" data-local-csrf="<?= az_h(az_csrf_token()) ?>"><?php az_render_universal_header('shop',$user); ?>
 <main class="azh-commerce azh-commerce-public azh-shop" id="azh-shop"><p class="azh-shop-crumb"><a href="shop.php">← All products</a></p>
 <?php if(!$p): ?><section class="azh-shop-empty">
@@ -66,6 +67,7 @@ if (!empty($p['hasVariants']) && is_string($requestedVariant) && az_valid_id($re
     <?php if($p['tagline']): ?><p class="azh-shop-detail-tagline"><?= az_h($p['tagline']) ?></p><?php endif; ?>
     <?php if($digitalEdition!==''): ?><p class="azh-store-note">Digital greeting · Personalize a message and share your own private, animated card link after verified payment. No printing or shipping.</p><?php endif; ?>
     <p class="azh-shop-detail-description"><?= nl2br(az_h($p['description'])) ?></p>
+    <?php az_render_card_campaign_notice($p); ?>
     <?php if($p['recommendation']): ?><p class="azh-shop-creator">Featured by <?= az_h($p['recommendation']['credit']) ?> · <a href="<?= az_h($p['recommendation']['url']) ?>">Watch the creator video ↗</a></p><?php endif; ?>
     <?php if($p['bundleContents']): ?><section class="azh-shop-bundle"><h2>In this curated bundle</h2><ul><?php foreach($p['bundleContents'] as $part): ?><li><a href="<?= az_h($part['url']) ?>"><?= az_h($part['title']) ?></a></li><?php endforeach; ?></ul><small>This is one separately priced/stocked SKU. Component inventory is not reserved at checkout.</small></section><?php endif; ?>
     <div class="azh-commerce-card azh-shop-detail-checkout">

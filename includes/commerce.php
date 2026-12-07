@@ -380,6 +380,7 @@ function az_commerce_order_record(array $user,array $body): array
     az_commerce_admin($user);
     $product=az_commerce_row(az_text($body['productId']??'',32,'Product'));
     if($product['checkout_mode']==='digital_card')throw new AzHttpError(409,'Digital greetings require verified online payment.','digital_checkout_required');
+    az_card_campaign_assert_non_stripe(az_db(),$product['id']);
     $ref=az_text($body['externalReference']??'',120,'External order reference');
     if(strlen($ref)<6)throw new AzHttpError(400,'Enter the order reference from your checkout provider.','reference_required');
     $quantity=az_integer($body['quantity']??1,1,100,'Quantity');
@@ -399,6 +400,7 @@ function az_commerce_order_record(array $user,array $body): array
     }
     $actor=(int)$user['id'];
     return az_commerce_write(static function(PDO $db)use($product,$promotionId,$commission,$actor,$ref,$quantity):array{
+        az_card_campaign_assert_non_stripe($db,$product['id']);
         $q=$db->prepare('SELECT id FROM commerce_orders WHERE external_reference=?');$q->execute([$ref]);
         if($q->fetchColumn())throw new AzHttpError(409,'This order reference has already been recorded.','duplicate_order');
         $id=az_id();$now=az_now();$amount=(int)$product['price_cents']*$quantity;

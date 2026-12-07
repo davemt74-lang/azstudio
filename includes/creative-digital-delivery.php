@@ -146,7 +146,7 @@ function az_digital_reward_offers(int $creator,int $fan,bool $includeLocked=fals
         WHERE r.creator_id=? AND r.active=1 ORDER BY r.created_at DESC LIMIT 50');
     $q->execute([$creator]);$offers=[];
     foreach ($q->fetchAll() as $reward) {
-        if (!($product=az_digital_reward_product($db,$reward))) continue;
+        if (!az_card_campaign_claim_open($db,$reward,az_account_user($fan))||!($product=az_digital_reward_product($db,$reward))) continue;
         $mode=az_digital_reward_access($db,$fan,$reward);
         if (!$mode&&(!$includeLocked||$reward['tier_state']!=='approved'||(int)$reward['tier_archived'])) continue;
         $offers[]=$reward+['mode'=>$mode,'product'=>$product];
@@ -169,6 +169,7 @@ function az_digital_claim_reward(array $actor,array $body): array
         if ($fan!==$creator) az_creative_library_owner_lock($db,$fan);
         $q=$db->prepare('SELECT id FROM creative_digital_deliveries WHERE reward_id=? AND owner_id=? AND mode=?');$q->execute([$rewardId,$fan,$mode]);
         if ($id=$q->fetchColumn()) return ['id'=>$id,'existing'=>true];
+        if(!az_card_campaign_claim_open($db,$reward,az_account_user($fan)))az_digital_missing();
         $id=az_id();$edition=$reward['edition_id'];
         $db->prepare("INSERT INTO creative_digital_deliveries(id,owner_id,edition_id,source,reward_id,mode,share_token,recipient,sender,message,animation,request_hash,created_at,updated_at)
             VALUES(?,?,?,'reward',?,?,?,?,?,?,?,?,?,?)")->execute([$id,$fan,$edition,$rewardId,$mode,az_id(),$g['recipient'],$g['sender'],$g['message'],$g['animation'],az_digital_fingerprint($edition,$g),az_now(),az_now()]);

@@ -13,6 +13,7 @@ try {
     $mode=az_digital_reward_access($db,(int)$user['id'],$reward);
     $product=az_digital_reward_product($db,$reward);
     if(!$mode||!$product)az_digital_missing();
+    if(!az_card_campaign_claim_open($db,$reward,$user)&&($_SERVER['REQUEST_METHOD']??'GET')!=='POST')throw new AzHttpError(409,'This collectible claim window has closed. Previously claimed greetings remain in My digital cards.','campaign_claim_closed');
     if(($_SERVER['REQUEST_METHOD']??'GET')==='POST') {
         az_require_csrf();
         az_digital_claim_reward(az_shop_buyer(),['id'=>$id]+$_POST);

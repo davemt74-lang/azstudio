@@ -21,15 +21,17 @@ function az_payout_model_account(int $model): array
 }
 function az_payout_order_rows(int $model): array
 {
+    $direct=az_card_campaign_has(az_db(),'commerce_orders','card_commission_owner_id');
     $q=az_db()->prepare("SELECT o.*,p.title AS product_title,
         sh.status AS shipment_status,loc.status AS local_status,loc.payment_status AS local_payment_status
         FROM commerce_orders o
-        JOIN commerce_promotions m ON m.id=o.promotion_id AND m.model_id=?
+        LEFT JOIN commerce_promotions m ON m.id=o.promotion_id
         JOIN commerce_products p ON p.id=o.product_id
         LEFT JOIN commerce_shipments sh ON sh.order_id=o.id
         LEFT JOIN commerce_local_orders loc ON loc.order_id=o.id
+        WHERE (m.model_id=?".($direct?" OR (o.card_commission_owner_id=? AND o.promotion_id IS NULL AND o.provider='stripe')":"").")
         ORDER BY o.paid_at DESC,o.id DESC");
-    $q->execute([$model]);return $q->fetchAll(PDO::FETCH_ASSOC);
+    $q->execute($direct?[$model,$model]:[$model]);return $q->fetchAll(PDO::FETCH_ASSOC);
 }
 function az_payout_order_hold(PDO $db,array $order): ?string
 {
@@ -48,6 +50,10 @@ function az_payout_order_hold(PDO $db,array $order): ?string
     }elseif($order['provider']==='stripe'&&$order['shipment_status']!==null
         &&$order['shipment_status']!=='delivered')
         return 'Shipment not confirmed delivered';
+    if(!empty($order['card_commission_owner_id'])){
+        $hold=az_card_campaign_settlement_hold($db,$order);
+        if($hold!==null)return $hold;
+    }
     $q=$db->prepare("SELECT COUNT(*) FROM commerce_returns WHERE order_id=?
         AND status IN ('authorized','received','inspected','refund_approved','exchange_approved')");
     $q->execute([$order['id']]);
@@ -104,10 +110,11 @@ function az_payout_models(array $user): array
 {
     az_commerce_admin($user);
     $db=az_db();
+    $direct=az_card_campaign_has($db,'commerce_orders','card_commission_owner_id');
     $models=$db->query("SELECT DISTINCT u.id,u.name FROM users u
         JOIN user_roles r ON r.user_id=u.id AND r.role='model'
-        JOIN commerce_promotions p ON p.model_id=u.id
-        WHERE u.status='active' ORDER BY u.name LIMIT 200")->fetchAll(PDO::FETCH_ASSOC);
+        WHERE u.status='active' AND (EXISTS(SELECT 1 FROM commerce_promotions p WHERE p.model_id=u.id)".
+        ($direct?" OR EXISTS(SELECT 1 FROM commerce_orders o WHERE o.card_commission_owner_id=u.id AND o.promotion_id IS NULL AND o.provider='stripe')":"").") ORDER BY u.name LIMIT 200")->fetchAll(PDO::FETCH_ASSOC);
     $result=[];
     foreach($models as $m){
         $balance=az_payout_model_balance((int)$m['id']);

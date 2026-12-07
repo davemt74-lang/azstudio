@@ -47,7 +47,7 @@ if(container){
       const res=await fetch(url,{credentials:'same-origin',cache:'no-store'}),body=await res.json();
       const item=body?.ok?body.data:null;
       if(!res.ok||!item){container.hidden=true;last='';activeKey='';return;}
-      const signature=item.roomId+item.id+(item.promotionId||'')+'|'+JSON.stringify(item.fulfillment)+'|'+String(item.localEnabled)+'|'+String(item.stripeReady)+'|'+String(item.checkoutUrl||'')+'|'+JSON.stringify(item.card||null)+'|'+String(item.digitalEdition||'')+'|'+item.priceCents+'|'+item.title+'|'+item.description;
+      const signature=item.roomId+item.id+(item.promotionId||'')+'|'+JSON.stringify(item.fulfillment)+'|'+String(item.localEnabled)+'|'+String(item.stripeReady)+'|'+String(item.checkoutUrl||'')+'|'+JSON.stringify(item.card||null)+'|'+String(item.digitalEdition||'')+'|'+item.priceCents+'|'+item.title+'|'+item.description+'|'+JSON.stringify(item.cardCampaign||null);
       if(signature===last)return;
       last=signature;const nextKey=item.roomId+':'+item.id+':'+(item.promotionId||'');
       if(activeKey!==nextKey){activeKey=nextKey;considerView();}
@@ -74,6 +74,11 @@ if(container){
           item.fulfillment.shippingRate==='free'?'Free':
           new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(item.fulfillment.shippingFeeCents/100))
         :'Local pickup or seller fulfillment';
+      if(item.cardCampaign){
+        const launch=item.cardCampaign;
+        shipping.textContent += [launch.message, launch.dispatchDate?'Estimated dispatch '+launch.dispatchDate:'',
+          launch.remaining!==null&&launch.remaining!==undefined?launch.remaining+' campaign copies remaining'+(launch.mode==='test'?' (test mode)':''):''].filter(Boolean).map(value=>' · '+value).join('');
+      }
       if(item.localEnabled){
         cashButton.dataset.productId=item.id;cashButton.dataset.productTitle=item.title;
         cashButton.dataset.priceCents=String(item.priceCents);

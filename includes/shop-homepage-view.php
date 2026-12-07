@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/shop-wishlist-view.php';
+require_once __DIR__.'/creative-campaign-view.php';
 
 /** The published shop and unsaved admin preview share this exact markup. */
 function az_shop_homepage_render(array $layout, bool $preview=false, bool $isAdmin=false, ?array $viewer=null): string
@@ -80,7 +81,11 @@ function az_shop_homepage_render(array $layout, bool $preview=false, bool $isAdm
     ?>
 <main class="azh-commerce azh-commerce-public azh-shop azh-shop-v157" id="azh-shop" data-server-catalog="<?= $serverCatalog ? 'true' : 'false' ?>" data-font="<?= az_h($layout['fontStyle']) ?>" data-hero-align="<?= az_h($layout['heroAlignment']) ?>" data-mobile-hero-align="<?= az_h($layout['mobileHeroAlignment']) ?>" style="<?= az_h($style) ?>">
 <?php if($isAdmin): ?><div class="azh-shop-admin-link"><?php if($preview): ?><strong>Shop homepage preview</strong><span>PRIVATE DRAFT PREVIEW — NOT PUBLISHED</span><?php else: ?><a href="shop-homepage-editor.php">Edit shop homepage</a><?php endif; ?></div><?php endif; ?>
-<?php if(!$preview&&$layout['storeEnabled']&&az_is_installed())az_sale_banners(); ?><div class="azh-shop-sections">
+<?php if(!$preview&&$layout['storeEnabled']&&az_is_installed()){
+    az_sale_banners();
+    $campaigns=az_card_campaign_public_rows(null,$viewer,false,3);
+    if($campaigns){?><section class="azh-card-launches azh-sale-banners" aria-label="Creator card launches"><h2>Creator card collections</h2><?php az_render_card_campaign_teasers($campaigns,'shop'); ?></section><?php }
+} ?><div class="azh-shop-sections">
 <?php if($layout['sections']['hero']): ?>
 <section class="azh-shop-section azh-shop-hero-v157" data-section="hero" style="order:<?= (int)$order['hero'] ?>;<?= az_h($heroStyle) ?>" aria-labelledby="azh-hero-headline">
 <div class="azh-hero-overlay"></div><div class="azh-shop-hero-copy">
@@ -141,7 +146,7 @@ $tag=$showCatalog?'a':'div'; ?>
 <p class="azh-shop-card-description"><?= az_h($p['description']) ?></p>
 <?php if(!empty($p['recommendation'])): ?><p class="azh-shop-creator">Featured by <?= az_h($p['recommendation']['credit']) ?> · <a href="<?= az_h($p['recommendation']['url']) ?>">Watch video →</a></p><?php endif; ?>
 <?php if(!empty($p['bundleContents'])): ?><div class="azh-shop-bundle"><strong>Includes</strong><?php foreach($p['bundleContents'] as $part): ?><a href="<?= az_h($part['url']) ?>"><?= az_h($part['title']) ?></a><?php endforeach; ?><small>Sold as one separately stocked SKU; component inventory is not reserved.</small></div><?php endif; ?>
-<div class="azh-commerce-card-footer azh-shop-card-footer"><?php az_sale_badge($p); ?><strong><?=!empty($p['priceFrom'])?'From ':''?>$<?= az_h(number_format($p['priceCents']/100,2)) ?> USD</strong>
+<div class="azh-commerce-card-footer azh-shop-card-footer"><?php az_render_card_campaign_notice($p,true);az_sale_badge($p); ?><strong><?=!empty($p['priceFrom'])?'From ':''?>$<?= az_h(number_format($p['priceCents']/100,2)) ?> USD</strong>
 <?php if(!empty($p['demo'])): ?><button type="button" class="azh-demo-button" disabled>Demo only · Checkout unavailable</button><small>Example product. No order or payment can be placed.</small>
 <?php else: ?><?php if(!$preview): ?><a class="azh-shop-details" href="shop-product.php?id=<?= az_h($p['id']) ?>">View photos &amp; details</a><?php endif; ?>
 <?php if(!$p['fulfillment']['inStock']): ?><p>Out of stock · Checkout paused</p><?php elseif($p['fulfillment']['stockMode']==='made_to_order'): ?><p>Made to order · <?= (int)$p['fulfillment']['handlingDays'] ?>-day handling</p><?php elseif($p['fulfillment']['lowStock']): ?><p>Only <?= (int)$p['fulfillment']['available'] ?> left</p><?php endif; ?>

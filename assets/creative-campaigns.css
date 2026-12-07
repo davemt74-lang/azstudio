@@ -1,0 +1,31 @@
+.az-card-campaign-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-bottom:1rem}
+.az-card-campaign-heading h1,.az-card-campaign-heading h2{margin:.25rem 0}
+.az-card-campaign-label{font-size:.75rem;letter-spacing:.09em;font-weight:700;text-transform:uppercase;color:#8c3762}
+.az-card-campaign-hero{padding:clamp(1rem,4vw,2.8rem);border:1px solid #e3d9de;border-radius:18px;background:linear-gradient(120deg,#f9edf3,#fff);margin:1rem 0 2rem}
+.az-card-campaign-hero h1{font-size:clamp(1.7rem,4vw,3.25rem);margin:.5rem 0;overflow-wrap:anywhere}
+.az-card-campaign-grid,.az-card-campaign-products,.az-card-campaign-metrics,.az-card-campaign-review-items{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:1rem;margin:1rem 0}
+.az-card-campaign-tile,.az-card-campaign-product,.az-card-campaign-review-items article,.az-card-campaign-metrics>div{min-width:0;border:1px solid #e6dce1;border-radius:12px;background:#fff;padding:1rem;overflow-wrap:anywhere}
+.az-card-campaign-tile h3,.az-card-campaign-product h3{margin:.25rem 0 .5rem}
+.az-card-campaign-product{padding:0;overflow:hidden}
+.az-card-campaign-product>div{padding:1rem}
+.az-card-campaign-cover{display:flex;align-items:center;justify-content:center;aspect-ratio:4/5;background:#f4eff2;overflow:hidden}
+.az-card-campaign-cover img{width:100%;height:100%;object-fit:contain}
+.az-card-launch-note{margin:.7rem 0;padding:.7rem .9rem;border-inline-start:3px solid #9e3363;background:#f8f0f4;font-size:.9rem;overflow-wrap:anywhere}
+.az-card-launch-note p{margin:.3rem 0}
+.az-card-campaign-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:1rem}
+.az-card-campaign-facts dt,.az-card-campaign-metrics span{font-size:.85rem;color:#60525b}
+.az-card-campaign-facts dd{margin:.3rem 0;font-weight:600}
+.az-card-campaign-metrics strong{display:block;font-size:1.35rem;margin-top:.3rem}
+.az-card-campaign-picker{border:1px solid #e6dce1;border-radius:10px;padding:1rem;min-width:0}
+.az-card-campaign-picker article{border-top:1px solid #eee5ea;padding:.75rem 0}
+.az-card-campaign-number-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:.75rem}
+.az-card-report-table{max-width:100%;overflow-x:auto}
+.az-card-report-table table{width:100%;border-collapse:collapse;text-align:left;font-size:.9rem}
+.az-card-report-table th,.az-card-report-table td{padding:.65rem;border-bottom:1px solid #e8dfe4;vertical-align:top}
+.az-card-campaign-product a,.az-card-campaign-tile a{max-width:100%;white-space:normal}
+@media(max-width:600px){.az-card-campaign-heading{display:block}.az-card-campaign-heading>.azh-store-button{margin-top:.5rem}.az-card-campaign-picker{padding:.65rem}.az-card-campaign-grid,.az-card-campaign-products{grid-template-columns:1fr}.az-card-campaign-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}.az-card-campaign-metrics>div{padding:.75rem}.az-card-campaign-metrics strong{font-size:1.1rem}}
+/* Shared store fieldsets otherwise give checkbox inputs the full form width. */
+.az-card-campaign-picker article{min-width:0;overflow-wrap:anywhere}
+.azh-store-workspace .az-card-campaign-picker label.azh-store-checkbox{display:flex;align-items:flex-start;min-width:0;white-space:normal;overflow-wrap:anywhere;gap:.6rem}
+.azh-store-workspace .az-card-campaign-picker label.azh-store-checkbox input[type=checkbox]{flex:0 0 auto;width:1.1rem;min-width:0;height:1.1rem;min-height:0;padding:0;margin:.25rem 0}
+.azh-store-workspace .az-card-campaign-picker label.azh-store-checkbox strong{min-width:0}

@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/includes/bootstrap.php'; require_once __DIR__ . '/includes/shop-store-view.php';
 require_once __DIR__ . '/includes/shop-variant-view.php';
+require_once __DIR__.'/includes/creative-campaign-view.php';
 header('Cache-Control: private, no-store'); header('X-Content-Type-Options: nosniff');
 $path = az_shop_auth_return('shop-checkout.php?' . http_build_query($_GET));
 $user = az_current_user();
@@ -27,12 +28,13 @@ try {
     if ($selected !== '') $product = az_variant_cart_product($product, $selected);
 } catch (AzHttpError $exception) { $error = $exception->getMessage(); http_response_code($exception->status); }
 az_shop_page_start('Checkout', $user, 'shop');
-?><p><a href="shop.php">Back to shop</a> · <a href="shop-orders.php">My orders</a></p><h1>Checkout.</h1>
+?><link rel="stylesheet" href="assets/creative-campaigns.css?v=1.82.0"><p><a href="shop.php">Back to shop</a> · <a href="shop-orders.php">My orders</a></p><h1>Checkout.</h1>
 <?php if ($error): ?><p class="azh-store-error" role="alert"><?= az_h($error) ?></p><?php else: ?>
 <?php if (isset($_GET['cancelled'])): ?><p class="azh-store-note" role="status">Checkout was cancelled. No payment is confirmed. You can start a new checkout below.</p><?php endif; ?>
 <article class="azh-store-checkout" data-variant-checkout>
 <div><?php if ($product['images']): ?><img data-variant-checkout-photo src="<?= az_h($product['images'][0]['src']) ?>" alt="<?= az_h($product['images'][0]['alt']) ?>" data-default-src="<?= az_h($defaultImage['src']) ?>" data-default-alt="<?= az_h($defaultImage['alt']) ?>"><?php endif; ?></div>
 <section class="azh-store-panel"><p><?= az_h($product['categoryLabel']) ?></p><h2 data-variant-title><?= az_h($product['title']) ?></h2><p><?= az_h($product['tagline']) ?></p><div data-variant-sale><?php az_sale_badge($product); ?></div><p><strong data-variant-price><?=!empty($product['priceFrom'])?'From ':''?>$<?= number_format($product['priceCents'] / 100, 2) ?> USD each</strong></p><p>Checking out as <?= az_h($user['name']) ?>.</p>
+<?php az_render_card_campaign_notice($product); ?>
 <?php if (!$product['fulfillment']['inStock']): ?><p class="azh-store-note">This product is currently out of stock.</p>
 <?php elseif ($product['stripeReady']): ?>
 <?php if ($product['fulfillment']['shippingEnabled']): ?><p>US shipping · <?= $product['fulfillment']['shippingRate'] === 'free' ? 'Free shipping' : ($product['fulfillment']['shippingRate'] === 'carrier' ? 'Choose a carrier rate before payment' : '$' . number_format($product['fulfillment']['shippingFeeCents'] / 100, 2)) ?> · <?= (int)$product['fulfillment']['handlingDays'] ?>-day handling.</p><?php endif; ?>
